@@ -10,6 +10,7 @@ import SectionDivider from "@/components/home/SectionDivider";
 import ScrollProgressBar from "@/components/home/ScrollProgressBar";
 import SpotifyLiveSection from "@/components/home/SpotifyLiveSection";
 import MarqueeStrip from "@/components/home/MarqueeStrip";
+import SocialHomeSection from "@/features/social/SocialHomeSection";
 import LegacyStats from "@/components/home/LegacyStats";
 import LegacyTimeline from "@/components/home/LegacyTimeline";
 import SEO from "@/components/SEO";
@@ -28,6 +29,8 @@ const Index = () => {
         <main>
           <HeroSection />
           <MarqueeStrip />
+          <SocialHomeSection />
+          <SectionDivider />
           <LegacyStats />
           <SectionDivider />
           <LegacyTimeline />

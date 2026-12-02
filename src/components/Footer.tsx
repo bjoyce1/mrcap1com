@@ -22,6 +22,7 @@ const Footer = () => {
     { label: "SPC Legends", href: "/legends", isRoute: true },
     { label: "Discography", href: "/mr-cap-discography", isRoute: true },
     { label: "Videos", href: "/videos", isRoute: true },
+    { label: "Social", href: "/social", isRoute: true },
     { label: "Live Shows", href: "/live", isRoute: true },
     { label: "Merch", href: "/merch", isRoute: true },
     { label: "Press", href: "/press", isRoute: true },

@@ -81,6 +81,7 @@ const L = {
   artOfIsmAlbum: { href: "/albums/the-art-of-ism", label: "The Art of ISM album and vinyl" },
   selfLove: { href: "/self-love", label: "Self Love installation" },
   videos: { href: "/videos", label: "Videos" },
+  social: { href: "/social", label: "Every official account" },
 } satisfies Record<string, SeoLink>;
 
 /* ------------------------------------------------------------------ routes */
@@ -411,8 +412,25 @@ export const ROUTES: SeoEntry[] = [
       `Quick links to Mr. CAP's music, merch, shows, and more, from the Houston hip-hop artist and ${SPC_ROLE}.`,
       "Start with the latest music, book a show, shop Trap University merch, browse the NFT art gallery, open the press kit, or explore the discography.",
     ],
-    links: [L.music, L.booking, L.merch, L.nft, L.pressKit, L.discography, L.videos],
+    links: [L.social, L.music, L.booking, L.merch, L.nft, L.pressKit, L.discography, L.videos],
     jsonLd: [{ ...personRef, image: PERSON_FULL.image, sameAs: PERSON_SAME_AS }],
+  }),
+
+  route({
+    path: "/social",
+    title: "Social | Mr. CAP on TikTok, Instagram, YouTube & X",
+    description: "Every official Mr. CAP social account in one place: TikTok and Instagram @mrcapism, YouTube and X @mrcap1, plus Facebook, Spotify, Apple Music and LinkedIn.",
+    h1: "Mr. CAP. Everywhere.",
+    summary: [
+      `The official social hub for Mr. CAP, the Houston hip-hop artist and ${SPC_ROLE}. Every real account, one tap away.`,
+      "Follow @mrcapism on TikTok and Instagram, subscribe to @mrcap1 on YouTube, follow @mrcap1 on X and mrcap11 on Facebook, and stream on Spotify and Apple Music.",
+      "These are the only official Mr. CAP accounts.",
+    ],
+    links: [L.music, L.videos, L.booking],
+    jsonLd: [
+      { "@type": "ProfilePage", name: "Mr. CAP on social", url: abs("/social"), mainEntity: { ...personRef, sameAs: PERSON_SAME_AS } },
+      breadcrumb(["Social", "/social"]),
+    ],
   }),
 
   route({

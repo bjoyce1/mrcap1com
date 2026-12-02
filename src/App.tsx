@@ -48,6 +48,7 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Admin = lazy(() => import("./pages/Admin"));
 const Booking = lazy(() => import("./pages/Booking"));
 const Links = lazy(() => import("./pages/Links"));
+const SocialPage = lazy(() => import("./features/social/SocialPage"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const AnalyticsRedirect = lazy(() => import("./pages/AnalyticsRedirect"));
 const SelfLoveRoom2024 = lazy(() => import("./pages/SelfLoveRoom2024"));
@@ -152,6 +153,7 @@ function AppRoutes() {
             <Route path="/mr-cap-discography" element={<PageTransition><Discography /></PageTransition>} />
             <Route path="/booking" element={<PageTransition><Booking /></PageTransition>} />
             <Route path="/links" element={<PageTransition><Links /></PageTransition>} />
+            <Route path="/social" element={<PageTransition><SocialPage /></PageTransition>} />
             <Route path="/auth" element={<PageTransition><Auth /></PageTransition>} />
             <Route path="/auth/callback" element={<Auth />} />
             <Route path="/reset-password" element={<ResetPassword />} />

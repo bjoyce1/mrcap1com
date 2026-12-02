@@ -6,12 +6,14 @@ import Navigation from "@/components/Navigation";
 import mrCapLogo from "@/assets/mr-cap-logo.webp";
 import SEO from "@/components/SEO";
 import { routeSeo } from "@/seo/routes";
+import { SOCIAL_ACCOUNTS } from "@/features/social/accounts";
+import { SocialGlyph } from "@/features/social/SocialGlyph";
 
 const links = [
   {
     title: "🎵 Latest Music",
     description: "Stream on Spotify, Apple Music & more",
-    url: "https://open.spotify.com/artist/3jK9MiCrA9DGSn3HeFKPzE",
+    url: "https://open.spotify.com/artist/69pjfQNXA1xjusnI2wfgug",
     icon: Music,
     featured: true,
   },
@@ -59,12 +61,6 @@ const links = [
   },
 ];
 
-const socialLinks = [
-  { name: "Instagram", url: "https://instagram.com/mrcap1", color: "bg-gradient-to-r from-purple-500 to-pink-500" },
-  { name: "Twitter/X", url: "https://twitter.com/mrcap1", color: "bg-black" },
-  { name: "YouTube", url: "https://youtube.com/@mrcap1", color: "bg-red-600" },
-  { name: "Facebook", url: "https://facebook.com/mrcap1", color: "bg-blue-600" },
-];
 
 const Links = () => {
   return (
@@ -142,20 +138,25 @@ const Links = () => {
           </div>
 
           {/* Social Links */}
-          <div className="flex justify-center gap-3 mb-8">
-            {socialLinks.map((social) => (
+          <div className="flex flex-wrap justify-center gap-3 mb-3">
+            {SOCIAL_ACCOUNTS.map((social) => (
               <a
-                key={social.name}
+                key={social.id}
                 href={social.url}
                 target="_blank"
-                rel="noopener noreferrer"
-                className={`w-10 h-10 rounded-full ${social.color} flex items-center justify-center text-white text-xs font-bold hover:scale-110 transition-transform`}
-                title={social.name}
+                rel="noopener noreferrer me"
+                className="w-11 h-11 rounded-full bg-card border border-border flex items-center justify-center hover:scale-110 transition-transform"
+                style={{ color: social.color }}
+                title={`${social.name} ${social.handle}`}
+                aria-label={`Mr. CAP on ${social.name}`}
               >
-                {social.name.charAt(0)}
+                <SocialGlyph id={social.id} className="w-5 h-5" />
               </a>
             ))}
           </div>
+          <p className="text-center mb-8">
+            <Link to="/social" className="text-sm text-primary hover:underline">Every official account</Link>
+          </p>
 
           {/* Newsletter Signup */}
           <div className="mb-8">

@@ -21,6 +21,7 @@ const primaryLinks = [
 ];
 
 const moreLinks = [
+  { to: "/social", label: "Social" },
   { to: "/legends", label: "SPC Legends" },
   { to: "/press", label: "Press" },
   { to: "/blog", label: "Blog" },
