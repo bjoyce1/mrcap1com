@@ -227,3 +227,8 @@
 - [x] Review the supplied Rapper K biography, existing draft, artwork, solo albums and Sniper collaborations.
 - [x] Mr. CAP approved a public Rapper K artist page on November 27, 2026.
 - [x] Publish the reviewed Rapper K biography with seven verified sources; all 289 regressions passed and the preview page renders.
+
+# One-minute supplied-footage SPC Legends promo
+
+- [ ] Create and inspect a 60-second social promo using the supplied game video with animated highlights, without changing the app.
+- [ ] Add the owner's replacement song and verify the final sound mix. Blocker: the owner will upload a new song; do not use Cap International.
