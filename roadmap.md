@@ -231,4 +231,4 @@
 # One-minute supplied-footage SPC Legends promo
 
 - [ ] Create and inspect a 60-second social promo using the supplied game video with animated highlights, without changing the app.
-- [ ] Add the owner's replacement song and verify the final sound mix. Blocker: the owner will upload a new song; do not use Cap International.
+- [ ] Add the supplied Words Of ISM song and verify the final sound mix; the promo is being prepared with this upload, not Cap International.
