@@ -230,5 +230,5 @@
 
 # One-minute supplied-footage SPC Legends promo
 
-- [ ] Create and inspect a 60-second social promo using the supplied game video with animated highlights, without changing the app.
-- [ ] Add the supplied Words Of ISM song and verify the final sound mix; the promo is being prepared with this upload, not Cap International.
+- [x] Create and inspect the corrected v3 60-second portrait social promo using the supplied game video with animated highlights, without changing the app; frame inspection and black/freeze checks passed, with source blur and slow-motion frame repeats disclosed.
+- [x] Add Words Of ISM from 9.954 to 69.954 seconds and verify the nonclipping sound mix; phone playback, lyrics and song rights remain for owner review.
