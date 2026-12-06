@@ -51,10 +51,13 @@
     "split": 0.758
   },
   "murder-one": {
-    "asset": "fd808bfb-bb14-48a1-a166-97286f6c7a65",
+    "asset": "82af9a0d-a446-41af-8088-37d6ebb3591d",
     "dir": "murder-one.fd808bfb.v2",
     "slam": true,
-    "split": 0.706
+    "split": 0.706,
+    "rest": "/__l5e/assets-v1/9a99d54d-44e3-4052-b63b-af85e84ca8cf/murder-one-new-rest.webp",
+    "char": "/__l5e/assets-v1/a07d746a-249b-42d2-9ef9-2aabeb64f63e/murder-one-new-char.webp",
+    "plate": "/__l5e/assets-v1/d45e593f-8f29-4160-aae6-a380b86697bd/murder-one-new-plate.webp"
   },
   "point-blank": {
     "asset": "e037eb4b-3c23-4718-827e-959d136f3b20",
