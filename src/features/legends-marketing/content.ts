@@ -2,9 +2,10 @@ import { ARTISTS, GAME_CONFIG, PAYLINES } from '../legends/config';
 import { breadcrumb, personRef } from '../../seo/builders';
 import { abs } from '../../seo/site';
 import type { SeoEntry } from '../../seo/types';
+import kRinoPortrait from '../../assets/legends/k-rino-portrait.webp.asset.json';
 
 export const CAMPAIGN = 'operation_713_legends_takeover';
-export const artistArtwork = (id: string) => `/games/spc-legends/symbols/${id}.webp`;
+export const artistArtwork = (id: string) => id === 'k-rino' ? kRinoPortrait.url : `/games/spc-legends/symbols/${id}.webp`;
 export const cultureLinks = [
   { href: '/south-park-coalition', label: 'South Park Coalition' },
   { href: '/houston-hip-hop-history', label: 'Houston hip-hop history' },

@@ -4,6 +4,7 @@ import {createBoard} from './engine';
 import {HIT_STEP_MS,hitSchedule,isArtist,type HitStep,type HitWin} from './hits';
 import {layersReady,type Layers} from './layers';
 import { useAudioAnalyzerStore } from '@/stores/audioAnalyzerStore';
+import kRinoPortrait from '@/assets/legends/k-rino-portrait.webp.asset.json';
 /** Set by animateReels while reels move; calling skip() lands every reel at its final stop. */
 export type ReelControl={skip?:(()=>void)|null};
 /** The parts of an engine win the overlay draws. */
@@ -11,7 +12,7 @@ export type Win={type:string;payline?:number;count?:number;symbol?:string;cells:
 /** Per reel: false, or which tease lengthens and lights it ('bonus': two 713s landed; 'sweep': one artist on every reel so far). */
 export type Tease=false|'bonus'|'sweep';
 type ReelOptions={reducedMotion?:boolean;anticipate?:(Tease|boolean)[];teaseColor?:string;control?:ReelControl;onReady?:()=>void;onStop?:(reel:number)=>void;onAnticipate?:(kind:Tease)=>void};
-export const symbolUrl=(id:string)=>`/games/spc-legends/symbols/${id}.webp`;
+export const symbolUrl=(id:string)=>id==='k-rino'?kRinoPortrait.url:`/games/spc-legends/symbols/${id}.webp`;
 /** Reel motor: GPU-accelerated symbol strips. Resolves only after the six staggered reels settle. */
 export function makeTile(id,{mini=false,filler=false}={}){
   const sym=ALL_SYMBOL_MAP[id]??SYMBOL_MAP[id];

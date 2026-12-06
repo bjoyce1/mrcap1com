@@ -18,10 +18,13 @@
     "split": 0.7
   },
   "k-rino": {
-    "asset": "63a2baee-8f8f-44ba-a9b6-8eeb276cb7b1",
+    "asset": "92cd8012-8843-4f1f-a7b0-87e26b6190dd",
     "dir": "k-rino.63a2baee.v2",
     "slam": true,
-    "split": 0.692
+    "split": 0.692,
+    "rest": "/__l5e/assets-v1/bcbde45c-9643-4674-8c49-3c62687ecb98/k-rino-sunglasses-rest.webp",
+    "char": "/__l5e/assets-v1/2cf9e7bf-e619-40cd-9215-4abbb7b62dfc/k-rino-sunglasses-char.webp",
+    "plate": "/__l5e/assets-v1/869d8be3-5ad7-4579-8c8e-4fa14ec523b0/k-rino-sunglasses-plate.webp"
   },
   "k-water": {
     "asset": "1be14c97-8c06-4fd0-9cb9-c29b1746e968",
