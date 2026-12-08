@@ -236,4 +236,4 @@
 
 # One-minute merch shop promo
 
-- [ ] Create a 60-second portrait social promo for the /merch shop using real product photos, names, prices and shop screens, with 3D and text effects and Cap International as the soundtrack, without changing the app.
+- [x] Create a 60-second portrait social promo for the /merch shop using real product photos, names, prices and shop screens, with 3D and text effects and Cap International as the soundtrack, without changing the app.
