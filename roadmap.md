@@ -233,3 +233,7 @@
 - [x] Create and inspect the corrected v3 60-second portrait social promo using the supplied game video with animated highlights, without changing the app; frame inspection and black/freeze checks passed, with source blur and slow-motion frame repeats disclosed.
 - [x] Add Words Of ISM from 9.954 to 69.954 seconds and verify the nonclipping sound mix; phone playback, lyrics and song rights remain for owner review.
 - [x] Remake the one-minute promo as v4 with Bobby J, A.C. Chill, DJ Screw and illustrated special-hit highlights, retaining Words Of ISM and unchanged app behavior; preview appearances are labeled, frame and nonclipping audio checks passed, and phone playback and lyrics remain for owner review.
+
+# One-minute merch shop promo
+
+- [ ] Create a 60-second portrait social promo for the /merch shop using real product photos, names, prices and shop screens, with 3D and text effects and Cap International as the soundtrack, without changing the app.
