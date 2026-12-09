@@ -3,6 +3,7 @@ import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
 import { routeSeo } from "@/seo/routes";
+import AnalyticsOptOut from "@/components/AnalyticsOptOut";
 
 const Privacy = () => {
   return (
@@ -34,8 +35,9 @@ const Privacy = () => {
                   We use Google Analytics (GA4) to understand how visitors interact with our site. This service
                   collects anonymized data including pages visited, time spent on site, referring sources, and
                   general device/browser information. No personally identifiable information is collected through
-                  analytics.
+                  analytics. You can turn it off for this browser here:
                 </p>
+                <AnalyticsOptOut />
 
                 <h3 className="text-lg font-semibold text-foreground mt-4 mb-2">Form Submissions</h3>
                 <p className="text-muted-foreground leading-relaxed">

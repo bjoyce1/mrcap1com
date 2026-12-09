@@ -115,7 +115,7 @@ const GoogleAnalytics = ({ measurementId }: GoogleAnalyticsProps) => {
     // the page's <SEO> sets the title right after it renders; report the view once it has
     const timer = window.setTimeout(() => {
       trackEvent("page_view", {
-        page_location: window.location.origin + location.pathname,
+        page_location: window.location.origin + location.pathname + campaignQuery(window.location.search),
         page_path: location.pathname,
         page_title: document.title,
       });
@@ -124,6 +124,14 @@ const GoogleAnalytics = ({ measurementId }: GoogleAnalyticsProps) => {
   }, [location.pathname, enabled, consented, privateRoute]);
 
   return null;
+};
+
+/** Only the utm_ campaign tags of a query string, so tagged social links get credit and nothing personal is sent. */
+export const campaignQuery = (search: string): string => {
+  const kept = new URLSearchParams();
+  new URLSearchParams(search).forEach((value, key) => { if (/^utm_(source|medium|campaign|content|term)$/.test(key)) kept.set(key, value.slice(0, 100)); });
+  const q = kept.toString();
+  return q ? `?${q}` : "";
 };
 
 // Analytics event tracking helper

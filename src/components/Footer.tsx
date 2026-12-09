@@ -19,6 +19,7 @@ const Footer = () => {
 
   const siteLinks = [
     { label: "Music", href: "/music", isRoute: true },
+    { label: "SPC Legends", href: "/legends", isRoute: true },
     { label: "Discography", href: "/mr-cap-discography", isRoute: true },
     { label: "Videos", href: "/videos", isRoute: true },
     { label: "Live Shows", href: "/live", isRoute: true },

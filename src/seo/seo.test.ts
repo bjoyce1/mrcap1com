@@ -297,3 +297,33 @@ describe("text helpers", () => {
     expect(musicPlaylistLd([{ slug: "x", title: "Test Song", artist: "Mr. CAP" }]).track).toHaveLength(1);
   });
 });
+
+describe("cross links", () => {
+  const byPath = new Map(pages.map((p) => [p.path, p.entry]));
+  const hrefs = (path: string) => new Set((byPath.get(path)?.links ?? []).map((l) => l.href));
+  const indexable = sitemapUrls(pages).map((u) => new URL(u).pathname);
+
+  it("hub pages link every song, album and post", () => {
+    for (const t of catalog.tracks ?? []) expect(hrefs("/music").has(`/music/${t.slug}`)).toBe(true);
+    for (const a of catalog.albums ?? []) expect(hrefs("/mr-cap-discography").has(`/albums/${a.slug}`)).toBe(true);
+    expect([...hrefs("/blog")].filter((h) => h.startsWith("/blog/")).length).toBeGreaterThan(5);
+  });
+
+  it("every song links its album and other songs", () => {
+    for (const t of catalog.tracks ?? []) {
+      const own = hrefs(`/music/${t.slug}`);
+      expect([...own].filter((h) => h.startsWith("/music/")).length).toBeGreaterThanOrEqual(4);
+      expect(own.has(`/music/${t.slug}`)).toBe(false);
+      const album = (catalog.albums ?? []).find((a) => a.id === t.album_id);
+      if (album) expect(own.has(`/albums/${album.slug}`)).toBe(true);
+    }
+  });
+
+  it("every indexable page is linked from some other page", () => {
+    const linked = new Set(pages.flatMap((p) => (p.entry.links ?? []).map((l) => l.href.split("#")[0])));
+    const nav = [...template.matchAll(/href="(\/[^"#]*)/g)].map((m) => m[1]);
+    for (const n of nav) linked.add(n);
+    const orphans = indexable.filter((p) => p !== "/" && !linked.has(p));
+    expect(orphans).toEqual([]);
+  });
+});

@@ -24,7 +24,7 @@ import {
   trackPath,
   trackSeo,
 } from "./builders";
-import type { JsonLdNode, SeoEntry } from "./types";
+import type { JsonLdNode, SeoEntry, SeoLink } from "./types";
 import { contentPath, contentSeo, isPublished, type MarketingContent } from "../features/legends-marketing/content";
 import { ARTISTS } from "../features/legends/config";
 
@@ -134,5 +134,93 @@ export function collectPages(catalog: Catalog = {}): PageSpec[] {
 
   // one file per path; the first definition wins (static routes beat data pages)
   const seen = new Set<string>();
-  return pages.filter((p) => (seen.has(p.path) ? false : (seen.add(p.path), true)));
+  const unique = pages.filter((p) => (seen.has(p.path) ? false : (seen.add(p.path), true)));
+  return crossLink(unique, { tracks, albums, blog, press });
 }
+
+interface LinkSources {
+  tracks: (TrackLike & { id?: string })[];
+  albums: (AlbumLike & { id?: string })[];
+  blog: BlogPostLike[];
+  press: PressEntryLike[];
+}
+
+/** Section pages that list every indexable page under their own path. */
+const SECTION_HUBS = ["/legends", "/self-love", "/press", "/blog"];
+/** Standalone pages that only the home page links to. */
+const HOME_EXTRAS: SeoLink[] = [
+  { href: "/bet-on-her", label: "Bet On Her" },
+  { href: "/links", label: "Every Mr. CAP link" },
+  { href: "/legends", label: "SPC Legends, the game" },
+];
+
+/** Up to `count` items nearest to position `i` in a list, never `i` itself, so each item gets its own neighbors. */
+function around<T>(list: T[], i: number, count: number): T[] {
+  const out: T[] = [];
+  for (let step = 1; out.length < count && step < list.length; step++) {
+    for (const j of [i + step, i - step]) if (j >= 0 && j < list.length && out.length < count) out.push(list[j]);
+  }
+  return out;
+}
+
+/**
+ * Links every indexable page to its neighbors in the crawlable HTML. Hub pages list all of
+ * their children, and each song, album, post, press story and Legends profile links to its
+ * album and the pages next to it. Without this, about 90 pages were reachable only through
+ * the sitemap, and Google left most of them "discovered, currently not indexed".
+ */
+export function crossLink(pages: PageSpec[], src: LinkSources): PageSpec[] {
+  const tracks = src.tracks.filter((t) => t.slug && t.title);
+  const albums = src.albums.filter((a) => a.slug && a.title);
+  const trackLink = (t: TrackLike): SeoLink => ({ href: trackPath(t.slug), label: `"${t.title}", the song` });
+  const albumLink = (a: AlbumLike): SeoLink => ({ href: albumPath(a.slug), label: `${a.title}, the album` });
+  const postLink = (p: BlogPostLike): SeoLink => ({ href: `/blog/${p.slug}`, label: p.title });
+  const pressLink = (p: PressEntryLike): SeoLink => ({ href: `/press/${p.slug}`, label: p.title });
+  const indexable = pages.filter((p) => !p.entry.noIndex && p.entry.path === p.path);
+  const pageLink = (p: PageSpec): SeoLink => ({ href: p.path, label: p.entry.h1 });
+  const under = (hub: string) => indexable.filter((p) => p.path.startsWith(`${hub}/`));
+  const legends = under("/legends").filter((p) => p.path.startsWith("/legends/artists/") || p.path.startsWith("/legends/news/"));
+
+  const related = (path: string): SeoLink[] => {
+    switch (path) {
+      case "/": return [...albums.map(albumLink), ...tracks.slice(0, 8).map(trackLink), ...src.blog.slice(0, 4).map(postLink), ...HOME_EXTRAS];
+      case "/music":
+      case "/mr-cap-discography": return [...albums.map(albumLink), ...tracks.map(trackLink)];
+      case "/blog": return [...src.blog.map(postLink), ...under("/blog").map(pageLink)];
+      case "/press": return [...src.press.map(pressLink), ...under("/press").map(pageLink)];
+      case "/legends/artists": return under("/legends/artists").map(pageLink);
+      case "/legends/news": return under("/legends/news").map(pageLink);
+    }
+    if (SECTION_HUBS.includes(path)) return under(path).map(pageLink);
+    const ti = tracks.findIndex((t) => trackPath(t.slug) === path);
+    if (ti >= 0) {
+      const t = tracks[ti];
+      const album = albums.find((a) => a.id && a.id === t.album_id);
+      const sameAlbum = t.album_id ? tracks.filter((x) => x !== t && x.album_id === t.album_id) : [];
+      const pick = [...sameAlbum.slice(0, 5), ...around(tracks, ti, 6)].filter((x, k, all) => all.indexOf(x) === k).slice(0, 6);
+      return [...(album ? [albumLink(album)] : []), ...pick.map(trackLink)];
+    }
+    const ai = albums.findIndex((a) => albumPath(a.slug) === path);
+    if (ai >= 0) {
+      const a = albums[ai];
+      return [...tracks.filter((t) => a.id && t.album_id === a.id).map(trackLink), ...around(albums, ai, 4).map(albumLink)];
+    }
+    const bi = src.blog.findIndex((p) => `/blog/${p.slug}` === path);
+    if (bi >= 0) return [...around(src.blog, bi, 5).map(postLink), { href: "/music", label: "Stream the music" }];
+    const pi = src.press.findIndex((p) => `/press/${p.slug}` === path);
+    if (pi >= 0) return [...around(src.press, pi, 5).map(pressLink), { href: "/who-is-mr-cap", label: "Who is Mr. CAP?" }];
+    const li = legends.findIndex((p) => p.path === path);
+    if (li >= 0) return [...around(legends, li, 6).map(pageLink), { href: "/legends/artists", label: "All the Legends" }, { href: "/legends", label: "Play SPC Legends" }];
+    return [];
+  };
+
+  return pages.map((p) => {
+    if (p.entry.noIndex) return p;
+    const extra = related(p.entry.path);
+    if (!extra.length) return p;
+    const have = new Set([p.entry.path, ...(p.entry.links ?? []).map((l) => l.href)]);
+    const add = extra.filter((l) => !have.has(l.href) && (have.add(l.href), true));
+    return add.length ? { ...p, entry: { ...p.entry, links: [...(p.entry.links ?? []), ...add] } } : p;
+  });
+}
+
