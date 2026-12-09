@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { trackBlogRead } from "@/components/GoogleAnalytics";
 import SEO from "@/components/SEO";
 import { blogPostSeo } from "@/seo/builders";
+import { PostMarkdown } from "@/components/blog/PostMarkdown";
 
 const BlogPost = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -152,39 +153,7 @@ const BlogPost = () => {
                         }
                         return null;
                       })
-                    : post.content.split(/\n/).map((line, i) => {
-                        if (line.startsWith('## ')) return <h2 key={i}>{line.slice(3)}</h2>;
-                        if (line.trim() === '') return null;
-                        const imgMatch = line.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
-                        if (imgMatch) {
-                          return (
-                            <figure key={i} className="my-8">
-                              <img src={imgMatch[2]} alt={imgMatch[1]} className="w-full rounded-xl border border-border/50 shadow-lg" />
-                              {imgMatch[1] && <figcaption className="text-sm text-muted-foreground mt-3 text-center">{imgMatch[1]}</figcaption>}
-                            </figure>
-                          );
-                        }
-                        const linkRegex = /\[([^\]]+)\]\(([^)]+)\)/g;
-                        if (linkRegex.test(line)) {
-                          const parts: React.ReactNode[] = [];
-                          let lastIndex = 0;
-                          linkRegex.lastIndex = 0;
-                          let match;
-                          while ((match = linkRegex.exec(line)) !== null) {
-                            if (match.index > lastIndex) parts.push(line.slice(lastIndex, match.index));
-                            const href = match[2];
-                            parts.push(
-                              href.startsWith("/")
-                                ? <Link key={`${i}-${match.index}`} to={href} className="text-primary hover:underline">{match[1]}</Link>
-                                : <a key={`${i}-${match.index}`} href={href} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{match[1]}</a>
-                            );
-                            lastIndex = match.index + match[0].length;
-                          }
-                          if (lastIndex < line.length) parts.push(line.slice(lastIndex));
-                          return <p key={i}>{parts}</p>;
-                        }
-                        return <p key={i}>{line}</p>;
-                      })
+                    : <PostMarkdown content={post.content} />
                   }
                 </div>
                 
