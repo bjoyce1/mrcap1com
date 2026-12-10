@@ -1,8 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
 import { ARTISTS } from "./config";
 import { VAULT, coinsFor, isOwned, vaultSongUrl } from "./vault";
 
 describe("Legends Vault", () => {
+  it("allows every cash catalog item, including PSK-13 at 99 cents, in the current purchase constraint", () => {
+    const folder = new URL("../../../drizzle/migrations/", import.meta.url);
+    let allowed: string[] = [];
+    for (const file of readdirSync(folder).filter((name) => name.endsWith(".sql")).sort()) {
+      const sql = readFileSync(new URL(file, folder), "utf8");
+      for (const match of sql.matchAll(/(?:item_id text NOT NULL|ADD CONSTRAINT legends_vault_purchases_item_id_check)\s+CHECK\s*\(\s*item_id IN\s*\(([^)]+)\)/g)) {
+        allowed = Array.from(match[1].matchAll(/'([^']+)'/g), (value) => value[1]);
+      }
+    }
+    expect(allowed.sort()).toEqual(VAULT.filter((item) => item.priceCents).map((item) => item.id).sort());
+    expect(allowed).toContain("legend-psk-13");
+    expect(VAULT.find((item) => item.id === "legend-psk-13")?.priceCents).toBe(99);
+  });
   it("spending coins never lowers XP: coins are XP minus spent, floored at 0", () => {
     expect(coinsFor(5000, 2000)).toBe(3000);
     expect(coinsFor(100, 500)).toBe(0);

@@ -78,6 +78,13 @@
       "when": 1795762717247,
       "tag": "0010_correct_spc_founding_year",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796874988523,
+      "tag": "0011_allow_psk13_vault_purchases",
+      "breakpoints": true
     }
   ]
 }

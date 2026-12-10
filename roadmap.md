@@ -1,5 +1,10 @@
 # Identity connection
 
+# Monitoring findings verification
+
+- [x] Verify the analytics finding against current code; the granted-only evidence is stale, so retain existing visitor preferences.
+- [ ] Correct and verify the PSK-13 cash purchase allowlist, preserve prices and balances, and run Vault regression checks without charging or publishing.
+
 # Printful store connection
 
 - [x] Confirm live product sync, stored payment and Printful credentials, and protected order records without exposing credentials.
