@@ -30,3 +30,4 @@ Use the managed Lovable OAuth helper with a public /auth/callback and allowliste
 - Keep the Vault purchase item constraint aligned with the shared cash catalog and test migration coverage, so new Legends can reserve purchases without relaxing price or access rules.
 - /press-kit is its own page composing existing sources (press kit content, the store catalog hook, published Legends artist rows) rather than copying them, so merch prices and approved bios stay in one place and drafts never appear there.
 - Standalone Legends exports use scripts/export-legends.py to isolate game dependencies and pack public art, leaving the live app and Git sync untouched; separate hosting requires owner-approved backend and OAuth configuration.
+- Keep the homepage featured release vinyl styling scoped to release-vinyl.css and drive its morph from actual audio playback events, so failed playback never starts the record animation.

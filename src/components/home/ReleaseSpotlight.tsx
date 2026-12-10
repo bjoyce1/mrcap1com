@@ -6,12 +6,13 @@ import { gsap } from "@/hooks/useGSAP";
 import albumArtOfIsm from "@/assets/album-art-of-ism.webp";
 import SectionShell from "@/components/home/SectionShell";
 import AudioWaveform from "@/components/home/AudioWaveform";
+import "@/components/home/release-vinyl.css";
 
 const ReleaseSpotlight = () => {
   const audioRef = useRef<HTMLAudioElement>(null);
   const sectionRef = useRef<HTMLDivElement>(null);
   const coverRef = useRef<HTMLDivElement>(null);
-  const coverImgRef = useRef<HTMLImageElement>(null);
+  const recordRef = useRef<HTMLDivElement>(null);
   const infoRef = useRef<HTMLDivElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -21,28 +22,35 @@ const ReleaseSpotlight = () => {
       if (isPlaying) {
         audioRef.current.pause();
       } else {
-        audioRef.current.play();
-        trackMusicPlay("Words Of ISM");
+        void audioRef.current.play().then(() => {
+          trackMusicPlay("Words Of ISM");
+        }).catch(() => setIsPlaying(false));
       }
-      setIsPlaying(!isPlaying);
     }
   };
 
   // Vinyl rotation when playing
   useEffect(() => {
-    if (!coverImgRef.current) return;
+    const record = recordRef.current;
+    if (!record) return;
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) return;
+    if (reduce) {
+      gsap.set(record, { rotation: 0 });
+      return;
+    }
 
     if (isPlaying) {
-      const tween = gsap.to(coverImgRef.current, {
+      const tween = gsap.to(record, {
         rotation: "+=360",
-        duration: 24,
+        delay: 0.8,
+        duration: 4,
         ease: "none",
         repeat: -1,
       });
       return () => { tween.kill(); };
     }
+    const reset = gsap.to(record, { rotation: 0, duration: 0.8, ease: "power2.out" });
+    return () => { reset.kill(); };
   }, [isPlaying]);
 
   // Pulsing glow when playing
@@ -130,11 +138,11 @@ const ReleaseSpotlight = () => {
         className="overflow-hidden"
       >
         <div className="absolute inset-0 bg-gradient-to-b from-background via-card/30 to-background pointer-events-none" />
-        <audio ref={audioRef} src="/audio/art-of-ism-words-of-ism.mp3" onEnded={() => setIsPlaying(false)} />
+        <audio ref={audioRef} src="/audio/art-of-ism-words-of-ism.mp3" onPlay={() => setIsPlaying(true)} onPause={() => setIsPlaying(false)} onEnded={() => setIsPlaying(false)} onError={() => setIsPlaying(false)} />
 
         <div className="grid md:grid-cols-[1fr_1.2fr] gap-8 md:gap-14 items-center relative z-10">
           {/* Cover Art */}
-          <div ref={coverRef} className="relative group cursor-pointer will-change-transform" onClick={togglePlay}>
+          <div ref={coverRef} className="relative group will-change-transform">
             {/* Pulsing glow */}
             <div
               ref={glowRef}
@@ -142,26 +150,26 @@ const ReleaseSpotlight = () => {
               style={{ opacity: 0.2 }}
               aria-hidden="true"
             />
-            <div className="relative aspect-square rounded-2xl overflow-hidden shadow-2xl ring-1 ring-primary/10">
+            <div ref={recordRef} className={`release-record${isPlaying ? " is-playing" : ""}`}>
+              <div className="release-record__grooves" aria-hidden="true" />
               <img
-                ref={coverImgRef}
                 src={albumArtOfIsm}
                 alt="The Art of ISM album artwork"
-                className="w-full h-full object-cover"
+                className="release-record__cover"
                 loading="lazy"
                 decoding="async"
-                style={{ transformOrigin: "50% 50%" }}
               />
+              <span className="release-record__spindle" aria-hidden="true" />
             </div>
-            <div className="absolute inset-0 rounded-2xl flex items-center justify-center bg-background/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none">
-              <div className="w-20 h-20 rounded-full bg-primary/90 flex items-center justify-center shadow-lg">
+            <Button variant="ghost" onClick={togglePlay} aria-label={isPlaying ? "Pause featured release" : "Play featured release"} className="absolute inset-0 w-full h-full rounded-2xl bg-transparent hover:bg-transparent focus-visible:ring-primary">
+              <span className="w-20 h-20 rounded-full bg-primary/90 flex items-center justify-center shadow-lg opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-300">
                 {isPlaying ? (
                   <Pause className="w-8 h-8 text-primary-foreground" fill="currentColor" />
                 ) : (
                   <Play className="w-8 h-8 text-primary-foreground ml-1" fill="currentColor" />
                 )}
-              </div>
-            </div>
+              </span>
+            </Button>
           </div>
 
           {/* Info */}

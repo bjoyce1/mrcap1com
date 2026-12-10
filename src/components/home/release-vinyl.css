@@ -1,0 +1,63 @@
+.release-record {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 1rem;
+  overflow: hidden;
+  box-shadow: 0 16px 48px hsl(var(--background) / 0.65);
+  transition: border-radius 800ms ease;
+}
+
+.release-record.is-playing { border-radius: 50%; }
+
+.release-record__grooves {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle at center, transparent 0 2px, hsl(var(--foreground) / 0.12) 3px, transparent 4px 6px),
+    conic-gradient(from 25deg, hsl(var(--background)), hsl(var(--foreground) / 0.22), hsl(var(--background)) 24%, hsl(var(--background)) 48%, hsl(var(--foreground) / 0.16) 58%, hsl(var(--background)) 74%),
+    hsl(var(--background));
+  opacity: 0;
+  transition: opacity 650ms ease;
+}
+
+.release-record.is-playing .release-record__grooves { opacity: 1; }
+
+.release-record__cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 1rem;
+  transform: scale(1);
+  transition: transform 800ms cubic-bezier(0.65, 0, 0.35, 1), border-radius 800ms ease;
+}
+
+.release-record.is-playing .release-record__cover {
+  transform: scale(0.36);
+  border-radius: 50%;
+}
+
+.release-record__spindle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2.5%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: hsl(var(--background));
+  box-shadow: 0 0 0 3px hsl(var(--accent-gold) / 0.6);
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
+
+.release-record.is-playing .release-record__spindle { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .release-record, .release-record__grooves, .release-record__cover, .release-record__spindle {
+    transition: none;
+  }
+}
