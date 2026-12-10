@@ -245,5 +245,5 @@
 
 # Press kit page
 
-- [x] Build /press-kit with Cap International, the 30 second website promo, live merch lineups, published artist bios, photos and a media inquiry contact; preview only, not published.
-- [ ] After the owner approves publishing, re-render the 30 second Cap International website promo from the live mrcap1.com pages and replace the promo on /press-kit. Waiting on publish approval.
+- [x] Build /press-kit with Cap International, the 30 second website promo, live merch lineups, published artist bios, photos and a media inquiry contact; published December 10, 2026 with owner approval.
+- [ ] Re-render the 30 second Cap International website promo from live mrcap1.com captures (rendering in the background), then swap it into /press-kit and publish that swap.
