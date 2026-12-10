@@ -11,8 +11,8 @@ import { BRANDS, brandParam, priceLabel, useCatalog } from "@/features/store/cat
 import { loadPublishedContent } from "@/features/legends-marketing/api";
 import { artistArtwork, contentPath } from "@/features/legends-marketing/content";
 import { routeSeo } from "@/seo/routes";
-import promo from "@/assets/mrcap-site-promo.mp4.asset.json";
-import promoPoster from "@/assets/mrcap-site-promo-poster.jpg.asset.json";
+import promo from "@/assets/mrcap-site-promo-live.mp4.asset.json";
+import promoPoster from "@/assets/mrcap-site-promo-live-poster.jpg.asset.json";
 
 const CARD = "bg-card/50 shadow-[0_4px_24px_hsl(0_0%_0%/0.3)]";
 const EYEBROW = "font-mono text-[10px] tracking-[0.32em] uppercase text-[hsl(var(--accent-gold))]";
