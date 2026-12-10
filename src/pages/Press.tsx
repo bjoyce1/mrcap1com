@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Copy, Check, Download } from "lucide-react";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
@@ -112,6 +113,7 @@ const Press = () => {
                 <span className="font-mono text-[10px] tracking-[0.32em] uppercase text-[hsl(var(--accent-gold))]">Official Press Kit</span>
                 <h2 id="press-kit-title" className="text-2xl font-display font-bold text-foreground mt-2">Bios, Photos & Logos</h2>
               </div>
+              <Link to="/press-kit" className="text-sm text-[hsl(var(--accent-gold))] underline underline-offset-4 hover:text-foreground">Open the full press kit</Link>
               <Button variant="flux" className="rounded-none gap-2" onClick={openPressKitPDF}>
                 <Download className="w-4 h-4" />
                 Download Press Kit (PDF)

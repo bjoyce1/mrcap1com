@@ -242,3 +242,7 @@
 # One-minute merch shop promo
 
 - [x] Create a 60-second portrait social promo for the /merch shop using real product photos, names, prices and shop screens, with 3D and text effects and Cap International as the soundtrack, without changing the app.
+
+# Press kit page
+
+- [x] Build /press-kit with Cap International, the 30 second website promo, live merch lineups, published artist bios, photos and a media inquiry contact; preview only, not published.

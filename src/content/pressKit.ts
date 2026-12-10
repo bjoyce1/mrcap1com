@@ -11,6 +11,18 @@ import { SPC_FOUNDING_SOURCE_NOTE, SPC_FOUNDING_YEAR } from "./spcHistory";
 export const LONG_BIO =
   `Cornelius A. Pratt, known professionally as Mr. CAP, is a rapper, writer, and entrepreneur from Houston's Third Ward. A graduate of Jack Yates High School, he became an Original Member of the South Park Coalition, one of the longest-running hip-hop collectives in history, founded in ${SPC_FOUNDING_YEAR}. Over a career spanning five studio albums (Cold Ass Pimp, O.N.E. on O.N.E., 2 Tha Grave, The Art of ISM, The Ties That Bind Us), Mr. CAP has built an independent catalog distributed through Sony Music / The Orchard, DistroKid, and his own blockchain-powered channels. Beyond music, he leads CAP Distributions, Mortuary Media LLC, and Wreckless Entertainment, ventures that reflect his commitment to ownership and long-term creative control. His contributions extend to film; the documentary 'The Life: Sex Trafficking and Modern-Day Slavery,' which he helped produce, received a 2024 Lone Star Emmy Award nomination.`;
 
+/** Where media inquiries go, as shown on the Legends press page. */
+export const MEDIA_EMAIL = "mrcap11@gmail.com";
+
+/** The song featured on /press-kit; credits match src/content/discography.ts. */
+export const FEATURED_SONG = {
+  title: "Cap International",
+  artist: "Mr. CAP featuring Big Prez and Alyssa Harris",
+  year: "2012",
+  label: "Fifth Amendment Entertainment",
+  url: "https://qisamkiggoibjkkdtkxq.supabase.co/storage/v1/object/public/audio/legends%2Fmr-cap%2Fcap-international.mp3",
+};
+
 export const HISTORICAL_SOURCE = SPC_FOUNDING_SOURCE_NOTE;
 
 export const PRESS_MENTIONS = [

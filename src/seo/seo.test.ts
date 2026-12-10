@@ -160,7 +160,6 @@ describe("every built page", () => {
       ["/opk", "/press"],
       ["/opk/press", "/press"],
       ["/opk/music", "/booking"],
-      ["/press-kit", "/press"],
       ["/cities", "/live"],
       ["/vinyl", "/albums/the-art-of-ism"],
     ];

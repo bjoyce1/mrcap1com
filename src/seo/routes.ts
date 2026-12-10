@@ -73,7 +73,7 @@ const L = {
   booking: { href: "/booking", label: "Book Mr. CAP" },
   live: { href: "/live", label: "Live shows" },
   press: { href: "/press", label: "Press archive" },
-  pressKit: { href: "/press#press-kit", label: "Press kit" },
+  pressKit: { href: "/press-kit", label: "Press kit" },
   blog: { href: "/blog", label: "Blog" },
   nft: { href: "/nft", label: "NFT and collector access" },
   merch: { href: "/merch", label: "Official store" },
@@ -210,6 +210,22 @@ export const ROUTES: SeoEntry[] = [
         mainEntity: { ...personRef, sameAs: PERSON_SAME_AS },
       },
       breadcrumb(["Press", "/press"]),
+    ],
+  }),
+
+  route({
+    path: "/press-kit",
+    title: "Mr. CAP Press Kit | Music, Promo, Merch & Artist Bios",
+    description: "The official Mr. CAP press kit for media inquiries: Cap International, the promo video, merch lineups, South Park Coalition artist bios and photos.",
+    h1: "Mr. CAP, for the media.",
+    summary: [
+      "One page for journalists, bookers and partners: the featured song Cap International, a 30 second promo, the three merch lines, approved artist biographies, press photos and logos.",
+      "Media inquiries go to mrcap11@gmail.com or through the booking request form.",
+    ],
+    links: [L.press, L.booking, L.merch, L.who],
+    jsonLd: [
+      { "@type": "WebPage", name: "Mr. CAP Press Kit", url: abs("/press-kit"), about: personRef },
+      breadcrumb(["Press", "/press"], ["Press kit", "/press-kit"]),
     ],
   }),
 
@@ -644,7 +660,6 @@ export const ALIASES: Record<string, string> = {
   "/houston-rapper-mr-cap": "/who-is-mr-cap",
   "/innovation": "/who-is-mr-cap",
   "/legacy": "/who-is-mr-cap",
-  "/press-kit": "/press",
   "/for-media": "/press",
   "/discography": "/mr-cap-discography",
   "/listen": "/music",

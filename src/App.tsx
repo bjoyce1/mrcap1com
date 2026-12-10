@@ -35,6 +35,7 @@ const IntroReplay = lazy(() => import("@/components/intro/IntroReplay"));
 // ── Lazy-loaded pages ───────────────────────────────────────
 const Live = lazy(() => import("./pages/Live"));
 const Press = lazy(() => import("./pages/Press"));
+const PressKit = lazy(() => import("./pages/PressKit"));
 const Blog = lazy(() => import("./pages/Blog"));
 const BlogPost = lazy(() => import("./pages/BlogPost"));
 const NFTGallery = lazy(() => import("./pages/NFTGallery"));
@@ -129,7 +130,7 @@ function AppRoutes() {
             <Route path="/houston-rapper-mr-cap" element={<Navigate to="/who-is-mr-cap" replace />} />
             <Route path="/innovation" element={<Navigate to="/who-is-mr-cap" replace />} />
             <Route path="/legacy" element={<Navigate to="/who-is-mr-cap" replace />} />
-            <Route path="/press-kit" element={<Navigate to="/press" replace />} />
+            <Route path="/press-kit" element={<PageTransition><PressKit /></PageTransition>} />
             <Route path="/for-media" element={<Navigate to="/press" replace />} />
             <Route path="/discography" element={<Navigate to="/mr-cap-discography" replace />} />
             <Route path="/music" element={<PageTransition><Listen /></PageTransition>} />

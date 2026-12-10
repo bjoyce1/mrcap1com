@@ -25,7 +25,7 @@ const Footer = () => {
     { label: "Live Shows", href: "/live", isRoute: true },
     { label: "Merch", href: "/merch", isRoute: true },
     { label: "Press", href: "/press", isRoute: true },
-    { label: "Press Kit", href: "/press#press-kit", isRoute: true },
+    { label: "Press Kit", href: "/press-kit", isRoute: true },
     { label: "Blog", href: "/blog", isRoute: true },
     { label: "About", href: "/who-is-mr-cap", isRoute: true },
     { label: "NFT Gallery", href: "/nft", isRoute: true },
