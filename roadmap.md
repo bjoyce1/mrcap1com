@@ -247,3 +247,8 @@
 
 - [x] Build /press-kit with Cap International, the 30 second website promo, live merch lineups, published artist bios, photos and a media inquiry contact; published December 10, 2026 with owner approval.
 - [x] Re-rendered the 30 second Cap International website promo from live mrcap1.com captures and swapped it into /press-kit; the earlier promo file is kept.
+
+# Standalone SPC Legends repository
+
+- [ ] Extract the game, required shared files, artwork and setup instructions without changing the website or existing payments.
+- [ ] Verify the standalone game and its existing rule tests, inspect the clean export and create a private GitHub repository.

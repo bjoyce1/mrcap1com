@@ -29,3 +29,4 @@ Use the managed Lovable OAuth helper with a public /auth/callback and allowliste
 - Portrait layer manifests may override rest, character and plate URLs from asset pointers while retaining compatible background and masks, so artwork replacements preserve existing pop-out behavior without changing gameplay.
 - Keep the Vault purchase item constraint aligned with the shared cash catalog and test migration coverage, so new Legends can reserve purchases without relaxing price or access rules.
 - /press-kit is its own page composing existing sources (press kit content, the store catalog hook, published Legends artist rows) rather than copying them, so merch prices and approved bios stay in one place and drafts never appear there.
+- Standalone Legends exports use scripts/export-legends.py to isolate game dependencies and pack public art, leaving the live app and Git sync untouched; separate hosting requires owner-approved backend and OAuth configuration.
