@@ -3,7 +3,7 @@
 # Monitoring findings verification
 
 - [x] Verify the analytics finding against current code; the granted-only evidence is stale, so retain existing visitor preferences.
-- [ ] Correct and verify the PSK-13 cash purchase allowlist, preserve prices and balances, and run Vault regression checks without charging or publishing.
+- [x] Correct the PSK-13 cash purchase allowlist and verify a real $0.99 unpaid order reads back after reload. All 10 Vault tests pass; full suite has 297 passes and one pre-existing artwork-path assertion failure. No payment or publication.
 
 # Printful store connection
 
