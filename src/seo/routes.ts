@@ -117,7 +117,7 @@ export const ROUTES: SeoEntry[] = [
       "Three decades deep: the grind years of O.N.E. on O.N.E. and 2 Tha Grave, The Art of ISM distributed by Sony Music / The Orchard, and The Ties That Bind Us, a 19-track album with the whole South Park Coalition.",
       "In 2021 he became the first Houston rapper to sell a hip-hop NFT. Three decades in, still moving first.",
     ],
-    links: [L.music, L.who, L.spc, L.booking, L.pressKit],
+    links: [L.music, L.who, L.spc, L.social, L.booking, L.pressKit],
     jsonLd: [
       {
         "@type": "WebSite",
