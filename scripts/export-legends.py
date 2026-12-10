@@ -13,6 +13,12 @@ if OUT.exists():
 OUT.mkdir(parents=True)
 
 def write(path, content):
+    if path == 'index.html':
+        content = content.replace('<body><div', '<body><noscript><!--seo:body-->SPC Legends: Spin the Mix requires JavaScript.<!--/seo:body--></noscript><div')
+        content = content.replace('</head>', '<meta name="theme-color" content="#06040b"/></head>')
+        content = content.replace('/>', ' />')
+    if path == 'src/seo/app-head.ts':
+        content = content.replace('manifest: "/manifest.json", icon: "/icons/icon-192.png", themeColor: "#110B18"', 'manifest: "/legends-manifest.json", icon: "/games/spc-legends/app/apple-touch-icon.png", themeColor: "#06040b"')
     target = OUT / path
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(content)
@@ -138,8 +144,10 @@ with tarfile.open(OUT / 'assets/game-public-assets.tar.gz','w:gz') as archive:
     archive.add(ROOT / 'public/games/spc-legends', arcname='games/spc-legends')
 write('scripts/restore-assets.mjs', '''import { x } from 'tar';
 import { mkdir } from 'node:fs/promises';
-await mkdir(new URL('../public/', import.meta.url), {recursive:true});
-await x({file:new URL('../assets/game-public-assets.tar.gz',import.meta.url).pathname,cwd:new URL('../public/',import.meta.url).pathname});
+import { fileURLToPath } from 'node:url';
+const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
+await mkdir(publicDir, {recursive:true});
+await x({file:fileURLToPath(new URL('../assets/game-public-assets.tar.gz',import.meta.url)),cwd:publicDir});
 console.log('Restored SPC Legends public artwork and app icons.');
 ''')
 write('README.md', '''# SPC Legends: Spin the Mix

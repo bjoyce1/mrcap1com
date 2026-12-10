@@ -250,5 +250,5 @@
 
 # Standalone SPC Legends repository
 
-- [ ] Extract the game, required shared files, artwork and setup instructions without changing the website or existing payments.
-- [ ] Verify the standalone game and its existing rule tests, inspect the clean export and create a private GitHub repository.
+- [x] Extract the game, required shared files, artwork and setup instructions without changing the website or existing payments.
+- [x] Verify the standalone game and its existing rule tests, inspect the clean export and create a private GitHub repository at https://github.com/bjoyce1/spc-legends, main commit b8ff88c. All 221 game tests pass, standalone packaging succeeds, and guest spin, reload, phone layout and signed-out Vault protection pass. Separate hosting, origin authorization and paid checkout remain unconfigured and untested; this request creates source only.
