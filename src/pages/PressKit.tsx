@@ -4,6 +4,7 @@ import { ArrowUpRight, Download, Mail } from "lucide-react";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import SEO from "@/components/SEO";
+import FeaturedSongPlayer from "@/components/press/FeaturedSongPlayer";
 import PressKitContents from "@/components/press/PressKitContents";
 import { Button } from "@/components/ui/button";
 import { FEATURED_SONG, MEDIA_EMAIL, openPressKitPDF } from "@/content/pressKit";
@@ -59,9 +60,7 @@ const PressKit = () => {
             <Heading id="pk-feature" eyebrow="Featured song" title={FEATURED_SONG.title}>
               {FEATURED_SONG.artist}. Released {FEATURED_SONG.year} on {FEATURED_SONG.label}. It is also the soundtrack of the promo on this page.
             </Heading>
-            <div className={`${CARD} p-5`}>
-              <audio controls preload="none" src={FEATURED_SONG.url} className="w-full" aria-label={`Play ${FEATURED_SONG.title}`} />
-            </div>
+            <FeaturedSongPlayer />
             <div className="mt-6 flex flex-wrap gap-6">
               <Link to="/music" className={GOLD_LINK}>Hear the catalog <ArrowUpRight className="w-4 h-4" /></Link>
               <Link to="/mr-cap-discography" className={GOLD_LINK}>Full discography <ArrowUpRight className="w-4 h-4" /></Link>

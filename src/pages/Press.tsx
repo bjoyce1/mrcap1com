@@ -12,6 +12,7 @@ import OfficialLinksBlock from "@/components/blocks/OfficialLinksBlock";
 import PressTimelineNew from "@/components/press/PressTimelineNew";
 import MediaKitBlock from "@/components/press/MediaKitBlock";
 import QuoteBlock from "@/components/blocks/QuoteBlock";
+import FeaturedSongPlayer from "@/components/press/FeaturedSongPlayer";
 import PressKitContents from "@/components/press/PressKitContents";
 import { Button } from "@/components/ui/button";
 import { openPressKitPDF } from "@/content/pressKit";
@@ -118,6 +119,9 @@ const Press = () => {
                 <Download className="w-4 h-4" />
                 Download Press Kit (PDF)
               </Button>
+            </div>
+            <div className="mb-10">
+              <FeaturedSongPlayer showCredits />
             </div>
             <PressKitContents long />
           </div>

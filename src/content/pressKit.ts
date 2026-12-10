@@ -6,6 +6,8 @@
 export const SHORT_BIO =
   "Mr. CAP (Cornelius A. Pratt) is a Houston-born rapper, Original Member of the South Park Coalition, creative technologist, and founder of CAP Distributions. His catalog spans over two decades, from 2003's Cold Ass Pimp to 2024's The Ties That Bind Us, bridging underground hip-hop, blockchain innovation, and independent ownership.";
 
+import capInternationalCover from "@/assets/cap-international-cover.webp.asset.json";
+import capInternationalCoverFull from "@/assets/cap-international-cover-art.jpg.asset.json";
 import { SPC_FOUNDING_SOURCE_NOTE, SPC_FOUNDING_YEAR } from "./spcHistory";
 
 export const LONG_BIO =
@@ -21,6 +23,8 @@ export const FEATURED_SONG = {
   year: "2012",
   label: "Fifth Amendment Entertainment",
   url: "https://qisamkiggoibjkkdtkxq.supabase.co/storage/v1/object/public/audio/legends%2Fmr-cap%2Fcap-international.mp3",
+  cover: capInternationalCover.url,
+  coverDownload: capInternationalCoverFull.url,
 };
 
 export const HISTORICAL_SOURCE = SPC_FOUNDING_SOURCE_NOTE;
