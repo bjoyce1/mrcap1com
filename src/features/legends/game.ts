@@ -19,6 +19,7 @@ import {guestSpin,guardianOnGuestReels} from './guest';
 import {ACChillGuardianController,blessingOf,GUARDIAN_ART,type BlessingWin} from './guardian';
 import {GUARDIAN} from './config';
 import {ScrewTime,screwTriggered,SCREW_SONG,SCREW_ART} from './screw';
+import {openTrunk,trunkBonus} from './trunk-show';
 import {SPIN_PACKS,packById,DAILY_SPEND_CAP_CENTS} from '../../../supabase/functions/_shared/legends/packs.ts';
 import {legendsPayPalSdkUrl,legendsPayPalButtonStyle} from './paypal-options';
 import {createPurchaseButton} from './purchase-button';
@@ -44,6 +45,8 @@ const guardian=new ACChillGuardianController($('board'),audio);
 if(guardianOnGuestReels())guardian.preload();
 // DJ Screw's Screw Time: presentation only, read from the finished outcome.
 const screw=new ScrewTime(root);screw.preload();let screwMet=false;
+// 713 Pop the Trunk: opens once on a confirmed 713 bonus, after the win shows. showRun voids a late scene after a new spin.
+let closeTrunk:(()=>void)|null=null,showRun=0;
 // The memorial card unlocks once a player has been blessed; the last blessing can be replayed (no XP).
 let guardianMet=false,lastBlessing:BlessingWin|null=null,blessingClearTimer=0;
 // Artists collected on the latest spin get a card flip in the collection panel.
@@ -74,7 +77,7 @@ function storeOrder(orderID:string|null){try{if(userId){if(orderID)localStorage.
 // The spin store's pill-to-circle control; it only mirrors real checkout states.
 const buyButton=createPurchaseButton($('shop-open'),{reducedMotion:()=>userReducedMotion});
 const motionButton=$('motion');
-const attract=attractMode(root,{isBusy:()=>busy,reduced:()=>userReducedMotion});
+const attract=attractMode(root,{isBusy:()=>busy||!!closeTrunk,reduced:()=>userReducedMotion});
 // Where the spin really is (idle → spin-start → spinning → stopping → evaluating → celebrating → idle); the cabinet's
 // lighting follows it in CSS. Ambient loops pause while their part of the page is off screen or the tab is hidden.
 const stage=createStage(root),stopWatching=watchOffscreen(root),stopTempo=followTempo(root);
@@ -169,6 +172,7 @@ function flashMarquee(ms:number){root.classList.add('lg-winning');clearTimeout(w
 const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 
 async function spin(){
+  if(closeTrunk)return;
   if(busy){reelControl.skip?.();return;}
   if(loading)return;
   if(confirmingPayment)return;
@@ -178,6 +182,7 @@ async function spin(){
   if(!userId&&!guestLeft()){askToSignIn();return;}
   root.dispatchEvent(new CustomEvent('lg-lines-result',{detail:null}));
   let confirmed:SpinResult|null=null;
+  const run=++showRun;
   busy=true;
   try{
   buttonState();paylines.clear();hits.clear();impacts.clear();bigWin.close();guardian.clear();screw.stop();clearTimeout(blessingClearTimer);$('blessing-replay').hidden=true;attract.poke();soundtrack.fadeOut();$('spin').classList.add('is-spinning');root.classList.add('lg-spinning');audio.feel(8);
@@ -276,7 +281,12 @@ async function spin(){
       void bigWin.play({xp:spinXp,kicker:sweep?`LEGEND SWEEP • ${SYMBOL_MAP[sweep]?.name}`:unity?'SPC UNITY':'',art:sweep?symbolUrl(sweep):'',layers:sweep?layersReady(sweep):null,artist:sweep??undefined,reducedMotion:userReducedMotion})
         .then(()=>{if(stage.get()==='celebrating')stage.set('idle');
           // A new spin, another account or leaving the page voids the ticket, so a late turntable never appears.
-          if(screwed&&!unmounted&&userId===player&&screw.current(screwTicket))screw.show({reducedMotion:userReducedMotion,xp:outcome.xp,artistXP:artistHit?outcome.xp:undefined});
+          const live=()=>!unmounted&&userId===player&&run===showRun;
+          const deck=()=>{if(screwed&&live()&&screw.current(screwTicket))screw.show({reducedMotion:userReducedMotion,xp:outcome.xp,artistXP:artistHit?outcome.xp:undefined});};
+          // 713 Pop the Trunk: once per confirmed bonus, after the reel highlights and any Big Win, before Screw Time.
+          const bonus=trunkBonus(baseWins);
+          if(bonus&&live()&&!closeTrunk)closeTrunk=openTrunk(root,{preview:false,reduced:userReducedMotion,bonusXP:bonus.xp,onDone:()=>{closeTrunk=null;attract.poke();deck();}});
+          else deck();
           // Blessed Legends stay gold a moment after the win presentation, then return to their own art.
           if(blessing){clearTimeout(blessingClearTimer);blessingClearTimer=window.setTimeout(()=>{if(!busy&&!guardian.isRunning())guardian.clear();},3500);}});
     }});
@@ -307,7 +317,7 @@ async function spin(){
   }catch(error){
     console.error(confirmed?'Legends spin presentation failed':'Legends spin request failed',error);
     if(unmounted||userId!==player)return;
-    reelControl.skip=null;paylines.clear();hits.clear();guardian.clear();screw.stop();soundtrack.stopNow();stage.set('idle');
+    reelControl.skip=null;paylines.clear();hits.clear();guardian.clear();closeTrunk?.();closeTrunk=null;screw.stop();soundtrack.stopNow();stage.set('idle');
     try{renderBoard($('reels'),activeBoard);}catch{/* The account recovery remains available. */}
     if(confirmed&&player){
       // The server already spent this spin. Reload its authoritative balance instead of submitting another.
@@ -512,6 +522,9 @@ const onInspectLine=(event:Event)=>{
     if(track){const sub=$('result').querySelector('span');if(sub)sub.textContent=sub.textContent.replace(/ • NOW PLAYING:.*$/,'')+` • NOW PLAYING: ${track.title}`;}
   }
 };
+// Another scene (the 713 trunk) has the floor: hold the win song and the Screw song low, then restore them.
+const onDuck=(event:Event)=>{const on=!!(event as CustomEvent<boolean>).detail;soundtrack.duck(on);screw.duckSong(on);};
+root.addEventListener('lg-music-duck',onDuck);
 root.addEventListener('lg-inspect-line',onInspectLine);
 root.addEventListener('click',onRootClick);
 document.addEventListener('keydown',onKeyDown);
@@ -554,7 +567,7 @@ const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
   if(event==='INITIAL_SESSION'||next!==userId)setTimeout(()=>{if(!unmounted)void loadAccount(next);},0);
 });
 return ()=>{
-  stopSpotlight?.();unmounted=true;clearTimeout(blessingClearTimer);guardian.destroy();screw.destroy();soundtrack.stopNow();gestures.forEach(type=>document.removeEventListener(type,startSound,{capture:true}));audio.destroy();impacts.destroy();subscription.unsubscribe();buyButton.destroy();bigWin.destroy();removeMarquee();attract.stop();stopWatching();stopTempo();clearTimeout(winningTimer);
+  stopSpotlight?.();unmounted=true;closeTrunk?.();closeTrunk=null;root.removeEventListener('lg-music-duck',onDuck);clearTimeout(blessingClearTimer);guardian.destroy();screw.destroy();soundtrack.stopNow();gestures.forEach(type=>document.removeEventListener(type,startSound,{capture:true}));audio.destroy();impacts.destroy();subscription.unsubscribe();buyButton.destroy();bigWin.destroy();removeMarquee();attract.stop();stopWatching();stopTempo();clearTimeout(winningTimer);
   root.removeEventListener('lg-inspect-line',onInspectLine);
   void paypalButtons?.close?.().catch(()=>undefined);
   root.removeEventListener('click',onRootClick);

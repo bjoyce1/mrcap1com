@@ -146,6 +146,8 @@ export class ScrewTime{
     const position=el.currentTime;
     for(const delay of [0,110,220])this.chopTimers.push(window.setTimeout(()=>{if(this.el===el)try{el.currentTime=position;}catch{/* seek unavailable */}},delay));
   }
+  /** Holds the song low while another scene has the floor, then restores it. */
+  duckSong(on:boolean){clearTimeout(this.duckTimer);if(this.el)this.el.volume=on?.25:1;}
   isPlaying(){return !!this.el&&!this.el.paused;}
   /** Next spin or leaving the page: motion back to normal, song fades out. */
   stop(){

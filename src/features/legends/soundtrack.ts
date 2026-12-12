@@ -138,5 +138,7 @@ export class WinSoundtrack {
       else el.volume -= step;
     }, 50);
   }
+  /** Turns the current song down while another scene has the floor, then back up. A fading song is left alone. */
+  duck(on: boolean) { if (this.el && !this.fade) this.el.volume = on ? 0.18 : 0.7; }
   stopNow() { clearInterval(this.fade); this.fade = 0; if (this.el) { this.el.pause(); this.el = null; } this.currentUrl = null; }
 }

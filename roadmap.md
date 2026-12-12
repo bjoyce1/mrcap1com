@@ -258,3 +258,9 @@
 - [x] Add deterministic free DJ Screw spin through the existing preview pipeline, two normally scored lines totaling 1,500 preview XP and no 713 bonus.
 - [x] Upgrade the existing deck to twin interactive vinyls, mixer and sound-aware CHOP with complete cleanup.
 - [x] Verify desktop, phone, reduced motion, repeated demos and unchanged local state with no spin API requests; 260 Legends tests pass. Audio playback and chops checked programmatically, final sound mix awaits owner listening. No real spins or publication.
+
+# 713 Pop the Trunk draft
+
+- [x] Apply the supplied trunk scene source (three files) and add the gated 713 Pop the Trunk preview button with the supplied board, scored normally as one 300 XP bonus.
+- [x] Open the same scene once in the real game on a confirmed 713 bonus, after the win shows and before Screw Time, with spins blocked and win music ducked.
+- [x] Verify with the preview buttons only on desktop, phone and reduced motion; 263 Legends tests pass. The real game path awaits a real 713 bonus; sound awaits owner listening. No real spins or publication.

@@ -22,6 +22,12 @@ export function previewOutcome(artist: string, kind: PreviewWin) {
   return { board, ...evaluateBoard(board) };
 }
 
+/** Three 713 symbols and nothing else: exactly one bonus win of 300 XP under unchanged scoring. */
+export function trunkPreviewOutcome() {
+  const board = [['mic','bonus','tape'],['mixer','vinyl','headphones'],['legend','vinyl','houston'],['tape','bonus','speakers'],['mic','vinyl','headphones'],['speakers','bonus','mixer']];
+  return { board, ...evaluateBoard(board) };
+}
+
 /** Two six-symbol lines total 1,500 XP under unchanged music scoring. No 713 symbols. */
 export function screwPreviewOutcome() {
   const board = FILLERS.map((_,i) => ['houston','vinyl', ['mic','mixer','headphones','tape','speakers','south-park'][i]]);

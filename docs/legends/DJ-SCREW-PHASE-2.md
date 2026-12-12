@@ -1,6 +1,6 @@
 # DJ Screw phase 2 integration boundary
 
-This is the unmerged signature-moves draft only. No trunk scene, backend changes, spin requests or reward changes are included.
+This is the unmerged signature-moves draft only. No backend changes, spin requests or reward changes are included.
 
 ## Current integration points
 
@@ -10,9 +10,12 @@ This is the unmerged signature-moves draft only. No trunk scene, backend changes
 - `screw-deck.ts`: `mountDeck` returns idempotent cleanup ownership to ScrewTime. Interactive Finish mix completes the label return before `onSkip` ends the show; Escape and Skip end immediately. Use the parent's completion callback to chain a future scene rather than mounting overlapping shows.
 - `screw-interaction.ts`: shared AudioContext, pointer capture, signed angle seam handling, per-disc inertia and filtered scratch pulses. The deck owns and destroys both interactions and all scratch/chop timers. No new audio files or remote scratch calls.
 
-## Future 713 scene
+## 713 Pop the Trunk (phase 2, delivered)
 
-Wait for owner-supplied art and code. Chain it after ScrewTime cleanup using the existing spin ticket and current player/unmount guards. Keep demo fixtures and rewards separate. Do not introduce reward scoring from visual state or use real spin actions to test the scene.
+- `trunk-art.ts`, `pop-trunk.ts`, `pop-trunk.css`: owner-supplied scene, applied unchanged.
+- `trunk-show.ts`: `openTrunk` is the single entry for the game and the preview. It mounts the modal on the body, passes the shared audio context only while the sound switch is on, and sends `lg-music-duck` so game.ts lowers and restores the win song and the Screw song.
+- `game.ts`: after HitShow and BigWin, a confirmed bonus of three or more 713s opens the scene once; its completion then starts Screw Time when that also qualifies. A spin counter, account and unmount guards void a late scene. Spin presses are ignored while it is open.
+- `signature-demo.ts` and `signature-fixtures.ts`: the 713 Pop the Trunk button spins the supplied board (one 300 XP bonus) on the temporary reels, then opens the scene with preview on, which stays until Skip, Escape or Back to reels.
 
 ## Review boundary
 
