@@ -1,5 +1,10 @@
 # Identity connection
 
+# Vinyl player publication
+
+- [x] Extend the playback-driven vinyl effect to the shared press player and discography; playback, rotation, pause and phone layout pass on all three pages, and 32 SEO tests pass.
+- [ ] Publish the owner-approved vinyl change and check the live players.
+
 # Monitoring findings verification
 
 - [x] Verify the analytics finding against current code; the granted-only evidence is stale, so retain existing visitor preferences.

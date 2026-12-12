@@ -20,6 +20,7 @@ import capHeroPortrait from "@/assets/cap-hero-portrait.webp";
 import SEO from "@/components/SEO";
 import { routeSeo } from "@/seo/routes";
 import { FEATURED_SONG } from "@/content/pressKit";
+import FeaturedSongPlayer from "@/components/press/FeaturedSongPlayer";
 
 type SingleTrack = {
   title: string;
@@ -503,6 +504,9 @@ const Discography = () => {
               </div>
 
               <div className="max-w-4xl mx-auto">
+                <div className="mb-12">
+                  <FeaturedSongPlayer showCredits />
+                </div>
                 {singlesData.map((yearGroup) => (
                   <div key={yearGroup.year} className="grid grid-cols-[80px_1fr] md:grid-cols-[140px_1fr] gap-6 md:gap-12 py-8 border-b border-white/5 last:border-b-0">
                   <div className="text-right">

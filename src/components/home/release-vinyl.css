@@ -56,7 +56,17 @@
 
 .release-record.is-playing .release-record__spindle { opacity: 1; }
 
+.release-record--player.is-playing {
+  animation: featured-vinyl-turn 4s linear 800ms infinite;
+}
+
+@keyframes featured-vinyl-turn {
+  from { rotate: 0deg; }
+  to { rotate: 360deg; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .release-record--player.is-playing { animation: none; }
   .release-record, .release-record__grooves, .release-record__cover, .release-record__spindle {
     transition: none;
   }

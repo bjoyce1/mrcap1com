@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
+import { Button } from "@/components/ui/button";
 import { FEATURED_SONG } from "@/content/pressKit";
+import "@/components/home/release-vinyl.css";
 
 const clock = (s: number) => (Number.isFinite(s) && s > 0 ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "0:00");
 const BARS = [0.55, 0.9, 0.4, 1, 0.65, 0.8, 0.35, 0.95, 0.5, 0.75, 0.45, 0.85];
@@ -31,25 +33,30 @@ const FeaturedSongPlayer = ({ showCredits = false }: { showCredits?: boolean }) 
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-background/85 via-background/60 to-background/30" />
 
       <div className="grid gap-6 p-5 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)] sm:items-center sm:p-6">
-        <button
+        <Button
+          variant="ghost"
           type="button"
           onClick={toggle}
           aria-label={playing ? `Pause ${FEATURED_SONG.title}` : `Play ${FEATURED_SONG.title}`}
-          className="group relative block aspect-square w-full overflow-hidden shadow-[0_20px_60px_hsl(0_0%_0%/0.6)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[hsl(var(--accent-gold))]"
+          className="group relative block h-auto aspect-square w-full p-0 hover:bg-transparent"
         >
+          <span className={`release-record release-record--player block ${playing ? "is-playing" : ""}`}>
+          <span className="release-record__grooves" aria-hidden="true" />
           <img
             src={FEATURED_SONG.cover}
             alt={`${FEATURED_SONG.title} cover art: Mr. CAP in a white jacket beside a private jet, with London, Paris, Dubai, New York and Hong Kong skylines`}
             width={1000}
             height={1000}
-            className={`h-full w-full object-cover transition-transform duration-700 group-hover:scale-105 ${playing ? "scale-105" : ""}`}
+            className="release-record__cover"
           />
+          <span className="release-record__spindle" aria-hidden="true" />
+          </span>
           <span className={`absolute inset-0 flex items-center justify-center bg-background/40 transition-opacity ${playing ? "opacity-0 group-hover:opacity-100" : "opacity-100"}`}>
             <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[hsl(var(--accent-gold))] text-background shadow-[0_0_40px_hsl(var(--accent-gold)/0.55)] transition-transform group-hover:scale-110">
               {playing ? <Pause className="h-7 w-7" /> : <Play className="ml-1 h-7 w-7" />}
             </span>
           </span>
-        </button>
+        </Button>
 
         <div className="min-w-0">
           <div className="flex items-center gap-3">
@@ -90,15 +97,18 @@ const FeaturedSongPlayer = ({ showCredits = false }: { showCredits?: boolean }) 
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-4">
-            <button
+            <Button
+              variant="ghost"
               type="button"
               onClick={toggle}
               className="inline-flex items-center gap-2 bg-[hsl(var(--accent-gold))] px-5 py-2.5 text-sm font-semibold text-background transition-transform hover:scale-[1.03]"
             >
               {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
               {playing ? "Pause" : "Play song"}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
               type="button"
               onClick={() => setMuted((m) => !m)}
               aria-pressed={muted}
@@ -106,7 +116,7 @@ const FeaturedSongPlayer = ({ showCredits = false }: { showCredits?: boolean }) 
               className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground/10 text-foreground transition-colors hover:bg-foreground/20"
             >
               {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-            </button>
+            </Button>
             <a
               href={FEATURED_SONG.coverDownload}
               download="cap-international-cover-art.jpg"
@@ -125,6 +135,7 @@ const FeaturedSongPlayer = ({ showCredits = false }: { showCredits?: boolean }) 
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => setPlaying(false)}
+        onError={() => setPlaying(false)}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
         onDurationChange={(e) => setDuration(e.currentTarget.duration)}
