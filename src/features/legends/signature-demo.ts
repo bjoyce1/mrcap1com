@@ -5,6 +5,7 @@ import { isLegendsReviewHost } from './review-host';
 import { preloadLayers, layersReady } from './layers';
 import { animateReels, HitShow, PaylineOverlay, renderBoard, symbolUrl, SynthSound, type ReelControl, type Tease } from './motion';
 import { BigWin } from './bigwin';
+import { SweepFinale } from './sweep-finale';
 import { ImpactEffects } from './impact-effects';
 import { sweepTease, tiersFor } from './fx';
 import { celebrationLevel } from './stage';
@@ -164,14 +165,16 @@ export function mountMoveDemo(root: HTMLElement) {
     const sound = new SynthSound();
     sound.setEnabled(root.querySelector('[data-lg="sound"]')?.getAttribute('aria-pressed') === 'true');
     const big = new BigWin(root, sound), control:ReelControl = {}, screw = new ScrewTime(root,onTrack);
+    const finale = new SweepFinale(sound);
     big.el.classList.add('is-preview');
     big.el.querySelector('.bigwin-sub')!.textContent = 'PREVIEW ONLY • NO XP CREDITED • TAP TO CONTINUE';
     let timer = 0, finished = false, closeTrunk: (()=>void) | undefined, closeWheel: (()=>void) | undefined;
     const skip = () => control.skip?.();
     sample.addEventListener('click',skip);
+    const strike = (hit:{index:number}) => sound.strike(hit.index);
     cancel = () => {
       finished = true; clearTimeout(timer); control.skip?.();
-      closeWheel?.(); closeWheel = undefined; closeTrunk?.(); closeTrunk = undefined; screw.stop(); show.clear(); lines.clear(); lines.resize.disconnect(); impacts.destroy(); big.destroy(); sound.destroy();
+      closeWheel?.(); closeWheel = undefined; closeTrunk?.(); closeTrunk = undefined; screw.stop(); finale.destroy(); show.clear(); lines.clear(); lines.resize.disconnect(); impacts.destroy(); big.destroy(); sound.destroy();
       sample.removeEventListener('click',skip); sample.remove();
       cancel = undefined; idle();
     };
@@ -205,19 +208,17 @@ export function mountMoveDemo(root: HTMLElement) {
         // The chosen Legend's confirmed preview win gets the same song choice a real win of that size would.
         if (!fixed && musicOn()) previewMusic.play({supreme:wins.some(w=>w.type==='supreme'),unity:wins.some(w=>w.type==='unity'),sweep,major,bonus:false,xp,artist:winningArtist(wins,target)},true);
         const end = (hold:number) => { if (!finished) timer = window.setTimeout(stop,hold); };
-        show.play(wins,{reducedMotion:still,big:major,onStep:w=>{
+        if (wheel) {
+          // The wheel's own first beat locks the four records, so no line show is replayed in front of it.
+          const ticket = wheelClaims.claim(crypto.randomUUID(),target,wins,'test');
+          if (ticket) { lines.clear(); closeWheel = openWheel(root,sample,{ticket,reduced:still,sound,index:3,onDone:()=>{closeWheel=undefined;stop();}}); return; }
+        }
+        show.play(wins,{reducedMotion:still,big:major,onStrike:strike,onStep:w=>{
           lines.focus(w);
           if (w.type==='bonus' || w.type==='sweep' || (w.type==='line' && (w.count??0)>=5)) { impacts.burst(w.cells,still); sound.explode(); }
         },onDone:()=>{
           if (finished) return;
           lines.cycle();
-          if (wheel) {
-            lines.clear();show.clear();
-            const ticket = wheelClaims.claim(crypto.randomUUID(),target,wins,'test');
-            if(ticket)closeWheel = openWheel(root,sample,{ticket,reduced:still,sound,index:3,onDone:()=>{closeWheel=undefined;stop();}});
-            else stop();
-            return;
-          }
           const bonus = trunk ? trunkBonus(wins) : undefined;
           if (bonus) {
             // The same scene a real 713 bonus opens, after the reel highlights. It stays until Skip or Back to reels.
@@ -226,8 +227,12 @@ export function mountMoveDemo(root: HTMLElement) {
             return;
           }
           if (!sweep && !dj) { end(still?2600:1800); return; }
-          // The real Big Win show: count-up, coins and the Legend in person, marked as a preview.
-          void big.play({xp,kicker:'PREVIEW • '+(dj?'SCREW TIME':'LEGEND SWEEP')+' • '+name,art:symbolUrl(artist),layers:!dj && layersReady(artist),artist:dj?undefined:artist,reducedMotion:still})
+          // A Legend Sweep gets its one continuous payoff on the board; DJ Screw keeps the Big Win show. Both are marked as previews.
+          const sweepWin = wins.find(w=>w.type==='sweep');
+          if (sweepWin) lines.clear();
+          void (sweepWin
+            ? finale.play(sample,{cells:sweepWin.cells,name,xp,note:'Preview only · No XP credited',reducedMotion:still})
+            : big.play({xp,kicker:'PREVIEW • SCREW TIME • '+name,art:symbolUrl(artist),layers:null,reducedMotion:still}))
             .then(()=>{
               if (finished) return;
               if (!screwTriggered(xp)) { end(still?2600:1200); return; }

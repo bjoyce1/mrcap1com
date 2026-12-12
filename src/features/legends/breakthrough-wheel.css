@@ -42,3 +42,8 @@
 /* The title carries its own plate, so it never mixes with the reel numbers behind it. */
 .legends-world .bw-title{width:max-content;max-width:100%;margin-left:auto;margin-right:auto;padding:7px 14px 6px;border-radius:12px;background:#120a1dec;box-shadow:0 5px 16px #0009}
 @media(max-width:520px){.legends-world .bw-title{font-size:20px;padding:6px 10px 5px;white-space:nowrap}}
+/* The pulse that runs through the locked records to the fracture point, and the landed prize over the hub. */
+.legends-world .bw-pulse{position:absolute;left:0;top:0;z-index:6;width:14px;height:14px;margin:-7px;border-radius:50%;opacity:0;pointer-events:none;background:radial-gradient(circle,#fff 0 30%,#ffe7a3 55%,transparent 72%);box-shadow:0 0 8px 2px rgba(255,220,140,.7)}
+.legends-world .bw-prize{position:absolute;left:50%;top:50%;z-index:4;transform:translate(-50%,-50%);padding:.42em .8em .36em;border-radius:999px;white-space:nowrap;pointer-events:none;font:400 calc(var(--bw-size,360px)*.082)/1 var(--lg-display);letter-spacing:.04em;color:#2a1608;background:linear-gradient(180deg,#fff6cf,#ffd76a 46%,#c98b22 58%,#ffe7a0) padding-box,linear-gradient(135deg,#fff,#b9781f 40%,#fff 60%,#8f5512) border-box;border:2px solid transparent;box-shadow:0 2px 0 #3a2206,0 8px 16px rgba(0,0,0,.7)}
+.legends-world .bw-prize[hidden]{display:none}
+.legends-world .bw-reduced .bw-pulse{display:none}

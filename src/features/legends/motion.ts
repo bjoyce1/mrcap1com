@@ -1,9 +1,9 @@
 // Ported from the SPC Legends source package (src/ui/motion.js). Animation, sound and canvas only; never decides outcomes.
 import {ALL_SYMBOL_MAP,SYMBOL_MAP,PAYLINES} from './config';
 import {createBoard} from './engine';
-import {HIT_STEP_MS,hitSchedule,isArtist,type HitStep,type HitWin} from './hits';
+import {freshSteps,hitSchedule,isArtist,type FreshStep,type HitWin} from './hits';
 import {layerTextures,type LayerTextures} from './layers';
-import {beginCrew,cheerCrew} from './crew-stage';
+import {beginCrew,cheerCrew,tapCrew} from './crew-stage';
 import {playSignature, TILE_GESTURE_MS} from './signature-player';
 import { useAudioAnalyzerStore } from '@/stores/audioAnalyzerStore';
 import kRinoPortrait from '@/assets/legends/k-rino-portrait.webp.asset.json';
@@ -95,6 +95,12 @@ export function showsBoard(container:Element,board:string[][]){
   }
   return true;
 }
+// The tiny copies are decoded once and kept, so they paint in the same frame a tile appears.
+const thumbHold:HTMLImageElement[]=[];
+function warmThumbs(){
+  if(thumbHold.length||typeof Image==='undefined')return;
+  for(const [,picture] of Object.values(TILE_THUMBS)){const image=new Image();image.src=picture;void image.decode?.().catch(()=>{});thumbHold.push(image);}
+}
 /** The tiny first-paint copy of a symbol's current tile art, or '' when none was made from that exact artwork. */
 export function tileUnderlay(id:string){const thumb=TILE_THUMBS[id];return thumb&&thumb[0]===symbolUrl(id)?thumb[1]:'';}
 /** Reel motor: GPU-accelerated symbol strips. Resolves only after the six staggered reels settle. */
@@ -104,11 +110,12 @@ export function makeTile(id,{mini=false,filler=false}={}){
   if(filler)root.setAttribute('aria-hidden','true');else{root.setAttribute('role','img');root.setAttribute('aria-label',sym?.name||id);}
   const image=document.createElement('img');image.src=symbolUrl(id);image.alt='';image.loading=mini?'lazy':'eager';image.decoding=mini?'async':'sync';image.draggable=false;
   root.style.setProperty('--sym',sym?.color||'#ffd27a');
-  // Until the sharp picture can paint, the tile shows a tiny bundled copy of that same artwork behind it: never an
-  // empty frame and never another symbol. It is taken away once the sharp picture is decoded, and skipped when the
-  // art is already ready or the tiny copy was made from older artwork.
+  // Until this tile's own sharp picture has decoded, it shows a tiny bundled copy of that same artwork behind it:
+  // never an empty frame and never another symbol. Every tile gets one, moving strip fillers included, because a
+  // picture that was loaded before can still need a moment to decode again. It is taken away once the sharp one paints.
   const thumb=tileUnderlay(id);
-  if(thumb&&!artReady.has(image.src)&&!artReady.has(symbolUrl(id))){
+  if(thumb){
+    warmThumbs();
     root.style.backgroundImage=`url("${thumb}")`;root.style.backgroundSize='cover';root.style.backgroundPosition='center';
     const clear=()=>{artReady.add(symbolUrl(id));root.style.removeProperty('background-image');root.style.removeProperty('background-size');root.style.removeProperty('background-position');};
     image.addEventListener('load',()=>{if(image.decode)image.decode().then(clear,clear);else clear();},{once:true});
@@ -328,15 +335,24 @@ export class HitShow {
     this.generation++;
     this.stopPortraits.splice(0).forEach(stop=>stop());
     this.timers.forEach(clearTimeout);this.timers=[];this.layer.replaceChildren();
-    this.board.querySelectorAll('.popping').forEach(el=>el.classList.remove('popping'));this.board.classList.remove('lg-shake');
+    this.board.querySelectorAll('.popping').forEach(el=>el.classList.remove('popping'));this.board.classList.remove('lg-shake','hit-striking');
+    // Every latched edge lets go in the same moment, so the win eases out as one.
+    this.board.querySelectorAll('.latched').forEach(el=>el.classList.remove('latched'));
   }
-  play(wins:HitWin[],{reducedMotion=false,big=false,onStep=(_win:HitWin)=>{},onDone=()=>{}}={}){
+  /** `onStrike` fires as each confirmed cell latches (index counts strikes in this show). `latchOnly` strikes and
+   * latches the cells without their feature pops, for a scene that takes over straight after. */
+  play(wins:HitWin[],{reducedMotion=false,big=false,latchOnly=false,onStep=(_win:HitWin)=>{},onStrike=(_strike:{col:number;index:number})=>{},onDone=()=>{}}={}){
     this.clear();
     // Reels have settled and these wins are confirmed: the crew answers once, also when motion is reduced.
     cheerCrew(this.board,wins);
-    const steps=reducedMotion?[]:hitSchedule(wins);
+    const symbolAt=(key:string)=>this.board.querySelector<HTMLElement>(`.reels [data-cell="${key}"]`)?.dataset.symbol??'';
+    const steps=reducedMotion?[]:freshSteps(hitSchedule(wins),key=>{const id=symbolAt(key);return isArtist(id)?'artist':id==='vinyl'?'vinyl':'flat';});
+    // A sweep hands over to its payoff as soon as its cells have struck: steps that would only refocus a line are dropped.
+    if(wins.some(w=>w.type==='sweep'))for(let i=steps.length-1;i>0;i--)if(!steps[i].fresh.length)steps.splice(i,1);
     if(!steps.length){onDone();return;}
-    if(big){this.board.classList.add('lg-shake');this.later(520,()=>this.board.classList.remove('lg-shake'));}
+    // Edges arrive with each strike instead of all at once; the plaque carries a sweep's weight, so it gets no shake.
+    this.board.classList.add('hit-striking');this.strikes=0;this.onStrike=onStrike;
+    if(big&&!wins.some(w=>w.type==='sweep')){this.board.classList.add('lg-shake');this.later(520,()=>this.board.classList.remove('lg-shake'));}
     // Count each step from paint readiness. A cold decode must not take time
     // away from the sixth portrait. clear() also cancels pending continuations.
     const advance=async(index:number)=>{
@@ -345,20 +361,34 @@ export class HitShow {
       const token=this.generation;
       onStep(step.win);
       if(token!==this.generation)return;
-      await this.pop(step);
-      if(token===this.generation)this.later(HIT_STEP_MS,()=>void advance(index+1));
+      await this.pop(step,latchOnly);
+      if(token===this.generation)this.later(latchOnly?(step.fresh.at(-1)?.delay??0)+430:step.hold,()=>void advance(index+1));
     };
     this.later(0,()=>void advance(0));
   }
+  private strikes=0;
+  private onStrike:(strike:{col:number;index:number})=>void=()=>{};
+  /** The tactile moment a confirmed cell joins the win: its real tile takes the fine edge and keeps it, the seat over
+   * that reel answers, and the caller adds its accent. One per reel per step, so a column never double-taps. */
+  private strike(tile:HTMLElement,col:number,first:boolean){
+    tile.classList.add('latched');
+    if(!first)return;
+    tapCrew(this.board,col);
+    this.onStrike({col,index:this.strikes++});
+  }
   private later(ms:number,fn:()=>void){this.timers.push(setTimeout(fn,ms));}
-  private async pop(step:HitStep){
+  private async pop(step:FreshStep,latchOnly=false){
     const generation=this.generation;
     this.stopPortraits.splice(0).forEach(stop=>stop());
     this.layer.replaceChildren();this.board.querySelectorAll('.popping').forEach(el=>el.classList.remove('popping'));
     const box=this.board.getBoundingClientRect();
     const prepared:{pop:HTMLDivElement;tile:HTMLElement;delay:number;id:string;textures:LayerTextures|null;vinyl:VinylSpin|null}[]=[];
-    for(const cell of step.cells){
+    const reels=new Set<number>();
+    const latch=(tile:HTMLElement,cell:{col:number;delay:number})=>{const first=!reels.has(cell.col);reels.add(cell.col);this.later(cell.delay,()=>this.strike(tile,cell.col,first));};
+    for(const cell of step.fresh){
       const tile=this.board.querySelector<HTMLElement>(`.reels [data-cell="${cell.key}"]`);if(!tile)continue;
+      latch(tile,cell);
+      if(latchOnly){tile.animate?.([{transform:'scale(1)'},{transform:'scale(.93)',offset:.22},{transform:'scale(1.045)',offset:.58},{transform:'scale(1)'}],{duration:340,delay:cell.delay,easing:'cubic-bezier(.3,.6,.3,1)'});continue;}
       const r=tile.getBoundingClientRect(),id=tile.dataset.symbol||'';
       const pop=document.createElement('div');
       const mult=step.win.type==='multiplier'||id==='double-wild';
@@ -467,6 +497,22 @@ export class SynthSound {
     vol.gain.setValueAtTime(0,t);vol.gain.linearRampToValueAtTime(gain,t+.01);
     vol.gain.exponentialRampToValueAtTime(.0001,t+duration);
     osc.connect(vol);vol.connect(this.master??this.ctx.destination);osc.start(t);osc.stop(t+duration+.015);
+  }
+  /** A confirmed cell latching: a tiny dry click with a note that steps up the cabinet scale as the hits run across. */
+  strike(index=0){
+    const note=[392,440,523,587,659,784,880,1047][Math.min(7,Math.max(0,index))];
+    this.noise(.03,4600,2600,.016);this.tone(note,.07,{wave:'triangle',gain:.019});this.tone(note/4,.05,{wave:'sine',gain:.026});this.feel(6);
+  }
+  /** One ratchet click; `speed` 0 to 1 raises it, so a spin can be heard gathering and losing pace. */
+  ratchet(speed=0,gain=.007){this.tone(1300+900*Math.min(1,Math.max(0,speed)),.024,{wave:'triangle',gain});}
+  /** A plaque landing: one weighted low hit with a short air push. */
+  bass(){
+    if(!this.enabled||!this.ctx)return;
+    const t=this.ctx.currentTime,osc=this.ctx.createOscillator(),vol=this.ctx.createGain();
+    osc.type='sine';osc.frequency.setValueAtTime(96,t);osc.frequency.exponentialRampToValueAtTime(36,t+.32);
+    vol.gain.setValueAtTime(.16,t);vol.gain.exponentialRampToValueAtTime(.0001,t+.42);
+    osc.connect(vol);vol.connect(this.master??this.ctx.destination);osc.start(t);osc.stop(t+.45);
+    this.noise(.16,700,90,.05);this.feel([28,18,40]);
   }
   /** A short pitch-dropping bass hit, the "thump" of a reel landing. */
   thump(){

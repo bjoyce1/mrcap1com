@@ -42,3 +42,36 @@ export function hitSchedule(
     return { win, start: i * perWin, cells: cells.map((c) => ({ ...c, delay: win.type === "vertical" && isArtist(win.symbol ?? "") ? (2 - c.row) * 90 : (c.col - firstCol) * cellStagger })) };
   });
 }
+
+/** How long one cell's own presentation runs before the next step may start. */
+export const STEP_HOLD = Object.freeze({ artist: HIT_STEP_MS, vinyl: 1450 + 220, flat: 880, none: 560 });
+export type FreshStep = HitStep & { fresh: HitCell[]; hold: number };
+
+/**
+ * One presentation per cell and show. A cell that an earlier step already struck stays latched and is not presented
+ * again, so overlapping wins never replay the same tile; its step only refocuses the line. Multiplier finales always
+ * present, because their stamp is the point. Fresh cells are re-timed from the first fresh reel, left to right, and each
+ * step lasts only as long as what it actually shows (`kind` names a cell's symbol kind from the settled board).
+ */
+export function freshSteps(steps: HitStep[], kind: (key: string) => "artist" | "vinyl" | "flat" = () => "flat"): FreshStep[] {
+  const struck = new Set<string>();
+  return steps.map((step) => {
+    const always = step.win.type === "multiplier";
+    const pending = step.cells.filter((cell) => always || !struck.has(cell.key));
+    const base = pending.length ? Math.min(...pending.map((cell) => cell.delay)) : 0;
+    const fresh = pending.map((cell) => ({ ...cell, delay: cell.delay - base }));
+    step.cells.forEach((cell) => struck.add(cell.key));
+    const last = fresh.length ? Math.max(...fresh.map((cell) => cell.delay)) : 0;
+    const kinds = new Set(fresh.map((cell) => kind(cell.key)));
+    const hold = !fresh.length ? STEP_HOLD.none : kinds.has("artist") ? STEP_HOLD.artist : last + (kinds.has("vinyl") ? STEP_HOLD.vinyl : STEP_HOLD.flat);
+    return { ...step, fresh, hold };
+  });
+}
+
+/** The roll-up of an already decided amount: it gathers speed, then slows, and ends on exactly `total`. */
+export function tally(total: number, t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return total;
+  const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  return Math.min(total, Math.round(total * eased));
+}

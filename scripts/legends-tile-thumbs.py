@@ -13,7 +13,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 ORIGIN = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:8080'
-SIZE, QUALITY = 32, 55
+SIZE, QUALITY = 48, 50
 motion = (ROOT / 'src/features/legends/motion.ts').read_text()
 imports = dict(re.findall(r"import (\w+) from '@/(assets/legends/[^']+\.asset\.json)'", motion))
 overrides = {}

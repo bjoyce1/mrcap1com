@@ -14,7 +14,7 @@ describe('first-paint tile underlays', () => {
 
   it('stays small enough to ship with the game', () => {
     const bytes = Object.values(TILE_THUMBS).reduce((sum, [, picture]) => sum + picture.length, 0);
-    expect(bytes).toBeLessThan(40_000);
+    expect(bytes).toBeLessThan(70_000);
   });
 
   it('puts the same symbol under a tile whose sharp picture has not arrived, and nothing else', () => {

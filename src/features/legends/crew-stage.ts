@@ -10,7 +10,7 @@ type ArtistSlot = {
   id:string; stop:()=>void; effect?:Animation;
 };
 type Act = {start:()=>number; land:(key:number,i:number)=>void; finish:(key:number)=>void;
-  show:(wins:readonly CrewWin[])=>void; reset:()=>void; demo:(ids:readonly string[]|null)=>void; hold:()=>()=>void};
+  show:(wins:readonly CrewWin[])=>void; reset:()=>void; demo:(ids:readonly string[]|null)=>void; hold:()=>()=>void;tap:(i:number,strong:boolean)=>void};
 const stages = new WeakMap<Element,Act>();
 function find(node:Element){
   const el=node.closest('.legends-world');
@@ -26,6 +26,8 @@ export function beginCrew(node:Element) {
   };
 }
 export const cheerCrew=(node:Element,wins:readonly CrewWin[])=>find(node)?.show(wins);
+/** A light, local answer from the seat over one reel as a confirmed hit strikes there. It sees a reel number only. */
+export const tapCrew=(node:Element,reel:number,strong=false)=>find(node)?.tap(reel,strong);
 export const resetCrew=(node:Element)=>find(node)?.reset();
 // Freeze the current visible cast for the wheel reaction, never replace it with a result-derived cast.
 export const holdCrew=(node:Element)=>find(node)?.hold()??(()=>{});
@@ -174,6 +176,15 @@ export function mountCrew(root:HTMLElement){
     },4700);
   }
   const act:Act={
+    // Composes with the seat's own pose and groove: it moves the stand with `translate` and never cancels a gesture.
+    tap(i,strong){
+      const s=slots[i];
+      if(disposed||!s||!canMove())return;
+      const stand=s.pose.parentElement;
+      if(!stand?.animate)return;
+      const lift=strong?'-6%':'-3.4%';
+      stand.animate([{translate:'0 0',filter:'brightness(1)'},{translate:'0 1.2%',filter:'brightness(1)',offset:.16},{translate:'0 '+lift,filter:'brightness('+(strong?1.3:1.2)+')',offset:.46},{translate:'0 0',filter:'brightness(1)'}],{duration:strong?460:330,easing:'cubic-bezier(.3,.7,.35,1)'});
+    },
     hold(){held=true;clearTimeout(rotation);clean();return ()=>{held=false;if(!disposed)idle();};},
     start(){
       if(disposed)return -1;

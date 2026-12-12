@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluateBoard } from "./engine";
-import { HIT_STEP_MS, hitSchedule, isArtist, type HitWin } from "./hits";
+import { HIT_STEP_MS, STEP_HOLD, freshSteps, hitSchedule, isArtist, tally, type HitWin } from "./hits";
 
 const line = (payline: number, xp: number, cells: string[], symbol = "k-rino"): HitWin => ({ type: "line", payline, xp, symbol, count: cells.length, cells });
 
@@ -66,5 +66,48 @@ describe("hitSchedule", () => {
 
   it("returns nothing for a losing spin", () => {
     expect(hitSchedule([])).toEqual([]);
+  });
+});
+
+describe("freshSteps", () => {
+  const kind = (key: string) => (key.endsWith(":0") ? "artist" : key.endsWith(":2") ? "vinyl" : "flat") as "artist" | "vinyl" | "flat";
+  it("never presents a cell twice when wins overlap", () => {
+    const steps = freshSteps(hitSchedule([line(1, 750, ["0:1", "1:1", "2:1", "3:1"]), line(4, 500, ["0:1", "1:1", "2:2"]), line(5, 100, ["0:1", "1:1", "2:1"])]));
+    expect(steps.map((s) => s.fresh.map((c) => c.key))).toEqual([["0:1", "1:1", "2:1", "3:1"], ["2:2"], []]);
+    const shown = steps.flatMap((s) => s.fresh.map((c) => c.key));
+    expect(new Set(shown).size).toBe(shown.length);
+    // Every scheduled cell is still part of its step, so its line can be focused and it stays latched.
+    expect(steps[2].cells).toHaveLength(3);
+  });
+  it("strikes fresh cells left to right from the first fresh reel", () => {
+    const [, second] = freshSteps(hitSchedule([line(1, 750, ["0:1", "1:1"]), line(2, 500, ["0:1", "1:1", "2:1", "3:1", "4:1"])]));
+    expect(second.fresh.map((c) => [c.key, c.delay])).toEqual([["2:1", 0], ["3:1", 95], ["4:1", 190]]);
+  });
+  it("gives each step only the time its own cells need", () => {
+    const steps = freshSteps(hitSchedule([line(1, 900, ["0:0", "1:0", "2:0"]), line(2, 800, ["0:2", "1:2", "2:2"]), line(3, 700, ["0:1", "1:1", "2:1"]), line(4, 600, ["0:1", "1:1", "2:1"])]), kind);
+    expect(steps.map((s) => s.hold)).toEqual([HIT_STEP_MS, 190 + STEP_HOLD.vinyl, 190 + STEP_HOLD.flat, STEP_HOLD.none]);
+    expect(steps[3].hold).toBeLessThan(700);
+  });
+  it("always presents a multiplier finale, even on cells already struck", () => {
+    const steps = freshSteps(hitSchedule([line(1, 300, ["0:1", "1:1", "2:1"]), { type: "multiplier", xp: 0, multiplier: 2, cells: ["1:1"] }]));
+    expect(steps[1].win.type).toBe("multiplier");
+    expect(steps[1].fresh.map((c) => c.key)).toEqual(["1:1"]);
+  });
+});
+
+describe("tally", () => {
+  it("starts at zero and ends on exactly the decided amount", () => {
+    for (const total of [1, 999, 26750, 123457]) {
+      expect(tally(total, 0)).toBe(0);
+      expect(tally(total, 1)).toBe(total);
+      expect(tally(total, 1.4)).toBe(total);
+    }
+  });
+  it("never goes backwards or past the amount, speeds up and then slows", () => {
+    const total = 26750, values = Array.from({ length: 101 }, (_, i) => tally(total, i / 100));
+    values.forEach((value, i) => { expect(value).toBeLessThanOrEqual(total); if (i) expect(value).toBeGreaterThanOrEqual(values[i - 1]); });
+    const early = values[10] - values[0], middle = values[55] - values[45], late = values[100] - values[90];
+    expect(middle).toBeGreaterThan(early * 5);
+    expect(middle).toBeGreaterThan(late * 5);
   });
 });

@@ -3,6 +3,7 @@ import { DEMO_WEDGES, landingAngle, pickWedge, prizeLabel, recordDemoPrize, wedg
 import { prepareReactions } from './wheel-reactions';
 import type { WheelTicket } from './wheel-rule';
 import type { SynthSound } from './motion';
+import { tally } from './hits';
 import './breakthrough-wheel.css';
 
 type Options={ticket:WheelTicket;reduced:boolean;sound:SynthSound;onDone:()=>void;index?:number};
@@ -23,8 +24,9 @@ export function openWheel(root:HTMLElement,board:HTMLElement,options:Options){
   const cracks=document.createElementNS('http://www.w3.org/2000/svg','svg');cracks.classList.add('bw-cracks');cracks.setAttribute('viewBox','0 0 600 300');cracks.setAttribute('preserveAspectRatio','none');
   cracks.innerHTML='<path d="M300 145 L270 122 L255 130 L220 89 L185 96 L151 50 M220 89 L235 42 L217 9 M270 122 L201 148 L176 139 L125 164 L89 151 L12 174 M300 145 L330 110 L346 114 L371 64 L420 50 L433 15 M371 64 L364 18 M300 145 L365 152 L383 137 L432 160 L470 139 L517 151 L596 110 M432 160 L446 192 L482 211 L469 263 M300 145 L280 180 L296 211 L254 245 L246 294 M280 180 L220 204 L188 189 L135 230 L143 274" fill="none" stroke="#0a040d" stroke-width="4"/><path d="M300 145 L270 122 L255 130 L220 89 L185 96 L151 50 M220 89 L235 42 L217 9 M270 122 L201 148 L176 139 L125 164 L89 151 L12 174 M300 145 L330 110 L346 114 L371 64 L420 50 L433 15 M300 145 L365 152 L383 137 L432 160 L470 139 L517 151 L596 110 M432 160 L446 192 L482 211 L469 263 M300 145 L280 180 L296 211 L254 245 L246 294 M280 180 L220 204 L188 189 L135 230 L143 274" fill="none" stroke="#e8cb9c" stroke-width=".65"/>';
   const console=document.createElement('div');console.className='bw-console';console.dataset.phase='reaction';
-  console.innerHTML='<h3 class="bw-title"><span class="bw-kicker">SPC LEGENDS · DEMONSTRATION</span>BREAKTHROUGH BONUS</h3><div class="bw-rim"><div class="bw-disc">'+wheelArt()+'</div><span class="bw-pointer"><svg viewBox="0 0 40 70"><path d="M5 5 Q20 -1 35 5 L32 28 L20 65 L8 28 Z" fill="#d5b274" stroke="#332230" stroke-width="2"/><path d="M10 8 L30 8 L27 27 L20 48 L13 27 Z" fill="#f0e9ee"/><circle cx="20" cy="15" r="5" fill="#56355a"/></svg></span><button class="bw-hub" type="button" aria-label="Spin demonstration wheel"></button></div><div class="bw-caption"><span class="bw-message" role="status" aria-live="polite">Pressure building beneath the records...</span><div class="bw-actions"><button type="button" class="bw-spin" disabled>SPIN</button><button type="button" class="bw-skip">Skip wheel</button></div><small class="bw-note">Demo prizes only. Account XP and spins stay unchanged.</small></div>';
-  node.append(hole,veil,console,cracks,shards);board.append(node);board.classList.add('bw-wheel-open');root.classList.add('bw-active');
+  console.innerHTML='<h3 class="bw-title"><span class="bw-kicker">SPC LEGENDS · DEMONSTRATION</span>BREAKTHROUGH BONUS</h3><div class="bw-rim"><div class="bw-disc">'+wheelArt()+'</div><span class="bw-prize" aria-hidden="true" hidden></span><span class="bw-pointer"><svg viewBox="0 0 40 70"><path d="M5 5 Q20 -1 35 5 L32 28 L20 65 L8 28 Z" fill="#d5b274" stroke="#332230" stroke-width="2"/><path d="M10 8 L30 8 L27 27 L20 48 L13 27 Z" fill="#f0e9ee"/><circle cx="20" cy="15" r="5" fill="#56355a"/></svg></span><button class="bw-hub" type="button" aria-label="Spin demonstration wheel"></button></div><div class="bw-caption"><span class="bw-message" role="status" aria-live="polite">Pressure building beneath the records...</span><div class="bw-actions"><button type="button" class="bw-spin" disabled>SPIN</button><button type="button" class="bw-skip">Skip wheel</button></div><small class="bw-note">Demo prizes only. Account XP and spins stay unchanged.</small></div>';
+  const pulse=document.createElement('i');pulse.className='bw-pulse';
+  node.append(hole,veil,console,cracks,pulse,shards);board.append(node);board.classList.add('bw-wheel-open');root.classList.add('bw-active');
   // The wheel owns input. Every part of the cabinet beside the board's own branch is made inert (the regular spin
   // button, HUD and links cannot be focused, clicked or reached by a hotkey) and that branch is raised, so the wheel
   // and its shadow paint above the game controls wherever the page is scrolled. The preview panel keeps its Stop.
@@ -37,6 +39,7 @@ export function openWheel(root:HTMLElement,board:HTMLElement,options:Options){
     }
   }
   const disc=console.querySelector<HTMLElement>('.bw-disc')!,rim=console.querySelector<HTMLElement>('.bw-rim')!,message=console.querySelector<HTMLElement>('.bw-message')!;
+  const prize=console.querySelector<HTMLElement>('.bw-prize')!;
   const spin=console.querySelector<HTMLButtonElement>('.bw-spin')!,hub=console.querySelector<HTMLButtonElement>('.bw-hub')!,skip=console.querySelector<HTMLButtonElement>('.bw-skip')!,pointer=console.querySelector<HTMLElement>('.bw-pointer')!;
   hub.disabled=true;
   // The chosen wedge is fixed once, before movement, and never rerolled by skip or rapid taps.
@@ -55,9 +58,24 @@ export function openWheel(root:HTMLElement,board:HTMLElement,options:Options){
     const centre=Math.max(top+height/2,Math.min(bottom-height/2,b.top+b.height/2));
     console.style.top=(centre-b.top)+'px';
   }
+  // The four qualifying records lock in turn, then one pulse runs through them to the point where the board gives.
+  const records=ticket.hit.cells.map(key=>board.querySelector<HTMLElement>(`.reels [data-cell="${key}"]`)).filter((t):t is HTMLElement=>!!t);
+  const LOCK=70,PULSE_AT=records.length*LOCK+110,PULSE_MS=430,CRACK_AT=PULSE_AT+PULSE_MS-40,BREAK_AT=CRACK_AT+900;
+  const lockTimers:number[]=[];
+  function lockRecords(){
+    records.forEach((tile,i)=>{
+      lockTimers.push(window.setTimeout(()=>{if(closed)return;tile.classList.add('latched');sound.strike(i);},i*LOCK));
+      animations.push(tile.animate([{transform:'scale(1)'},{transform:'scale(.93)',offset:.24},{transform:'scale(1.05)',offset:.6},{transform:'scale(1)'}],{duration:320,delay:i*LOCK,easing:'cubic-bezier(.3,.6,.3,1)'}));
+    });
+    const b=board.getBoundingClientRect(),points=records.map(tile=>{const r=tile.getBoundingClientRect();return [r.left-b.left+r.width/2,r.top-b.top+r.height/2];});
+    points.push([b.width/2,b.height*145/300]);
+    const lengths=points.map((q,k)=>k?Math.hypot(q[0]-points[k-1][0],q[1]-points[k-1][1]):0),total=lengths.reduce((a,c)=>a+c,0)||1;let walked=0;
+    const frames=points.map((q,k)=>{walked+=lengths[k];return {transform:`translate(${q[0]}px,${q[1]}px) scale(${k===points.length-1?1.7:1})`,opacity:1,offset:walked/total};});
+    animations.push(pulse.animate([...frames.slice(0,-1),{...frames.at(-1)!,opacity:0}],{duration:PULSE_MS,delay:PULSE_AT,fill:'both',easing:'cubic-bezier(.4,0,.6,1)'}));
+  }
   function close(notify=true){
     if(closed)return;closed=true;cancelAnimationFrame(frame);
-    animations.forEach(a=>a.cancel());reactions?.destroy();
+    animations.forEach(a=>a.cancel());reactions?.destroy();lockTimers.forEach(clearTimeout);records.forEach(tile=>tile.classList.remove('latched'));
     for(const [tile,visibility] of original)tile.style.visibility=visibility;
     board.classList.remove('bw-wheel-open');root.classList.remove('bw-active');node.remove();
     lifted.forEach(el=>el.classList.remove('bw-lift'));locked.forEach(el=>{el.inert=false;});
@@ -71,6 +89,14 @@ export function openWheel(root:HTMLElement,board:HTMLElement,options:Options){
     disc.querySelector(`[data-wedge="${selected}"]`)?.classList.add('is-result');
     message.textContent=`DEMO +${prizeLabel(p)} · Visit demo total: ${totals.xp} XP, ${totals.spins} spins. Nothing credited to your account.`;
     spin.textContent='Back to reels';spin.disabled=false;hub.disabled=true;skip.hidden=true;
+    // A compact landed-prize punch over the hub: the demo amount rolls up to exactly the wedge under the pointer.
+    prize.hidden=false;prize.textContent='+'+(reduced?p.amount:0)+' '+(p.kind==='xp'?'XP':p.amount===1?'SPIN':'SPINS');
+    if(!reduced){
+      animations.push(prize.animate([{transform:'translate(-50%,-50%) scale(1.5)',opacity:0},{transform:'translate(-50%,-50%) scale(.95)',opacity:1,offset:.55},{transform:'translate(-50%,-50%) scale(1)',opacity:1}],{duration:380,easing:'cubic-bezier(.3,.7,.3,1)'}));
+      const from=performance.now(),unit=p.kind==='xp'?'XP':p.amount===1?'SPIN':'SPINS';
+      const roll=(now:number)=>{if(closed)return;const t=Math.min(1,(now-from)/520);prize.textContent='+'+tally(p.amount,t)+' '+unit;if(t<1)requestAnimationFrame(roll);};
+      requestAnimationFrame(roll);
+    }
     sound.thump();sound.tone(784,.3,{gain:.018});sound.tone(1175,.42,{gain:.012,delay:.1});
     spin.focus({preventScroll:true});measure();
   }
@@ -104,12 +130,18 @@ export function openWheel(root:HTMLElement,board:HTMLElement,options:Options){
       clock+=dt;
       if(!reduced){
         if(phase==='reaction'){
-          reactions?.draw(Math.min(1,clock/500));
-          cracks.style.opacity=String(Math.max(0,Math.min(1,(clock-650)/550)));
-          if(clock>1450){phase='impact';console.dataset.phase='impact';breakTiles();recover=clock;}
+          // Lock, pulse, then the faces: raised early and held at full for about a second before the board gives.
+          reactions?.draw(Math.max(0,Math.min(1,(clock-PULSE_AT+150)/420)));
+          cracks.style.opacity=String(Math.max(0,Math.min(1,(clock-CRACK_AT)/420)));
+          if(clock>BREAK_AT){phase='impact';console.dataset.phase='impact';breakTiles();recover=clock;}
         }else if(phase==='impact'){
           reactions?.draw(Math.max(0,1-(clock-recover-300)/650));
-          if(clock-recover>1100){reactions?.destroy();reactions=undefined;shards.replaceChildren();ready();}
+          // The rim is already turning as it comes through, and ratchets down into its ready pose.
+          const e=Math.min(1,(clock-recover)/1100),turn=-300*Math.pow(1-e,3);
+          disc.style.transform=`rotate(${turn}deg)`;
+          const notch=Math.floor(turn/22.5);
+          if(notch!==lastPeg){lastPeg=notch;sound.ratchet(1-e,.006);pointer.style.transform=`rotate(${notch%2?-7:2}deg)`;}
+          if(e===1){pointer.style.transform='';disc.style.transform='rotate(0deg)';reactions?.destroy();reactions=undefined;shards.replaceChildren();ready();}
         }
       }
       if(phase==='spinning'){
@@ -118,7 +150,7 @@ export function openWheel(root:HTMLElement,board:HTMLElement,options:Options){
         const a=.13,travel=t<a?t*t/(2*a):a/2+(1-a)*(1-Math.pow((1-t)/(1-a),4))/4,total=a/2+(1-a)/4;
         angle=end*Math.min(1,travel/total);disc.style.transform=`rotate(${angle}deg)`;
         const peg=Math.floor(angle/11.25);
-        if(peg!==lastPeg){const crossed=Math.min(12,peg-lastPeg);for(let n=0;n<crossed;n++)sound.tone(1900,.025,{wave:'triangle',gain:.007,delay:n*dt/1000/Math.max(1,crossed)});lastPeg=peg;pointer.style.transform=`rotate(${peg%2?-9:3}deg)`;}
+        if(peg!==lastPeg){const crossed=Math.min(12,peg-lastPeg);const pace=Math.min(1,crossed/6);sound.ratchet(pace,t>.82?.012:.007);lastPeg=peg;pointer.style.transform=`rotate(${peg%2?-9:3}deg)`;}
         if(t===1){pointer.style.transform='';resultNow();}
       }
     }
@@ -141,6 +173,6 @@ export function openWheel(root:HTMLElement,board:HTMLElement,options:Options){
   window.addEventListener('resize',measure);window.addEventListener('scroll',measure,{passive:true});document.addEventListener('visibilitychange',visibility);
   measure();
   if(reduced){console.style.opacity='1';veil.style.opacity='1';hole.style.opacity='.94';ready();frame=requestAnimationFrame(tick);}
-  else void prepareReactions(root,board).then(value=>{if(closed){value.destroy();return;}reactions=value;sound.tone(55,.9,{wave:'sine',gain:.035});frame=requestAnimationFrame(tick);}).catch(()=>{if(!closed){console.style.opacity='1';veil.style.opacity='1';ready();frame=requestAnimationFrame(tick);}});
+  else void prepareReactions(root,board).then(value=>{if(closed){value.destroy();return;}reactions=value;lockRecords();sound.tone(55,1.4,{wave:'sine',gain:.035,delay:PULSE_AT/1000});frame=requestAnimationFrame(tick);}).catch(()=>{if(!closed){console.style.opacity='1';veil.style.opacity='1';ready();frame=requestAnimationFrame(tick);}});
   return ()=>close(false);
 }
