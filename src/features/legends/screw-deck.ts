@@ -1,6 +1,7 @@
 // Dimensional direct-drive deck. All geometry is drawn here. The only image is
 // the supplied DJ Screw portrait, carried from the original tile to the label.
 import './screw-deck.css';
+import {attachVinyl} from './screw-interaction';
 
 type Pattern=readonly (readonly [number,number])[];
 const sat=(x:number)=>Math.max(0,Math.min(1,x));
@@ -65,13 +66,14 @@ export function deckClock(pattern:Pattern){
   };
 }
 
-export function mountDeck(parent:HTMLElement,art:string,pattern:Pattern,opts:{xp?:number;preview?:boolean;onSkip:()=>void}){
+export function mountDeck(parent:HTMLElement,art:string,pattern:Pattern,opts:{xp?:number;preview?:boolean;interactive?:boolean;reduced?:boolean;sound?:()=>boolean;onScratch?:()=>void;onChop?:()=>void;onMix?:(value:number)=>void;onSkip:()=>void}){
  const clock=deckClock(pattern);
  const shell=document.createElement('section');
  shell.className='sd-cinema';
- shell.setAttribute('aria-label','DJ Screw • Screw Time');
+ shell.setAttribute('aria-label','DJ Screw • Screw Time');shell.setAttribute('role','dialog');shell.setAttribute('aria-modal','true');
+ shell.classList.toggle('sd-reduced',!!opts.reduced);
  shell.innerHTML='<div class="sd-haze"></div><div class="sd-brand"><span>713 MIXHOUSE &nbsp; / &nbsp; HOUSTON, TX</span><strong>SCREW TIME</strong></div>'+
- '<div class="sd-space" aria-hidden="true"><div class="sd-table"><div class="sd-body">'+
+ '<div class="sd-space"><div class="sd-table"><div class="sd-body">'+
  '<div class="sd-case"></div><div class="sd-top">'+deckArt+'</div>'+
  '<div class="sd-rpm"><b>33.3</b> RPM</div><div class="sd-vu"><i></i><i></i></div>'+
  '<div class="sd-platter"><div></div></div></div>'+
@@ -84,14 +86,43 @@ export function mountDeck(parent:HTMLElement,art:string,pattern:Pattern,opts:{xp
  for(const i of shell.querySelectorAll('img'))i.src=art;
  const detail=q('caption').querySelector('span')!;
  detail.textContent=[opts.preview?'PREVIEW':'', 'SLOWED & CHOPPED',opts.xp?opts.xp.toLocaleString()+' XP':''].filter(Boolean).join('  •  ');
+ // The matching B deck reuses the authored metalwork with namespaced SVG paint IDs.
+ const b=document.createElement('div');b.className='sd-space sd-space-b';
+ b.innerHTML='<div class="sd-table sd-table-b"><div class="sd-body"><div class="sd-case"></div><div class="sd-top">'+deckArt.replace(/sd-/g,'sdb-').replace('713 MIXHOUSE','713 MIXHOUSE B')+'</div><div class="sd-platter"><div></div></div></div><div class="sd-vinyl sd-disc-b">'+grooves+'<span>713<br>MIXHOUSE B</span></div><div class="sd-arm">'+armArt.replace(/sd-/g,'sdb-')+'</div></div>';
+ shell.append(b);
+ const mixer=document.createElement('div');mixer.className='sd-mixer';
+ mixer.innerHTML='<strong>713 MIXHOUSE</strong><label>Crossfader<input type="range" min="0" max="100" value="50" aria-label="Crossfader"></label><button type="button" class="sd-chop">CHOP</button><button type="button" class="sd-finish">Finish mix</button>';
+ shell.append(mixer);mixer.querySelector<HTMLElement>('.sd-finish')!.hidden=!opts.interactive;
+ const instructions=document.createElement('div');instructions.className='sd-instructions';instructions.textContent='Drag vinyl to scratch • Tap CHOP';shell.append(instructions);
+ const feedback=document.createElement('div');feedback.className='sd-feedback';feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');feedback.textContent='Mix ready';shell.append(feedback);
  parent.appendChild(shell);
  const stage=q('space'),deck=q('table'),chassis=q('body'),platter=q('platter').firstElementChild as HTMLElement;
  const vinyl=q('vinyl'),groove=q('grooves'),light=q('light'),cover=q('sleeve'),pin=q('pin'),arm=q('arm');
  const speed=q('rpm').querySelector('b')!,meters=q('vu').querySelectorAll('i'),person=q('person');
  const skip=q('skip'),photo=q('photo');
- const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();opts.onSkip()}};
+ const oldFocus=document.activeElement as HTMLElement|null;
+ const finish=mixer.querySelector<HTMLButtonElement>('.sd-finish')!,chop=mixer.querySelector<HTMLButtonElement>('.sd-chop')!;
+ let chopAt=-1000,finishAt=0;
+ const finishMix=()=>{if(!finishAt)finishAt=performance.now();finish.disabled=true;feedback.textContent='Finishing mix';};
+ const hitChop=()=>{chopAt=performance.now();feedback.textContent='CHOP • triple repeat';scratches[0].chop();opts.onChop?.();};
+ const fader=mixer.querySelector<HTMLInputElement>('input')!;
+ const crossfade=()=>{opts.onMix?.(Number(fader.value));feedback.textContent='Mix '+(Number(fader.value)<50?'A':'B')+' • '+fader.value+'%';};
+ fader.addEventListener('input',crossfade);
+ const escape=(e:KeyboardEvent)=>{
+   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();opts.onSkip();return;}
+   if(e.code==='Space' && !(e.target as HTMLElement)?.closest('.sd-cinema')){e.preventDefault();e.stopImmediatePropagation();return;}
+   if(e.key.toLowerCase()==='c' && !(e.target instanceof HTMLInputElement)){e.preventDefault();e.stopImmediatePropagation();hitChop();}
+   if(e.key==='Tab'){
+     const controls=Array.from(shell.querySelectorAll<HTMLElement>('button:not([hidden]),input,[tabindex="0"]'));
+     const first=controls[0],last=controls[controls.length-1];
+     if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+     else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+   }
+ };
+ finish.addEventListener('click',finishMix);chop.addEventListener('click',hitChop);
+
  skip.addEventListener('click',opts.onSkip);
- document.addEventListener('keydown',escape);
+ document.addEventListener('keydown',escape,true);skip.focus({preventScroll:true});
  // Width-limited screens (phones) get a tighter frame so the deck keeps a side margin
  // through the camera push; boost enlarges the opening portrait on portrait phones.
  let tight=false,boost=1;
@@ -103,12 +134,35 @@ export function mountDeck(parent:HTMLElement,art:string,pattern:Pattern,opts:{xp
    stage.style.transform='translate(-50%,-50%) scale('+scale+')';
  };
  resize();window.addEventListener('resize',resize);
- let raf=0,closed=false,lastReadout=-1;
+ vinyl.dataset.deck='A';const discB=b.querySelector<HTMLElement>('.sd-disc-b')!;discB.dataset.deck='B';
+ const interactionOpts={sound:opts.sound??(()=>false),feedback:(text:string)=>{feedback.textContent=text;},onScratch:opts.onScratch,reduced:!!opts.reduced};
+ const scratches=[attachVinyl(vinyl,interactionOpts),attachVinyl(discB,interactionOpts)];
+ let raf=0,closed=false,lastReadout=-1,previousFrame=performance.now(),lastBase=0,baseA=0,baseB=0;
  const started=performance.now();
  function frame(now:number){
    if(closed)return;
-   const ms=Math.max(0,now-started);
-   const {angle,rpm,total}=clock(ms);
+   const elapsed=Math.max(0,now-started),duration=clock(0).total;
+   const ms=finishAt?duration-1200+now-finishAt:opts.reduced?4500:opts.interactive?Math.min(elapsed,6500):elapsed;
+   const dt=Math.min(40,Math.max(0,now-previousFrame));previousFrame=now;
+   const {angle:baseAngle,rpm,total}=clock(ms);
+   const hands=step(ms,2400,3300);
+   const chopAge=now-chopAt,chopPulse=chopAge<340?Math.sin(chopAge/18)*12:0;
+   const drive=opts.reduced?0:baseAngle+(opts.interactive&&!finishAt?Math.max(0,elapsed-6500)*.1:0);
+   const delta=drive-lastBase;lastBase=drive;
+   if(!scratches[0].dragging())baseA+=delta;
+   if(!scratches[1].dragging())baseB+=delta*.83;
+   const restore=1-step(ms,total-1200,total-200);
+   const angle=baseAngle+(baseA-baseAngle+scratches[0].frame(dt))*restore+chopPulse;
+   const bAngle=baseAngle+(baseB-baseAngle+scratches[1].frame(dt))*restore+chopPulse;
+   const scale=Math.min((shell.clientWidth*(tight?.84:.90))/1110,(shell.clientHeight*.75)/855,1.23);
+   stage.style.transform='translate(-50%,-50%) translate('+(tight?0:-shell.clientWidth*.23*hands)+'px,'+(tight?-shell.clientHeight*.10*hands:0)+'px) scale('+(scale*(1-(tight?.10:.36)*hands))+')';
+   b.style.transform='translate(-50%,-50%) scale('+(scale*(tight?.48:.64))+')';
+   b.style.opacity=String(hands);mixer.style.opacity=String(hands);
+   b.style.pointerEvents=mixer.style.pointerEvents=hands>.9?'auto':'none';
+   b.querySelector<HTMLElement>('.sd-table-b')!.style.transform='rotateX(27deg)';
+   discB.style.transform='translateZ(45px) rotate('+bAngle+'deg)';
+   b.querySelector<HTMLElement>('.sd-platter > div')!.style.transform='rotate('+bAngle+'deg)';
+   b.querySelector<HTMLElement>('.sd-arm')!.style.transform='translateZ(70px) rotateZ(28deg)';
    const entrance=step(ms,0,490),wrap=step(ms,800,1760),shrink=step(ms,1010,2000);
    const land=step(ms,1240,2230),follow=step(ms,2350,total-860);
    const lift=step(ms,total-1040,total-600),cue=step(ms,1960,2890)*(1-step(ms,total-700,total-180));
@@ -140,8 +194,9 @@ export function mountDeck(parent:HTMLElement,art:string,pattern:Pattern,opts:{xp
      meters.forEach((m,i)=>{m.style.transform='scaleY('+(0.08+.87*sat(rpm/31)*(.72+.23*Math.cos(ms*.023+i)+.05*Math.sin(ms*.093)))+')'});
      lastReadout=ms;
    }
-   if(ms<total)raf=requestAnimationFrame(frame);
+   if(finishAt && ms>=total){opts.onSkip();return;}
+   if(opts.interactive||ms<total)raf=requestAnimationFrame(frame);
  }
  frame(started);
- return ()=>{closed=true;cancelAnimationFrame(raf);window.removeEventListener('resize',resize);document.removeEventListener('keydown',escape);skip.removeEventListener('click',opts.onSkip);shell.remove()};
+ return ()=>{closed=true;cancelAnimationFrame(raf);window.removeEventListener('resize',resize);document.removeEventListener('keydown',escape,true);skip.removeEventListener('click',opts.onSkip);finish.removeEventListener('click',finishMix);chop.removeEventListener('click',hitChop);fader.removeEventListener('input',crossfade);scratches.forEach(s=>s.destroy());shell.remove();if(oldFocus?.isConnected)oldFocus.focus({preventScroll:true})};
 }

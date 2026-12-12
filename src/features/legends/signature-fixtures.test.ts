@@ -2,9 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { ARTISTS, XP_TABLE } from './config';
 import { validateBoard } from './engine';
 import { sweepTease } from './fx';
-import { previewBoard, previewOutcome } from './signature-fixtures';
+import { previewBoard, previewOutcome, screwPreviewOutcome } from './signature-fixtures';
 
 describe('Preview winning spins', () => {
+  it('DJ Screw uses 1500 normally evaluated preview XP and no 713 bonus',()=>{
+    const result=screwPreviewOutcome();
+    expect(validateBoard(result.board)).toBe(true);
+    expect(result.xp).toBe(1500);
+    expect(result.board.every(col=>col[1]==='vinyl')).toBe(true);
+    expect(result.wins.map(w=>w.type)).toEqual(['line','line']);
+    expect(result.board.flat()).not.toContain('bonus');
+  });
   it.each(ARTISTS.map(a => a.id))('line win for %s is one five of a kind and nothing else', id => {
     const { board, wins, xp, hitCells } = previewOutcome(id, 'line');
     expect(validateBoard(board)).toBe(true);

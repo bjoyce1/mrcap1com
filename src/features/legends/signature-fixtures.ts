@@ -21,3 +21,9 @@ export function previewOutcome(artist: string, kind: PreviewWin) {
   const board = previewBoard(artist, kind);
   return { board, ...evaluateBoard(board) };
 }
+
+/** Two six-symbol lines total 1,500 XP under unchanged music scoring. No 713 symbols. */
+export function screwPreviewOutcome() {
+  const board = FILLERS.map((_,i) => ['houston','vinyl', ['mic','mixer','headphones','tape','speakers','south-park'][i]]);
+  return { board, ...evaluateBoard(board) };
+}

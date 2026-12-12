@@ -37,3 +37,33 @@
 .sd-vu i{width:22px;display:block;background:repeating-linear-gradient(#0d0d11 0 3px,transparent 3px 10px),linear-gradient(#ff6655 0 15%,#eba845 15% 45%,#82dbbf 45%);transform-origin:bottom}
 @media(max-aspect-ratio:4/5){.sd-cinema .sd-brand{top:16%}.sd-cinema .sd-caption{bottom:16%}.sd-cinema .sd-caption span{letter-spacing:.11em}}
 @media(max-height:500px){.sd-cinema .sd-brand{top:2%}.sd-cinema .sd-caption{bottom:2%}.sd-cinema .sd-brand span{display:none}}
+/* Twin decks keep the original hero entrance, then expose a contained hands-on mix. */
+.sd-cinema .sd-space-b{left:74%;top:49%;pointer-events:none}
+.sd-cinema .sd-disc-b{border-radius:50%;background:#0c0b10;box-shadow:0 4px #000}
+.sd-cinema .sd-disc-b span{position:absolute;inset:33%;display:grid;place-content:center;border-radius:50%;background:radial-gradient(#73292d,#24151c);color:#ffe7b9;text-align:center;font:900 29px/1.2 system-ui;box-shadow:inset 0 0 0 4px #b89967}
+.sd-cinema .sd-vinyl{pointer-events:auto;touch-action:none;cursor:grab;outline-offset:12px}
+.sd-cinema .sd-vinyl:active{cursor:grabbing}
+.sd-cinema .sd-vinyl:focus-visible{outline:5px solid #ffd895}
+.sd-cinema .sd-mixer{position:absolute;z-index:4;left:50%;top:52%;transform:translate(-50%,-50%);width:clamp(135px,12vw,230px);padding:18px 12px;display:grid;gap:15px;background:linear-gradient(120deg,#45424d,#16151e 45%,#302c36);border-radius:12px;box-shadow:0 6px #08070c,0 9px #817779,0 18px 28px #000b;color:#edce97}
+.sd-cinema .sd-mixer label{display:grid;gap:8px;font-size:12px}
+.sd-cinema .sd-mixer input{min-width:0;width:100%;height:44px;accent-color:#e5ba79;cursor:ew-resize}
+.sd-cinema .sd-mixer button{min-height:48px;border-radius:6px;background:linear-gradient(#64616a,#26222d);box-shadow:0 4px #08070c;color:#ffe2a6;font:900 16px system-ui;cursor:pointer}
+.sd-cinema .sd-mixer .sd-chop{background:linear-gradient(#9e3e37,#4d1b22);min-height:62px;letter-spacing:.1em}
+.sd-cinema .sd-mixer .sd-finish{background:#dfbc78;color:#170f12}
+.sd-cinema .sd-mixer button[hidden]{display:none}
+.sd-cinema .sd-mixer button:focus-visible{outline:3px solid #fff}
+.sd-cinema .sd-mixer button:active{transform:translateY(3px);box-shadow:none}
+.sd-cinema .sd-instructions,.sd-cinema .sd-feedback{position:absolute;z-index:4;left:0;width:100%;color:#fff2d8;font:600 clamp(13px,1.4vw,18px)/1.4 system-ui;pointer-events:none}
+.sd-cinema .sd-instructions{bottom:19%}.sd-cinema .sd-feedback{bottom:15%;color:#ebbf79}
+.sd-cinema .sd-caption span{letter-spacing:.1em;font-size:clamp(11px,1.2vw,15px)}
+.legends-world.screw-hands-on .cabinet-inset{transform:perspective(1000px) rotateX(4deg);transition:transform .55s}
+.sd-cinema.sd-reduced .sd-person{display:none}
+@media(max-aspect-ratio:4/5){
+ .sd-cinema .sd-brand{top:9%}.sd-cinema .sd-brand strong{font-size:10vw}
+ .sd-cinema .sd-space-b{left:27%;top:68%}
+ .sd-cinema .sd-mixer{left:73%;top:69%;width:42%;max-width:180px;padding:10px;gap:7px}
+ .sd-cinema .sd-mixer strong{font-size:12px}.sd-cinema .sd-mixer .sd-chop{min-height:46px}
+ .sd-cinema .sd-caption{bottom:3%}.sd-cinema .sd-caption strong{font-size:7vw}
+ .sd-cinema .sd-instructions{bottom:15%;font-size:13px}.sd-cinema .sd-feedback{bottom:11%;font-size:12px}
+}
+@media(max-height:500px){.sd-cinema .sd-instructions{bottom:13%}.sd-cinema .sd-feedback{bottom:8%}.sd-cinema .sd-mixer{padding:8px;gap:4px}.sd-cinema .sd-caption{bottom:1%}.sd-cinema .sd-caption strong{font-size:18px}.sd-cinema .sd-caption span{display:none}}

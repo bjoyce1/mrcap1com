@@ -252,3 +252,9 @@
 
 - [x] Extract the game, required shared files, artwork and setup instructions without changing the website or existing payments.
 - [x] Verify the standalone game and its existing rule tests, inspect the clean export and create a private GitHub repository at https://github.com/bjoyce1/spc-legends, main commit b8ff88c. All 221 game tests pass, standalone packaging succeeds, and guest spin, reload, phone layout and signed-out Vault protection pass. Separate hosting, origin authorization and paid checkout remain unconfigured and untested; this request creates source only.
+
+# DJ Screw hands-on draft
+
+- [x] Add deterministic free DJ Screw spin through the existing preview pipeline, two normally scored lines totaling 1,500 preview XP and no 713 bonus.
+- [x] Upgrade the existing deck to twin interactive vinyls, mixer and sound-aware CHOP with complete cleanup.
+- [x] Verify desktop, phone, reduced motion, repeated demos and unchanged local state with no spin API requests; 260 Legends tests pass. Audio playback and chops checked programmatically, final sound mix awaits owner listening. No real spins or publication.
