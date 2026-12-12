@@ -8,6 +8,7 @@ import {loadProfile,loadHistory,loadSweeps,loadBlessed,requestSpin,startCheckout
 import {renderBoard,animateReels,animateCounter,SynthSound,PaylineOverlay,HitShow,floatText,symbolUrl,type ReelControl,type Tease} from './motion';
 import {BigWin} from './bigwin';
 import {playSignature} from './signature-player';
+import {mountCrew,resetCrew} from './crew-stage';
 import {isArtist} from './hits';
 import {preloadLayers,layersReady} from './layers';
 import {buildMarquee,attractMode,watchOffscreen} from './cabinet';
@@ -81,6 +82,8 @@ const attract=attractMode(root,{isBusy:()=>busy||!!closeTrunk,reduced:()=>userRe
 // Where the spin really is (idle → spin-start → spinning → stopping → evaluating → celebrating → idle); the cabinet's
 // lighting follows it in CSS. Ambient loops pause while their part of the page is off screen or the tab is hidden.
 const stage=createStage(root),stopWatching=watchOffscreen(root),stopTempo=followTempo(root);
+// The reacting lineup above the reels. Presentation only: it is cued by reel stops and confirmed wins.
+const stopCrew=mountCrew(root);
 // Win songs have their own switch, apart from the sound effects; both start on.
 const musicKey='spc-legends-win-music';
 let musicOn=(()=>{try{return localStorage.getItem(musicKey)!=='off';}catch{return true;}})();
@@ -318,7 +321,7 @@ async function spin(){
   }catch(error){
     console.error(confirmed?'Legends spin presentation failed':'Legends spin request failed',error);
     if(unmounted||userId!==player)return;
-    reelControl.skip=null;paylines.clear();hits.clear();guardian.clear();closeTrunk?.();closeTrunk=null;screw.stop();soundtrack.stopNow();stage.set('idle');
+    reelControl.skip=null;paylines.clear();hits.clear();resetCrew(root);guardian.clear();closeTrunk?.();closeTrunk=null;screw.stop();soundtrack.stopNow();stage.set('idle');
     try{renderBoard($('reels'),activeBoard);}catch{/* The account recovery remains available. */}
     if(confirmed&&player){
       // The server already spent this spin. Reload its authoritative balance instead of submitting another.
@@ -568,7 +571,7 @@ const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
   if(event==='INITIAL_SESSION'||next!==userId)setTimeout(()=>{if(!unmounted)void loadAccount(next);},0);
 });
 return ()=>{
-  stopSpotlight?.();unmounted=true;closeTrunk?.();closeTrunk=null;root.removeEventListener('lg-music-duck',onDuck);clearTimeout(blessingClearTimer);guardian.destroy();screw.destroy();soundtrack.stopNow();gestures.forEach(type=>document.removeEventListener(type,startSound,{capture:true}));audio.destroy();impacts.destroy();subscription.unsubscribe();buyButton.destroy();bigWin.destroy();removeMarquee();attract.stop();stopWatching();stopTempo();clearTimeout(winningTimer);
+  stopSpotlight?.();unmounted=true;closeTrunk?.();closeTrunk=null;root.removeEventListener('lg-music-duck',onDuck);clearTimeout(blessingClearTimer);guardian.destroy();screw.destroy();soundtrack.stopNow();gestures.forEach(type=>document.removeEventListener(type,startSound,{capture:true}));audio.destroy();impacts.destroy();subscription.unsubscribe();buyButton.destroy();bigWin.destroy();removeMarquee();attract.stop();stopWatching();stopTempo();stopCrew();clearTimeout(winningTimer);
   root.removeEventListener('lg-inspect-line',onInspectLine);
   void paypalButtons?.close?.().catch(()=>undefined);
   root.removeEventListener('click',onRootClick);

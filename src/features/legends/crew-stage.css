@@ -1,0 +1,98 @@
+/* The skyline runs edge to edge behind a single ensemble. No card borders. */
+.legends-world .cab-header.has-crew {
+  display:block;position:relative;min-height:0;isolation:isolate;overflow:hidden;
+  padding:0;margin:0 -10px 10px;border-radius:16px 16px 3px 3px;
+  background:linear-gradient(180deg,#090613,#211233 67%,#180a22);
+}
+.legends-world .has-crew .ch-sky {
+  width:38%;opacity:.74;bottom:-38%;z-index:0;
+}
+.legends-world .has-crew .lw-fireworks {z-index:1}
+.legends-world .lg-crew{
+  position:relative;z-index:2;width:100%;aspect-ratio:4.98;min-height:80px;
+  overflow:hidden;pointer-events:none;isolation:isolate;
+}
+.legends-world .crew-panorama, .legends-world .crew-line{
+  position:absolute;inset:0;display:block;
+}
+.legends-world .crew-panorama{
+  overflow:hidden;
+  background:radial-gradient(ellipse 49% 95% at 50% 73%,#ffa1455e,transparent 88%),
+    linear-gradient(180deg,#09050fa8,transparent 45%,#0b04166b);
+}
+.legends-world .crew-beam {
+  position:absolute;bottom:-12%;height:144%;width:24%;left:38%;transform-origin:50% 100%;
+  background:linear-gradient(0deg,#ffd58a99,#ffb6570a);
+  clip-path:polygon(44% 0,56% 0,100% 100%,0 100%);
+}
+.legends-world .crew-beam:nth-child(1){left:2%;transform:rotate(27deg)}
+.legends-world .crew-beam:nth-child(2){left:21%;transform:rotate(-32deg);background:linear-gradient(#a789fd00,#9446d2aa)}
+.legends-world .crew-beam:nth-child(3){transform:rotate(8deg)}
+.legends-world .crew-beam:nth-child(4){left:56%;transform:rotate(34deg);background:linear-gradient(#b785fc00,#aa5adeaa)}
+.legends-world .crew-beam:nth-child(5){left:74%;transform:rotate(-28deg)}
+.legends-world .crew-line{inset:0 1.7% 0;display:grid;grid-template-columns:repeat(6,1fr)}
+.legends-world .crew-seat{
+  position:relative;z-index:1;transition:filter .23s;--size:136%;--x:0%;
+}
+.legends-world .crew-seat:nth-child(2),.legends-world .crew-seat:nth-child(5){--size:141%;z-index:2}
+.legends-world .crew-seat:nth-child(3),.legends-world .crew-seat:nth-child(4){--size:146%;z-index:3}
+.legends-world .crew-seat[data-voice="dope-e"]{--x:-6%}
+.legends-world .crew-seat[data-voice="k-water"]{--x:2%}
+.legends-world .crew-seat[data-voice="klondike-kat"]{--x:-4%}
+.legends-world .crew-seat[data-voice="rapper-k"]{--x:-3%}
+.legends-world .crew-seat[data-voice="psk-13"]{--x:4%}
+.legends-world .crew-seat:before{
+  content:'';position:absolute;inset:3% -31% -8%;opacity:.24;transition:opacity .19s;
+  background:radial-gradient(ellipse closest-side at 50% 56%,var(--voice),transparent);
+}
+.legends-world .crew-stand {
+  position:absolute;left:calc(50% + var(--x));width:var(--size);aspect-ratio:1;
+  bottom:0;transform:translate(-50%,31%);opacity:0;transition:opacity .23s;
+}
+.legends-world .crew-seat.has-art .crew-stand{opacity:1}
+.legends-world .crew-pose {position:absolute;inset:0;transform-origin:50% 67%}
+.legends-world .crew-pose img {
+  display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+  mask-image:linear-gradient(180deg,#000 56%,#000b 62%,transparent 67%),
+    linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);
+  mask-composite:intersect;
+}
+.legends-world .crew-pose.acting img{visibility:hidden}
+.legends-world .crew-pose .crew-joints {
+  display:block;position:absolute;top:-16.66667%;left:-16.66667%;
+  width:133.33334%;height:133.33334%;max-width:none;
+  transform:none!important;
+  mask-image:linear-gradient(90deg,transparent 11%,#000 17%,#000 83%,transparent 89%);
+}
+.legends-world .lg-crew:after {
+  position:absolute;z-index:8;inset:auto 0 0;height:25%;content:'';
+  background:linear-gradient(transparent,#10071780 71%,#0c0613c2 92%,#854819 94%,#ffd787 96%,#45220d 99%);
+}
+.legends-world .crew-foot{
+  position:absolute;bottom:2.5%;left:9%;width:82%;height:5px;z-index:12;box-shadow:0 -3px 10px #f7cc7b88;
+  opacity:0;transition:opacity .13s;background:linear-gradient(90deg,transparent,#ffe7a0,transparent);
+}
+.legends-world .crew-seat.landed .crew-foot,.legends-world .crew-seat.solo .crew-foot{opacity:1}
+.legends-world .crew-seat.landed:before,.legends-world .on-hit .crew-seat:before{opacity:.53}
+.legends-world .on-solo .crew-seat:not(.solo){filter:brightness(.65) saturate(.76)}
+.legends-world .lg-crew .crew-seat.solo{z-index:6}
+.legends-world .crew-seat.solo:before{opacity:.86}
+.legends-world .crew-caption:not(:empty){
+  position:absolute;z-index:10;left:50%;bottom:1%;transform:translateX(-50%);
+  display:block;padding:3px clamp(13px,2vw,25px) 4px;color:#ffe7ad;white-space:nowrap;
+  font:400 clamp(11px,1.1vw,16px)/1 var(--lg-display);letter-spacing:.11em;text-transform:uppercase;
+  background:linear-gradient(#392036,#13081d);border-block:1px solid #efc27c;
+  clip-path:polygon(0 0,100% 0,94% 100%,6% 100%);
+}
+.legends-world .has-crew .ch-plaque{width:fit-content;margin:4px auto 1px;max-width:96%;white-space:normal;text-align:center}
+.legends-world .has-crew .ch-plaque:not(:has([data-lg="player-title"]:not([hidden]),[data-lg="vault-title"]:not([hidden]))){display:none}
+.legends-world .has-crew .ch-plaque:has([data-lg="vault-title"]:not([hidden])) .supreme-player-title {display:none}
+@media(max-width:620px){
+  .legends-world .cab-header.has-crew{margin:0 -4px 8px;border-radius:10px 10px 2px 2px}
+  .legends-world .lg-crew{aspect-ratio:4.3}
+  .legends-world .crew-caption:not(:empty){font-size:10px;padding-block:2px}
+}
+.legends-world.reduce-motion .lg-crew *,.legends-world.reduce-motion .crew-seat:before{transition:none!important;animation:none!important}
+@media(prefers-reduced-motion:reduce){
+  .legends-world .lg-crew *,.legends-world .crew-seat:before{transition:none!important;animation:none!important}
+}

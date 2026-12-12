@@ -3,6 +3,7 @@ import {ALL_SYMBOL_MAP,SYMBOL_MAP,PAYLINES} from './config';
 import {createBoard} from './engine';
 import {HIT_STEP_MS,hitSchedule,isArtist,type HitStep,type HitWin} from './hits';
 import {layerTextures,type LayerTextures} from './layers';
+import {beginCrew,cheerCrew} from './crew-stage';
 import {playSignature, TILE_GESTURE_MS} from './signature-player';
 import { useAudioAnalyzerStore } from '@/stores/audioAnalyzerStore';
 import kRinoPortrait from '@/assets/legends/k-rino-portrait.webp.asset.json';
@@ -60,7 +61,9 @@ const BASE=820,STAGGER=170,TEASE=700,MS_PER_TILE=62;
  * `anticipate[i]` only lengthens reel i's spin and lights it; it never changes which symbols land.
  */
 export async function animateReels(container:HTMLElement,previous:string[][],target:string[][],{reducedMotion=false,anticipate=[],teaseColor='',control={},onReady=()=>{},onStop=()=>{},onAnticipate=()=>{}}:ReelOptions={}){
-  if(reducedMotion){renderBoard(container,target);for(let i=0;i<6;i++)onStop(i);return;}
+  // The crew stage reacts to reels as they land. It is handed the reel number only, never the board.
+  const crew=beginCrew(container);
+  if(reducedMotion){renderBoard(container,target);for(let i=0;i<6;i++){onStop(i);crew.land(i);}crew.finish();return;}
   container.setAttribute('aria-busy','true');
   container.classList.remove('has-wins');
   container.replaceChildren();
@@ -114,7 +117,7 @@ export async function animateReels(container:HTMLElement,previous:string[][],tar
       track.animate([{transform:'translate3d(0,3px,0)'},{transform:'translate3d(0,-1px,0)'},{transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.3,1)'});
       stopSparks(reel);
     }
-    onStop(col);
+    onStop(col);crew.land(col);
     const teasing=reels.filter(r=>!r.stopped&&anticipate[r.col]);
     if(!skipped&&teasing.length&&!teasing.some(r=>r.reel.classList.contains('anticipate'))){
       teasing.forEach(r=>{r.reel.classList.add('anticipate');if(anticipate[r.col]==='sweep'){r.reel.classList.add('sweep-tease');r.reel.style.setProperty('--tease',teaseColor||'#ffd27a');}});
@@ -123,7 +126,7 @@ export async function animateReels(container:HTMLElement,previous:string[][],tar
     setTimeout(()=>reel.classList.remove('settle'),450);
   });
   try{await Promise.all(tasks);}
-  finally{removeEventListener('resize',onResize);control.skip=null;container.removeAttribute('aria-busy');}
+  finally{crew.finish();removeEventListener('resize',onResize);control.skip=null;container.removeAttribute('aria-busy');}
 }
 /** Six gold sparks kicked up from the base of a reel as it lands. */
 function stopSparks(reel:HTMLElement){
@@ -212,6 +215,8 @@ export class HitShow {
   }
   play(wins:HitWin[],{reducedMotion=false,big=false,onStep=(_win:HitWin)=>{},onDone=()=>{}}={}){
     this.clear();
+    // Reels have settled and these wins are confirmed: the crew answers once, also when motion is reduced.
+    cheerCrew(this.board,wins);
     const steps=reducedMotion?[]:hitSchedule(wins);
     if(!steps.length){onDone();return;}
     if(big){this.board.classList.add('lg-shake');this.later(520,()=>this.board.classList.remove('lg-shake'));}

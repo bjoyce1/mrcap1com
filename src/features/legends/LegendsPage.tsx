@@ -64,16 +64,12 @@ const LegendsGame = memo(function LegendsGame() {
        <div className="cab-underglow" aria-hidden="true" />
        <div className="machine-shell">
         <div className="cab-decor" aria-hidden="true"><span className="cab-sheen" /><span className="cab-neon is-left" /><span className="cab-neon is-right" /><span className="cab-chainside is-left" /><span className="cab-chainside is-right" /><span className="cab-smoke"><i /><i /><i /></span><span className="cab-corner is-tl" /><span className="cab-corner is-tr" /><span className="cab-corner is-bl" /><span className="cab-corner is-br" /></div>
-        <header className="cab-header">
+        <header className="cab-header has-crew">
          <HeaderCity side="left" /><HeaderCity side="right" />
          <Fireworks bursts={[[14, 30, "#ffd76a", 2], [86, 26, "#ff63d2", 2], [30, 14, "#7ce7ff", 3], [70, 12, "#ffd76a", 3]]} />
-         <img className="ch-ribbon is-left" src="/games/spc-legends/marquee/ribbon-left.webp" alt="713 MIXHOUSE" />
-         <img className="ch-ribbon is-right" src="/games/spc-legends/marquee/ribbon-right.webp" alt="South Park Coalition" />
-         <div className="ch-center">
-          <img className="ch-crown" src="/games/spc-legends/marquee/crown.webp" alt="" />
-          <h2 className="ch-title"><img src="/games/spc-legends/marquee/title-letters.webp" alt="SPC Legends" width={1536} height={290} /></h2>
-          <div className="ch-plaque"><span className="ch-gem" aria-hidden="true" /><span className="ch-default">SPIN THE MIX</span><div className="supreme-player-title" data-lg="player-title" hidden><span aria-hidden="true">♛</span> SUPREME LEGENDARY <small>PLAYER TITLE</small></div><div className="vault-player-title" data-lg="vault-title" hidden /><span className="ch-gem" aria-hidden="true" /></div>
-         </div>
+         <h2 className="sr-only">SPC Legends</h2>
+         <div className="lg-crew" aria-hidden="true" />
+         <div className="ch-plaque"><span className="ch-gem" aria-hidden="true" /><div className="supreme-player-title" data-lg="player-title" hidden><span aria-hidden="true">♛</span> SUPREME LEGENDARY <small>PLAYER TITLE</small></div><div className="vault-player-title" data-lg="vault-title" hidden /><span className="ch-gem" aria-hidden="true" /></div>
         </header>
         <div className="cabinet-inset"><div className="reel-headers"><span>01</span><span>02</span><span>03</span><span>04</span><span>05</span><span>06</span></div>
           <div className="reel-board" data-lg="board" aria-label="Six reels with three symbols each"><div data-lg="reels" className="reels"></div><div className="cab-burst" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--a": `${(i / 14) * 360}deg`, "--r": `${38 + (i % 3) * 9}%` } as CSSProperties} />)}</div></div>

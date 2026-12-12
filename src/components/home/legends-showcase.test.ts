@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ARTISTS, GAME_CONFIG, PAYLINES } from "@/features/legends/config";
+import manifest from "@/features/legends/layers.json";
 import {
   BOARD,
   LEGENDS_LINKS,
@@ -31,7 +32,10 @@ describe("homepage SPC Legends showcase", () => {
     const symbols = new Set(BOARD.flat());
     for (const artist of ARTISTS) symbols.add(artist.id);
     for (const id of symbols) {
-      expect(cardFor(id), `missing artwork for ${id}`).toMatch(/^\/games\/spc-legends\//);
+      // Replaced portraits are hosted assets named in the layer manifest; every other card is a game file.
+      const hosted = (manifest as Record<string, { rest?: string }>)[id]?.rest;
+      if (hosted) expect(cardFor(id), `missing artwork for ${id}`).toBe(hosted);
+      else expect(cardFor(id), `missing artwork for ${id}`).toMatch(/^\/games\/spc-legends\//);
     }
   });
 });

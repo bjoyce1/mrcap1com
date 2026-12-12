@@ -11,8 +11,23 @@ describe("Legend layers", () => {
   });
 
   it("ship all four images for each Legend", () => {
-    for (const e of Object.values(manifest))
-      for (const f of ["rest", "bg", "char", "plate"]) expect(existsSync(`public/games/spc-legends/layers/${e.dir}/${f}.webp`), `${e.dir}/${f}`).toBe(true);
+    // A layer is either a file in the Legend's folder or, when the manifest overrides it, a hosted asset.
+    const hosted = /^\/__l5e\/assets-v1\/[0-9a-f-]{36}\/[\w.-]+\.webp$/;
+    expect(Object.keys(manifest).sort()).toEqual(ARTISTS.map((a) => a.id).sort());
+    for (const [id, e] of Object.entries(manifest) as [string, Record<string, unknown>][]) {
+      const layers = layersFor(id) as unknown as Record<string, string>;
+      for (const f of ["rest", "bg", "char", "plate"]) {
+        const override = e[f];
+        if (typeof override === "string") {
+          expect(override, `${id}/${f}`).toMatch(hosted);
+          expect(layers[f], `${id}/${f}`).toBe(override);
+        } else {
+          const local = `/games/spc-legends/layers/${e.dir}/${f}.webp`;
+          expect(layers[f], `${id}/${f}`).toBe(local);
+          expect(existsSync(`public${local}`), `${e.dir}/${f}`).toBe(true);
+        }
+      }
+    }
   });
 
   it("are skipped when the portrait no longer matches", () => {

@@ -8,6 +8,7 @@ import { celebrationLevel } from './stage';
 import { PREVIEW_WINS, previewOutcome, screwPreviewOutcome, trunkPreviewOutcome, type PreviewWin } from './signature-fixtures';
 import { ScrewTime, screwTriggered } from './screw';
 import { openTrunk, preloadTrunk, trunkBonus, trunkOpen } from './trunk-show';
+import { resetCrew } from './crew-stage';
 
 // Presentation only. A temporary reel set uses the real cabinet, renderer and
 // hit director. It never requests, saves or consumes a spin, even when signed in.
@@ -28,7 +29,8 @@ export function mountMoveDemo(root: HTMLElement) {
     '<div><label for="lg-try-kind">Win type</label><select id="lg-try-kind" data-try="kind">'+PREVIEW_WINS.map(w=>option(w.id,w.label)).join('')+'</select></div>'+
     '<button type="button" data-try="screw-spin">DJ Screw spin</button><button type="button" data-try="trunk">713 Pop the Trunk</button><button type="button" data-try="win">Play winning spin</button>'+
     '<button type="button" data-try="all">Test all 12</button><button type="button" data-try="screw">Test DJ Screw</button><a href="/legends?signatures=1">Individual moves</a>';
-  root.querySelector('.cabinet-inset')!.before(bar);
+  // Above the header, so the crew stage sits directly on the reel numbers.
+  root.querySelector('.cab-header')!.before(bar);
   const pick = <T extends HTMLElement>(name:string) => bar.querySelector<T>('[data-try="'+name+'"]')!;
   const button = pick<HTMLButtonElement>('all'), winButton = pick<HTMLButtonElement>('win'), screwButton = pick<HTMLButtonElement>('screw'), status = bar.querySelector('span')!;
   const screwSpin = pick<HTMLButtonElement>('screw-spin'), trunkButton = pick<HTMLButtonElement>('trunk');
@@ -67,9 +69,11 @@ export function mountMoveDemo(root: HTMLElement) {
   const cells = music.map((_,i)=>i+':1');
   let cancel: (()=>void) | undefined;
   const stop = () => cancel?.();
-  const onKey = (e:KeyboardEvent) => { if(e.key==='Escape')stop(); };
+  // A preview stopped part way (button, Escape, failure, leaving) returns the crew to rest. A finished one does not.
+  const halt = () => { if (cancel) { cancel(); resetCrew(root); } };
+  const onKey = (e:KeyboardEvent) => { if(e.key==='Escape')halt(); };
   function begin() {
-    if (cancel) { stop(); return; }
+    if (cancel) { halt(); return; }
     if (gameBusy()) {
       status.textContent = 'Wait for the current spin to finish';
       return;
@@ -102,20 +106,20 @@ export function mountMoveDemo(root: HTMLElement) {
         }
         const next = () => {
           if(finished)return;
-          timer = window.setTimeout(()=>{if(start)stop();else void run(6).catch(stop);},reduced()?2600:850);
+          timer = window.setTimeout(()=>{if(start)stop();else void run(6).catch(halt);},reduced()?2600:850);
         };
         show.play([{type:'unity',xp:0,cells}],{reducedMotion:reduced(),onDone:next});
       }
       reveal();
     };
-    void run(0).catch(stop);
+    void run(0).catch(halt);
   }
   // One complete winning spin for the chosen Legend, on a temporary reel set with the game's own renderers, sound
   // and win shows. The board is a local fixture scored by evaluateBoard: no spin is requested, used or saved, and
   // the real reels, result panel, XP and balances underneath are never touched.
   function playWin(mode:'legend'|'dj'|'trunk'='legend') {
     const dj = mode==='dj', trunk = mode==='trunk', fixed = dj || trunk;
-    if (cancel) { stop(); return; }
+    if (cancel) { halt(); return; }
     if (gameBusy()) { status.textContent = 'Wait for the current spin to finish'; return; }
     const artist = dj ? 'dj-screw' : artistSelect.value, kind = kindSelect.value as PreviewWin;
     const name = trunk ? '713 Bonus' : dj ? 'DJ Screw' : SYMBOL_MAP[artist]?.name ?? artist, label = trunk ? 'Pop the Trunk' : dj ? 'Texas Vinyl + Houston Skyline' : PREVIEW_WINS.find(w=>w.id===kind)?.label ?? '';
@@ -201,11 +205,11 @@ export function mountMoveDemo(root: HTMLElement) {
       };
       reveal();
     };
-    void run().catch(stop);
+    void run().catch(halt);
   }
   // DJ Screw's turntable on its own: nothing is spun, credited or spent, and the board underneath is untouched.
   function playScrew() {
-    if (cancel) { stop(); return; }
+    if (cancel) { halt(); return; }
     if (gameBusy()) { status.textContent = 'Wait for the current spin to finish'; return; }
     const screw = new ScrewTime(root);
     cancel = () => { screw.stop(); cancel = undefined; idle(); };
@@ -225,7 +229,7 @@ export function mountMoveDemo(root: HTMLElement) {
   spin.addEventListener('click',blockSpin,true);
   document.addEventListener('keydown',onKey);
   return () => {
-    stop();button.removeEventListener('click',begin);screwButton.removeEventListener('click',playScrew);winButton.removeEventListener('click',selectedWin);screwSpin.removeEventListener('click',djWin);trunkButton.removeEventListener('click',trunkWin);spin.removeEventListener('click',blockSpin,true);
+    halt();button.removeEventListener('click',begin);screwButton.removeEventListener('click',playScrew);winButton.removeEventListener('click',selectedWin);screwSpin.removeEventListener('click',djWin);trunkButton.removeEventListener('click',trunkWin);spin.removeEventListener('click',blockSpin,true);
     document.removeEventListener('keydown',onKey);bar.remove();
   };
 }
