@@ -115,12 +115,12 @@ export function mountSignatureReview(host:HTMLElement) {
       active=textures.map((a,k)=>signatureRenderer(ids[index+k],a,reels?256:512));
       if(reels){
         for(let row=0;row<3;row++)for(let col=0;col<6;col++){
-          if(row===1){board.append(active[col].canvas);continue}
+          if(row===1){const slot=document.createElement('span');slot.className='sp-mini';slot.append(active[col].canvas,active[col].relief);board.append(slot);continue}
           const img=new Image();img.alt='';
           img.src='/games/spc-legends/symbols/'+['mic','mixer','headphones','tape','vinyl','speakers'][(col+(row===2?3:0))%6]+'.webp';
           board.append(img)
         }
-      }else stage.append(active[0].canvas);
+      }else stage.append(active[0].canvas,active[0].relief);
       status.hidden=true;ready=true;draw();if(auto)play();
     }catch{
       if(token!==ticket||disposed)return;

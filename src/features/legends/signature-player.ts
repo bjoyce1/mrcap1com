@@ -1,8 +1,8 @@
 import { layersFor, type Layers } from './layers';
 import { SIGNATURES, signatureRenderer, type Textures } from './signatures';
 
-export const TILE_GESTURE_MS = 1030;
-export const HERO_GESTURE_MS = 1780;
+export const TILE_GESTURE_MS = 1380;
+export const HERO_GESTURE_MS = 2150;
 export type PortraitLayer = keyof Textures;
 
 export async function decodePortrait(layers: Layers): Promise<Textures> {
@@ -22,11 +22,11 @@ export function playSignature(host: HTMLElement, id: string, options: {
   delay?: number; duration?: number; images?: Textures; tile?: boolean;
 } = {}) {
   let frame = 0, stopped = false;
-  let canvas: HTMLCanvasElement | undefined;
+  let canvas: HTMLCanvasElement | undefined, relief: HTMLElement | undefined;
   const stop = () => {
     stopped = true;
     cancelAnimationFrame(frame);
-    canvas?.remove();
+    canvas?.remove();relief?.remove();
     if (!host.querySelector('.lg-signature')) host.classList.remove('with-signature');
   };
   const layers = layersFor(id);
@@ -39,7 +39,7 @@ export function playSignature(host: HTMLElement, id: string, options: {
     canvas = renderer.canvas;
     canvas.className = 'lg-signature';
     canvas.setAttribute('aria-hidden','true');
-    host.append(canvas);
+    relief=renderer.relief;host.append(canvas,relief);
     host.classList.add('with-signature');
     const begin = performance.now() + (options.delay ?? 0);
     const run = (now: number) => {

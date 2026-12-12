@@ -263,6 +263,9 @@ async function spin(){
       reelControl.skip=null;buttonState();
       if(unmounted||userId!==player)return;
     }
+    // Screw Time: the song starts with the win; the turntable waits for the hit show and any Big Win to close.
+    const artistHit=outcome.hitCells.some(key=>{const [col,row]=key.split(':').map(Number);return isArtist(target[col][row]);});
+    const screwed=screwTriggered(outcome.xp),screwTicket=screwed?screw.cue({music:musicOn}):0;
     paylines.show(baseWins,{reducedMotion:userReducedMotion,autoCycle:false});
     // The celebration level comes from the real outcome; the cabinet stays lit until the hit show and any Big Win close.
     const level=celebrationLevel(spinOutcome),hit=celebrationHit(spinOutcome);
@@ -272,6 +275,8 @@ async function spin(){
       // Big Win show for 1,000+ XP; every Legend Sweep reaches it (see fx.ts).
       void bigWin.play({xp:spinXp,kicker:sweep?`LEGEND SWEEP • ${SYMBOL_MAP[sweep]?.name}`:unity?'SPC UNITY':'',art:sweep?symbolUrl(sweep):'',layers:sweep?layersReady(sweep):null,artist:sweep??undefined,reducedMotion:userReducedMotion})
         .then(()=>{if(stage.get()==='celebrating')stage.set('idle');
+          // A new spin, another account or leaving the page voids the ticket, so a late turntable never appears.
+          if(screwed&&!unmounted&&userId===player&&screw.current(screwTicket))screw.show({reducedMotion:userReducedMotion,xp:outcome.xp,artistXP:artistHit?outcome.xp:undefined});
           // Blessed Legends stay gold a moment after the win presentation, then return to their own art.
           if(blessing){clearTimeout(blessingClearTimer);blessingClearTimer=window.setTimeout(()=>{if(!busy&&!guardian.isRunning())guardian.clear();},3500);}});
     }});
@@ -279,8 +284,7 @@ async function spin(){
     const fresh=answer.newCharacters.length;
     if(fresh)window.setTimeout(()=>audio.unlock(),450);
     if(outcome.xp>0){
-      const artistHit=outcome.hitCells.some(key=>{const [col,row]=key.split(':').map(Number);return isArtist(target[col][row]);});
-      if(!artistHit||!screwTriggered(outcome.xp))floatText($('board'),`+${outcome.xp.toLocaleString()} XP`,{reducedMotion:userReducedMotion,signature:artistHit});
+      floatText($('board'),`+${outcome.xp.toLocaleString()} XP`,{reducedMotion:userReducedMotion,signature:artistHit});
       if(!userReducedMotion)retrigger($('xp').closest('.hud-block'),'bump');
       const top=baseWins.filter(w=>w.type!=='multiplier').sort((a,b)=>b.xp-a.xp)[0],lines=outcome.wins.filter(w=>w.type==='line').length;
       const description=sweep?`${sweeps.map(id=>SYMBOL_MAP[id]?.name).join(' and ')} on all six reels! ${XP_TABLE.sweep.toLocaleString()} XP + a gold Legend card.${supreme?' Supreme title + Gold Cabinet unlocked.':''}`:unity?`SPC Unity: six different SPC artists connected across the reels! ${XP_TABLE.unity} base XP${supreme?` + Supreme Legendary ${XP_TABLE.supreme} base XP`:''}.`:supreme?`Six reels of Legends! ${XP_TABLE.supreme} base XP + Supreme Legendary badge, player title and Gold Cabinet unlock.`:top?.type==='bonus'?'Three or more 713 symbols unlocked the Houston bonus.':top?.type==='line'?`${top.count} ${SYMBOL_MAP[top.symbol as string]?.name||'symbol'} symbols connected${top.wildMultiplier&&top.wildMultiplier>1?` (×${top.wildMultiplier} DOUBLE WILD)`:''}.`:'';
@@ -290,8 +294,7 @@ async function spin(){
       setResult(`+${outcome.xp.toLocaleString()} LEGENDS XP`,[description,stacks].filter(Boolean).join(' • ')+boost+blessed+(lines>1?` • ${lines} paylines hit`:'')+(fresh?` • ${fresh} new character${fresh>1?'s':''}!`:''),sweep?'LEGEND SWEEP!':unity?'SPC UNITY!':blessing?'LEGACY BLESSING!':vertical.length?'VERTICAL STACK!':supreme?'SUPREME LEGENDARY!':m>1?`×${m} MULTIPLIER`:'YOU HIT A MIX');
       if(blessing)$('blessing-replay').hidden=false;
       audio.win(isMajor);
-      const screwed=screwTriggered(outcome.xp);
-      if(screwed){screw.play({music:musicOn,reducedMotion:userReducedMotion,artistXP:artistHit?outcome.xp:undefined});if(!screwMet){screwMet=true;renderCollection();}}
+      if(screwed&&!screwMet){screwMet=true;renderCollection();}
       const track=screwed?(musicOn?SCREW_SONG:null):soundtrack.play({supreme,unity,sweep:!!sweep,major:isMajor||m>1,bonus:top?.type==='bonus',xp:spinXp,artist:winningArtist(outcome.wins,target)},musicOn);
       if(track&&musicOn){const sub=$('result').querySelector('span');if(sub)sub.textContent+=` • NOW PLAYING: ${track.title}`;}
     }else{
@@ -537,7 +540,7 @@ function showMusic(){$('music').setAttribute('aria-pressed',String(musicOn));$('
 gestures.forEach(type=>document.addEventListener(type,startSound,{capture:true}));
 showSound();showMusic();
 $('sound').addEventListener('click',()=>{soundWanted=!soundWanted;try{localStorage.setItem(soundKey,soundWanted?'on':'off');}catch{/* the choice lasts this visit */}audio.setEnabled(soundWanted);showSound();if(soundWanted)audio.tone(523,.14);});
-$('music').addEventListener('click',()=>{musicOn=!musicOn;try{localStorage.setItem(musicKey,musicOn?'on':'off');}catch{/* preference lasts this visit */}if(!musicOn){soundtrack.stopNow();screw.stop();}showMusic();});
+$('music').addEventListener('click',()=>{musicOn=!musicOn;try{localStorage.setItem(musicKey,musicOn?'on':'off');}catch{/* preference lasts this visit */}if(!musicOn){soundtrack.stopNow();screw.silence();}showMusic();});
 motionButton.addEventListener('click',()=>{userReducedMotion=!userReducedMotion;applyMotionPreference();});
 const onReducedChange=(e:MediaQueryListEvent)=>{if(e.matches){userReducedMotion=true;applyMotionPreference();}};
 // The daily allowance rolls over at Houston midnight; re-read the balance when the tab comes back.

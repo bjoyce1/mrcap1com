@@ -7,7 +7,7 @@ export type HitStep = { win: HitWin; start: number; cells: HitCell[] };
 
 const ARTIST_IDS = new Set(ARTISTS.map((a) => a.id));
 // Include the final reel's 475 ms stagger, its gesture, and a short hold.
-export const HIT_STEP_MS = 1600;
+export const HIT_STEP_MS = 1990;
 // Multipliers (Double and Triple Bonus) play last, as the finale that multiplies everything before them.
 const RANK: Record<string, number> = { sweep: 0, supreme: 1, unity: 2, bonus: 3, vertical: 3.5, line: 4, multiplier: 5 };
 

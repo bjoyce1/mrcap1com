@@ -1,4 +1,5 @@
 import {describe,it,expect} from 'vitest';
+import {deckClock} from './screw-deck';
 import {screwTriggered,screwDuration,screwReelRate,SCREW_PATTERN,SCREW_PLAYBACK_RATE} from './screw';
 describe('DJ Screw Screw Time',()=>{
   it('pops reels on an independent clock with holds and faster chop beats, never reversing',()=>{
@@ -18,5 +19,14 @@ describe('DJ Screw Screw Time',()=>{
     const chops=SCREW_PATTERN.filter(([rate])=>rate===0);
     expect(chops.length).toBeGreaterThan(0);
     for(const [,ms] of chops)expect(ms).toBeLessThanOrEqual(100);
+  });
+  it('runs the turntable for the whole Screw Time and lands the label upright',()=>{
+    const clock=deckClock(SCREW_PATTERN),end=clock(screwDuration());
+    expect(end.total).toBe(screwDuration());
+    expect(clock(0).angle).toBe(0);
+    expect(end.angle).toBeGreaterThan(360);
+    expect(Math.abs(end.angle/360-Math.round(end.angle/360))).toBeLessThan(1e-6);
+    // The record only ever turns forward.
+    let last=0;for(let ms=0;ms<=end.total;ms+=50){const a=clock(ms).angle;expect(a).toBeGreaterThanOrEqual(last-1e-9);last=a;}
   });
 });

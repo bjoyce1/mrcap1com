@@ -2,6 +2,7 @@
 // down and chops for about ten seconds while the supplied slowed and chopped mix plays at normal speed.
 // Presentation only: it reads the finished outcome and never changes XP, spins, collections or server state.
 import song from '@/assets/legends/after-i-die.mp3.asset.json';
+import {mountDeck} from './screw-deck';
 
 export const SCREW_ART='/games/spc-legends/symbols/dj-screw.webp';
 export const SCREW_SONG={title:'After I Die (Point Blank x DJ Screw)',url:song.url};
@@ -27,24 +28,41 @@ export function screwReelRate(rate:number):number{return rate===0?0:rate>0.5?2.4
 export class ScrewTime{
   private el:HTMLAudioElement|null=null;
   private overlay:HTMLDivElement|null=null;
+  private deck:(()=>void)|null=null;
+  private onEnd:(()=>void)|null=null;
+  private run=0;
   private timers:number[]=[];
   private ticker=0;
   private rate=1;
   private originalRates=new Map<Animation,number>();
   constructor(private root:HTMLElement){}
   preload(){const i=new Image();i.src=SCREW_ART;}
-  /** Starts Screw Time. Music follows the player's music switch; motion follows their motion setting. */
-  play({music,reducedMotion,artistXP}:{music:boolean;reducedMotion:boolean;artistXP?:number}){
-    this.stop();
-    this.showOverlay(reducedMotion,artistXP);
-    if(music)this.startSong();
-    if(reducedMotion){this.timers.push(window.setTimeout(()=>this.hideOverlay(),2600));return;}
+  /** Starts the song only, following the music switch. The returned ticket is void after the next stop(). */
+  cue({music}:{music:boolean}):number{this.stop();if(music)this.startSong();return this.run;}
+  /** False once a new spin, a stop or an unmount has ended the Screw Time this ticket was issued for. */
+  current(ticket:number):boolean{return ticket===this.run;}
+  /** Song and show together, for callers with nothing to play first. */
+  play(opts:{music:boolean;reducedMotion:boolean;artistXP?:number;xp?:number;preview?:boolean;onEnd?:()=>void}):number{
+    const ticket=this.cue(opts);this.show(opts);return ticket;
+  }
+  /** The visual show: the direct-drive turntable, or a still card when motion is reduced. Call after the hit show
+   *  and any Big Win have closed, so overlays never stack. onEnd fires when it finishes or is skipped, not on stop(). */
+  show({reducedMotion,artistXP,xp=artistXP,preview=false,onEnd}:{reducedMotion:boolean;artistXP?:number;xp?:number;preview?:boolean;onEnd?:()=>void}){
+    this.onEnd=null;this.endShow();
+    this.onEnd=onEnd??null;
+    if(reducedMotion){
+      this.showOverlay(preview?undefined:artistXP,preview);
+      this.timers.push(window.setTimeout(()=>{this.hideOverlay();this.finish();},2600));return;
+    }
+    this.deck=mountDeck(document.body,SCREW_ART,SCREW_PATTERN,{xp,preview,onSkip:()=>this.endMotion()});
+    // Artist tiles perform their own moves; other boards keep the whole-reel pop behind the deck.
+    if(!artistXP)this.root.querySelectorAll<HTMLElement>('[data-lg="reels"] > *').forEach((r,i)=>{r.classList.add('screw-reel');r.style.setProperty('--screw-i',String(i));});
     this.root.classList.add('screw-time');
     // Catch animations that begin during the show without changing audio speed or position.
     this.ticker=window.setInterval(()=>this.apply(),60);
     let t=0;
     for(const [rate,ms] of SCREW_PATTERN){
-      this.timers.push(window.setTimeout(()=>{this.rate=rate;this.apply();this.overlay?.classList.toggle('is-chopping',rate===0);},t));t+=ms;
+      this.timers.push(window.setTimeout(()=>{this.rate=rate;this.apply();},t));t+=ms;
     }
     this.timers.push(window.setTimeout(()=>this.endMotion(),t));
   }
@@ -68,9 +86,11 @@ export class ScrewTime{
     el.addEventListener('loadedmetadata',()=>{if(this.el===el&&Number.isFinite(el.duration))el.currentTime=Math.min(SCREW_CUE_SECONDS,Math.max(0,el.duration-1));},{once:true});
     this.el=el;void el.play().catch(()=>{});
   }
-  private showOverlay(reduced:boolean,artistXP?:number){
-    const o=document.createElement('div');o.className=`screw-overlay${reduced?' is-simple':''}`;o.setAttribute('role','status');
+  /** Still card for reduced motion: above the reels with the total on an artist win, otherwise centered. */
+  private showOverlay(artistXP?:number,preview=false){
+    const o=document.createElement('div');o.className='screw-overlay is-simple';o.setAttribute('role','status');
     o.innerHTML=`<div class="screw-halo" aria-hidden="true"></div><div class="screw-portrait"><img src="${SCREW_ART}" alt="DJ Screw"></div><div class="screw-copy"><span>LEGENDARY GUARDIAN</span><strong>DJ SCREW</strong><em>SLOWED &amp; CHOPPED</em></div>`;
+    if(preview)o.querySelector('span')!.textContent='PREVIEW ONLY';
     const board=artistXP?this.root.querySelector<HTMLElement>('[data-lg="board"]'):null;
     if(board && artistXP){
       const total=document.createElement('b');total.className='screw-total';
@@ -79,25 +99,38 @@ export class ScrewTime{
       board.append(o);
     }else document.body.append(o);
     this.overlay=o;
-    if(!reduced&&!board)this.root.querySelectorAll<HTMLElement>('[data-lg="reels"] > *').forEach((r,i)=>{r.classList.add('screw-reel');r.style.setProperty('--screw-i',String(i));});
   }
   private hideOverlay(){const o=this.overlay;this.overlay=null;if(!o)return;o.classList.add('is-leaving');window.setTimeout(()=>o.remove(),600);}
+  private finish(){const done=this.onEnd;this.onEnd=null;done?.();}
+  /** Ends the turntable (finished or skipped) and returns every game animation to its own tempo. */
   private endMotion(){
+    this.timers.forEach(clearTimeout);this.timers=[];
     clearInterval(this.ticker);this.ticker=0;this.rate=1;
     // Restore each loop's previous tempo instead of overriding the cabinet's normal speed.
     for(const [a,rate] of this.originalRates){try{if(typeof a.updatePlaybackRate==='function')a.updatePlaybackRate(rate);else a.playbackRate=rate;}catch{/* finished */}}
     this.originalRates.clear();
     this.root.classList.remove('screw-time');this.root.querySelectorAll('.screw-reel').forEach(r=>r.classList.remove('screw-reel'));document.documentElement.style.removeProperty('--screw-rate');
+    this.deck?.();this.deck=null;
     this.hideOverlay();
+    this.finish();
+  }
+  /** Clears any show in progress without touching the song. */
+  private endShow(){
+    this.timers.forEach(clearTimeout);this.timers=[];
+    if(this.deck||this.ticker||this.root.classList.contains('screw-time'))this.endMotion();
+    this.overlay?.remove();this.overlay=null;
+  }
+  /** Music switched off mid-win: the song fades, the show carries on. */
+  silence(){
+    const el=this.el;this.el=null;
+    if(el){let v=el.volume;const f=window.setInterval(()=>{v-=0.1;if(v<=0){clearInterval(f);el.pause();}else el.volume=v;},40);}
   }
   isPlaying(){return !!this.el&&!this.el.paused;}
   /** Next spin or leaving the page: motion back to normal, song fades out. */
   stop(){
-    this.timers.forEach(clearTimeout);this.timers=[];
-    if(this.ticker||this.root.classList.contains('screw-time'))this.endMotion();
-    this.overlay?.remove();this.overlay=null;
-    const el=this.el;this.el=null;
-    if(el){let v=el.volume;const f=window.setInterval(()=>{v-=0.1;if(v<=0){clearInterval(f);el.pause();}else el.volume=v;},40);}
+    this.run++;this.onEnd=null;
+    this.endShow();
+    this.silence();
   }
   destroy(){this.stop();}
 }

@@ -6,6 +6,7 @@ import { ImpactEffects } from './impact-effects';
 import { sweepTease, tiersFor } from './fx';
 import { celebrationLevel } from './stage';
 import { PREVIEW_WINS, previewOutcome, type PreviewWin } from './signature-fixtures';
+import { ScrewTime, screwTriggered } from './screw';
 
 // Presentation only. A temporary reel set uses the real cabinet, renderer and
 // hit director. It never requests, saves or consumes a spin, even when signed in.
@@ -25,14 +26,16 @@ export function mountMoveDemo(root: HTMLElement) {
     '<div><label for="lg-try-artist">Legend</label><select id="lg-try-artist" data-try="artist">'+ARTISTS.map(a=>option(a.id,a.name)).join('')+'</select></div>'+
     '<div><label for="lg-try-kind">Win type</label><select id="lg-try-kind" data-try="kind">'+PREVIEW_WINS.map(w=>option(w.id,w.label)).join('')+'</select></div>'+
     '<button type="button" data-try="win">Play winning spin</button>'+
-    '<button type="button" data-try="all">Test all 12</button><a href="/legends?signatures=1">Individual moves</a>';
+    '<button type="button" data-try="all">Test all 12</button><button type="button" data-try="screw">Test DJ Screw</button><a href="/legends?signatures=1">Individual moves</a>';
   root.querySelector('.cabinet-inset')!.before(bar);
   const pick = <T extends HTMLElement>(name:string) => bar.querySelector<T>('[data-try="'+name+'"]')!;
-  const button = pick<HTMLButtonElement>('all'), winButton = pick<HTMLButtonElement>('win'), status = bar.querySelector('span')!;
+  const button = pick<HTMLButtonElement>('all'), winButton = pick<HTMLButtonElement>('win'), screwButton = pick<HTMLButtonElement>('screw'), status = bar.querySelector('span')!;
   const artistSelect = pick<HTMLSelectElement>('artist'), kindSelect = pick<HTMLSelectElement>('kind');
-  const idle = () => { button.textContent = 'Test all 12'; winButton.textContent = 'Play winning spin'; status.textContent = ''; };
+  const idle = () => { button.textContent = 'Test all 12'; winButton.textContent = 'Play winning spin'; screwButton.textContent = 'Test DJ Screw'; status.textContent = ''; };
   // A real spin or its celebration always comes first; a preview never starts over one.
-  const gameBusy = () => root.classList.contains('lg-spinning') || !!board.querySelector('.hit-pop') || !!root.querySelector('.bigwin.is-open');
+  const gameBusy = () => root.classList.contains('lg-spinning') || !!board.querySelector('.hit-pop') || !!root.querySelector('.bigwin.is-open') || !!document.querySelector('.sd-cinema');
+  // The turntable's song follows the game's own win music switch.
+  const musicOn = () => root.querySelector('[data-lg="music"]')?.getAttribute('aria-pressed') === 'true';
   const reduced = () => root.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   // How far a fixed or sticky strip (site header, phone bottom bar) reaches into the screen at this edge, as measured now.
   const covered = (y:number, edge:'top'|'bottom') => {
@@ -129,7 +132,7 @@ export function mountMoveDemo(root: HTMLElement) {
     // Sound follows the game's own sound switch; a muted game gives a silent preview.
     const sound = new SynthSound();
     sound.setEnabled(root.querySelector('[data-lg="sound"]')?.getAttribute('aria-pressed') === 'true');
-    const big = new BigWin(root, sound), control:ReelControl = {};
+    const big = new BigWin(root, sound), control:ReelControl = {}, screw = new ScrewTime(root);
     big.el.classList.add('is-preview');
     big.el.querySelector('.bigwin-sub')!.textContent = 'PREVIEW ONLY • NO XP CREDITED • TAP TO CONTINUE';
     let timer = 0, finished = false;
@@ -137,7 +140,7 @@ export function mountMoveDemo(root: HTMLElement) {
     sample.addEventListener('click',skip);
     cancel = () => {
       finished = true; clearTimeout(timer); control.skip?.();
-      show.clear(); lines.clear(); lines.resize.disconnect(); impacts.destroy(); big.destroy(); sound.destroy();
+      screw.stop(); show.clear(); lines.clear(); lines.resize.disconnect(); impacts.destroy(); big.destroy(); sound.destroy();
       sample.removeEventListener('click',skip); sample.remove();
       cancel = undefined; idle();
     };
@@ -176,19 +179,36 @@ export function mountMoveDemo(root: HTMLElement) {
           if (!sweep) { end(still?2600:1800); return; }
           // The real Big Win show: count-up, coins and the Legend in person, marked as a preview.
           void big.play({xp,kicker:'PREVIEW • LEGEND SWEEP • '+name,art:symbolUrl(artist),layers:layersReady(artist),artist,reducedMotion:still})
-            .then(()=>end(still?2600:1200));
+            .then(()=>{
+              if (finished) return;
+              if (!screwTriggered(xp)) { end(still?2600:1200); return; }
+              // DJ Screw's turntable closes the sweep, as on a real 1,000+ XP win. Skippable; stopping fades its song.
+              status.textContent = name+' · '+label+' · DJ Screw Screw Time · Preview, no XP credited';
+              screw.play({music:musicOn(),reducedMotion:still,xp,preview:true,onEnd:()=>end(still?600:1200)});
+            });
         }});
       };
       reveal();
     };
     void run().catch(stop);
   }
+  // DJ Screw's turntable on its own: nothing is spun, credited or spent, and the board underneath is untouched.
+  function playScrew() {
+    if (cancel) { stop(); return; }
+    if (gameBusy()) { status.textContent = 'Wait for the current spin to finish'; return; }
+    const screw = new ScrewTime(root);
+    cancel = () => { screw.stop(); cancel = undefined; idle(); };
+    screwButton.textContent = 'Stop';
+    status.textContent = 'DJ Screw · Screw Time · Preview only, no XP';
+    screw.play({music:musicOn(),reducedMotion:reduced(),preview:true,onEnd:stop});
+  }
   button.addEventListener('click',begin);
+  screwButton.addEventListener('click',playScrew);
   winButton.addEventListener('click',playWin);
   spin.addEventListener('click',stop,true);
   document.addEventListener('keydown',onKey);
   return () => {
-    stop();button.removeEventListener('click',begin);winButton.removeEventListener('click',playWin);spin.removeEventListener('click',stop,true);
+    stop();button.removeEventListener('click',begin);screwButton.removeEventListener('click',playScrew);winButton.removeEventListener('click',playWin);spin.removeEventListener('click',stop,true);
     document.removeEventListener('keydown',onKey);bar.remove();
   };
 }

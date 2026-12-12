@@ -1,0 +1,22 @@
+/* Each plane has its own focal distance. Let the foreground break the top edge. */
+.legends-world .hit-pop.is-char .layered.with-signature,.legends-world .lg-spotlight-art.with-signature,.legends-world .bigwin-hero.with-signature,.signature-review .sr-art{overflow:visible;contain:none;box-shadow:0 0 0 1px #e4c583,0 8px 16px #07061088}
+.legends-world .hit-pop.is-char:has(.with-signature){z-index:2;filter:none}
+.legends-world .reel-board:has(.with-signature) .impact-layer{opacity:.71}
+.legends-world .bigwin .bigwin-rays{opacity:.68}
+.legends-world .bigwin[data-level] .bigwin-tier{filter:drop-shadow(0 5px #301805) drop-shadow(0 0 18px #edb45061)}
+.legends-world .bigwin .bigwin-amount{filter:drop-shadow(0 3px #2a1402) drop-shadow(0 0 10px #eeaa4052)}
+.legends-world .bigwin .bigwin-hero.with-signature{width:min(55vmin,46svh,475px);margin-top:min(6svh,52px)}
+.legends-world .bigwin .bigwin-core:has(.with-signature) .bigwin-tier{font-size:min(10.7vw,11svh,113px)}
+.legends-world .bigwin .bigwin-core:has(.with-signature) .bigwin-amount{font-size:min(8vw,8svh,77px)}
+.legends-world .with-signature .lg-signature{z-index:4;will-change:transform}
+.legends-world .hit-pop .with-signature>.sp-relief,.legends-world .with-signature .sp-relief,.signature-review .sp-relief{display:block;visibility:visible;position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:5;transform-style:preserve-3d}
+:is(.legends-world,.signature-review) .sp-relief canvas.sp-figure,:is(.legends-world,.signature-review) .sp-relief canvas.sp-plate{display:block;position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;max-width:none;will-change:transform;box-shadow:none}
+:is(.legends-world,.signature-review) .sp-relief canvas.sp-figure{inset:-16.667%;width:133.333%;height:133.333%;transform-origin:50% 65%;filter:drop-shadow(2px 6px 3px #05030b88)}
+:is(.legends-world,.signature-review) .sp-relief canvas.sp-plate{transform-origin:50% 82%}
+.legends-world .hit-pop .with-signature.signature-crown:before{z-index:7}
+.signature-review .sr-stage .sr-art{height:72%;margin-top:12%;max-width:min(80%,67vh);box-shadow:0 0 0 2px #d4ad69,0 12px 20px #0a0714b3}
+.signature-review .sr-art>canvas{border-radius:5%}
+.signature-review .sr-board .sp-mini{display:block;position:relative;z-index:1;min-width:0;aspect-ratio:1}
+.signature-review .sr-board .sp-mini>canvas{width:100%;height:100%}
+.legends-world .lg-spotlight-card:has(.sp-relief){overflow:visible}
+@media(prefers-reduced-motion: reduce){.legends-world .with-signature .sp-relief{display:none}}

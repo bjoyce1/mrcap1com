@@ -1,3 +1,4 @@
+import './signature-depth.css';
 // Coordinates are in the approved 300-unit square portrait, independent of tile size.
 // Each path describes a joint or foreground prop. The second path, where present,
 // marks only the exposed area to clear, leaving the shirt or neck behind the joint.
@@ -113,11 +114,11 @@ function cut(ctx:Canvas,path:string,src:CanvasImageSource){
 }
 function prepare(rig:Rig,art:Textures,size:number){
   const base=plane(size),mask=plane(size);
-  draw(base,art.rest);
+  draw(base,art.char);
   for(const part of rig.parts)if(part.clear)cut(mask,part.clear,art.char);
   base.globalCompositeOperation='destination-out';
   for(const dx of [-.55,.55])for(const dy of [-.55,.55])base.drawImage(mask.canvas,dx,dy,300,300);
-  base.globalCompositeOperation='destination-over';draw(base,art.bg);
+  
   base.globalCompositeOperation='source-over';
   const limbs=rig.parts.map(part=>{
     const layer=plane(size);cut(layer,part.shape,art.char);return {...part,layer:layer.canvas}
@@ -126,7 +127,7 @@ function prepare(rig:Rig,art:Textures,size:number){
 }
 function star(c:Canvas,x:number,y:number,s:number,color:string,angle=0){
   if(s<.2)return;
-  c.save();c.translate(x,y);c.rotate(angle);
+  c.save();c.globalAlpha=.78;c.translate(x,y);c.rotate(angle);
   const light=c.createRadialGradient(0,0,0,0,0,s);
   light.addColorStop(0,'#ffffff');light.addColorStop(.23,color+'ab');light.addColorStop(1,color+'00');
   c.fillStyle=light;c.fillRect(-s,-s,s*2,s*2);
@@ -145,19 +146,75 @@ function glint(c:Canvas,outline:string,x:number,y:number,w:number,h:number,p:num
 }
 function arc(c:Canvas,x:number,y:number,r:number,from:number,to:number,t:number,color:string){
   if(t<=0||t>=1)return;
-  c.save();c.globalAlpha=Math.sin(Math.PI*t)*.94;c.strokeStyle=color;c.shadowColor=color;c.shadowBlur=7;c.lineWidth=2;c.lineCap='round';
+  c.save();c.globalAlpha=Math.sin(Math.PI*t)*.68;c.strokeStyle=color;c.shadowColor=color;c.shadowBlur=3;c.lineWidth=2;c.lineCap='round';
   c.beginPath();c.arc(x,y,r+10*t,from+(to-from)*t*.5,from+(to-from)*(.5+t*.5));c.stroke();c.restore()
 }
+
+/** Sway direction, time of impact, shoulder turn, lift, depth and recoil.
+ * Motion is on separate skyline, figure, foreground joints and type planes. */
+export const PUNCH:Record<string,readonly number[]>={
+ 'k-rino':       [-1,.55, 9, 9, .31, .67],
+ 'mr-cap':       [ 1,.38,13,10, .34, .69],
+ 'klondike-kat': [-1,.50, 7,13, .28, .74],
+ 'point-blank':  [ 1,.33,11, 6, .30, .70],
+ 'k-water':      [-1,.39,16, 8, .27, .75],
+ 'cl-che':       [ 1,.42,14,11, .27, .76],
+ 'murder-one':   [-1,.29,14, 8, .31, .57],
+ 'rapper-k':     [ 1,.23, 9, 9, .26, .57],
+ 'komodo-dbx':   [-1,.56,10, 8, .29, .70],
+ 'ganxsta-nip':  [ 1,.47,15,11, .31, .68],
+ 'dope-e':       [-1,.29,12, 9, .29, .63],
+ 'psk-13':       [ 1,.20,11, 8, .24, .69]
+};
 export function signatureRenderer(id:string,art:Textures,size=512){
   const rig=SIGNATURES[id],{base,limbs}=prepare(rig,art,size);
-  const c=plane(size),color=rig.color;
+  const c=plane(size),color=rig.color,sky=plane(size),title=plane(size);
+  c.canvas.width=c.canvas.height=Math.ceil(size*4/3);
+  const ratio=c.canvas.width/400;c.setTransform(ratio,0,0,ratio,50*ratio,50*ratio);
+  const relief=document.createElement('span');
+  relief.className='sp-relief';
+  relief.setAttribute('aria-hidden','true');
+  c.canvas.className='sp-figure';title.canvas.className='sp-plate';
+  relief.append(c.canvas,title.canvas);
+  // The source plate is not identical to the original type on every card.
+  // Use the full lower portion so crowns and small lettering stay crisp.
+  const split=id==='psk-13'?188:id==='cl-che'?185:205;
+  title.save();title.beginPath();title.rect(0,split,300,300-split);title.clip();draw(title,art.rest);title.restore();
+  draw(title,art.plate);
+  const [direction,attack,turn,lift,travel,echo]=PUNCH[id];
+  let drive=0;
+  function pose(t:number){
+    const envelope=beat(t,0,.16,.74,1);
+    const strike=beat(t,Math.max(0,attack-.19),attack,attack+.035,attack+.25);
+    const response=beat(t,echo-.14,echo,echo+.03,Math.min(1,echo+.22));
+    const lean=direction*(strike-.66*response);
+    const up=lift*(.5*envelope+.6*strike+.28*response);
+    drive=Math.max(strike,response);
+    const tilt=(id==='komodo-dbx'?-9:7)*strike-5*response;
+    const sizeGain=travel*(.59*envelope+.43*strike+.31*response);
+    const rot=turn*lean;
+    // Each beat comes forward from the base of the shoulders. Keep the
+    // horizontal reach restrained when the same Legend spans adjacent reels.
+    c.canvas.style.transform='perspective(620px) translate3d('+(lean*2.35)+'%,'+(-up*.29)+'%,0) rotateY('+rot+'deg) rotateX('+tilt+'deg) rotateZ('+(-lean*3.5)+'deg) scale('+(1+sizeGain)+')';
+    title.canvas.style.transform='perspective(580px) translateY('+(-2.6*response)+'%) rotateX('+(-9*response)+'deg) scale('+(1+.058*response)+')';
+    relief.style.opacity=String(beat(t,0,.078,.91,1));
+    sky.canvas.style.transform='perspective(600px) rotateY('+(-rot*.45)+'deg) rotateX('+(-tilt*.76)+'deg) scale('+(1+.045*envelope)+')';
+    sky.clearRect(0,0,300,300);draw(sky,art.rest);
+    if(t<=0||t>=1)return;
+    sky.save();
+    sky.globalAlpha=beat(t,0,.08,.91,1);
+    draw(sky,art.bg);sky.globalAlpha=.26*envelope;sky.fillStyle='#080411';sky.fillRect(0,0,300,300);
+    sky.restore();
+  }
   const move=(index:number,x=0,y=0,angle=0,scale=1,accent?:()=>void)=>{
-    const part=limbs[index];c.save();c.translate(part.x+x,part.y+y);c.rotate(angle*Math.PI/180);c.scale(scale,scale);
+    const part=limbs[index];c.save();const swell=1+drive*.24;
+    c.translate(part.x+x*swell,part.y+y*swell);c.rotate(angle*1.25*Math.PI/180);
+    const gain=1+(scale-1)*(1.22+.15*drive);c.scale(gain,gain);
     c.translate(-part.x,-part.y);draw(c,part.layer);accent?.();c.restore()
   };
   function render(t:number){
-    c.clearRect(0,0,300,300);
-    if(t<=0||t>=1){draw(c,art.rest);return}
+    pose(t);c.clearRect(-50,-50,400,400);
+    if(t<=0||t>=1)return;
     draw(c,base);
     const pulse=(a:number,b:number,d:number,e:number)=>beat(t,a,b,d,e);
     const pass=(a:number,b:number)=>clamp((t-a)/(b-a));
@@ -245,12 +302,12 @@ export function signatureRenderer(id:string,art:Textures,size=512){
         flash(58,127,11,.07,.31);flash(249,113,11,.28,.55);flash(130,61,15,.61,.86);break
       }
     }
-    // Hold the complete original name, frame and crown in front of the moving parts.
-    const split=id==='psk-13'?190:id==='cl-che'?185:204;
-    c.save();c.beginPath();c.rect(0,split,300,300-split);c.clip();draw(c,art.rest);c.restore();
-    const settle=1-beat(t,0,.1,.87,1);
-    if(settle>0){c.globalAlpha=settle;draw(c,art.rest);c.globalAlpha=1}
+    // Fade open edges behind the name plate instead of trimming the forehead.
+    c.save();c.globalCompositeOperation='destination-in';
+    const fade=c.createLinearGradient(0,split-24,0,split+5);
+    fade.addColorStop(0,'#000');fade.addColorStop(1,'transparent');
+    c.fillStyle=fade;c.fillRect(-50,-50,400,400);c.restore();
   }
   render(0);
-  return {canvas:c.canvas,render}
+  return {canvas:sky.canvas,relief,render}
 }
