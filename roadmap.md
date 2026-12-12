@@ -1,3 +1,7 @@
+# K-Rino Legend Sweep social promo
+
+- [ ] Render and verify the approved 15-second vertical promo using the actual free Sweep preview, new K-Rino artwork and the supplied Houston song. Deliver the MP4 without changing or publishing the game.
+
 # Legends draft: caricature trio and hero skyline
 
 - [x] Full-screen Legend Sweep jackpot: records flip on the real cells, a spinning SPC record and crown erupts into a full-viewport Houston night stage with a stacked LEGEND SWEEP / JACKPOT title, one exact count, Skip then Continue, and a return to the reels. Free K-Rino preview played at 2072x1102, 393x852 and 844x390, plus reduced motion; 346 Legends tests pass. Confirmed-spin path shares the same code but was not played, since no live spin was used. Draft only.
