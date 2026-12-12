@@ -8,7 +8,7 @@ import { celebrationLevel } from './stage';
 import { PREVIEW_WINS, previewOutcome, screwPreviewOutcome, trunkPreviewOutcome, type PreviewWin } from './signature-fixtures';
 import { ScrewTime, screwTriggered } from './screw';
 import { openTrunk, preloadTrunk, trunkBonus, trunkOpen } from './trunk-show';
-import { resetCrew } from './crew-stage';
+import { resetCrew, setCrewDemoLineup } from './crew-stage';
 
 // Presentation only. A temporary reel set uses the real cabinet, renderer and
 // hit director. It never requests, saves or consumes a spin, even when signed in.
@@ -86,6 +86,7 @@ export function mountMoveDemo(root: HTMLElement) {
     let timer = 0, finished = false;
     cancel = () => {
       finished = true; clearTimeout(timer); control.skip?.(); show.clear(); sample.remove();
+      setCrewDemoLineup(root,null); // back to the ordinary rotating casts
       cancel = undefined; idle();
     };
     button.textContent = 'Stop demo';
@@ -95,6 +96,8 @@ export function mountMoveDemo(root: HTMLElement) {
       const target = group(start), artists = target.map(col=>col[1]);
       status.textContent = (start ? 'Legends 7–12' : 'Legends 1–6')+' · Demo only';
       preloadLayers(artists);
+      // The stage shows this round's six configured Legends, each over their own reel.
+      setCrewDemoLineup(root,artists);
       await animateReels(reels,group(start?0:6),target,{control,reducedMotion:reduced()});
       if (finished) return;
       renderBoard(reels,target,cells);

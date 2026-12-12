@@ -9,7 +9,7 @@ type ArtistSlot = {
   id:string; stop:()=>void; effect?:Animation;
 };
 type Act = {start:()=>number; land:(key:number,i:number)=>void; finish:(key:number)=>void;
-  show:(wins:readonly CrewWin[])=>void; reset:()=>void};
+  show:(wins:readonly CrewWin[])=>void; reset:()=>void; demo:(ids:readonly string[]|null)=>void};
 const stages = new WeakMap<Element,Act>();
 function find(node:Element){
   const el=node.closest('.legends-world');
@@ -26,6 +26,9 @@ export function beginCrew(node:Element) {
 }
 export const cheerCrew=(node:Element,wins:readonly CrewWin[])=>find(node)?.show(wins);
 export const resetCrew=(node:Element)=>find(node)?.reset();
+// Preview only: the "Test all 12" demo names the six Legends it has configured, in reel order, so each one
+// stands over their own reel. null returns the stage to its ordinary rotating casts. Never fed a real result.
+export const setCrewDemoLineup=(node:Element,ids:readonly string[]|null)=>find(node)?.demo(ids);
 
 export function mountCrew(root:HTMLElement){
   const host=root.querySelector<HTMLElement>('.lg-crew');
@@ -33,6 +36,7 @@ export function mountCrew(root:HTMLElement){
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let visible=true,disposed=false,serial=0,spinning=false,group=0;
   let rest=0,rotation=0,solo=0,feature=0;
+  let lineup:readonly string[]|null=null;
   const canMove=()=>visible&&!document.hidden&&!motion.matches&&!root.classList.contains('reduce-motion')&&!disposed;
   const pictures=new Map<string,HTMLImageElement>();
   const names=new Map<string,string>(ARTISTS.map(a=>[a.id,a.name]));
@@ -81,7 +85,7 @@ export function mountCrew(root:HTMLElement){
   function assemble(which:number,entrance=false){
     group=which;
     slots.forEach((slot,i)=>{
-      place(slot,casts[which][i]);
+      place(slot,(lineup??casts[which])[i]);
       if(entrance&&canMove())bump(slot,'enter',i*46);
     });
   }
@@ -158,7 +162,7 @@ export function mountCrew(root:HTMLElement){
     rotation=window.setTimeout(()=>{
       if(!canMove()||spinning)return;
       solo++;
-      if(solo%3===0){for(const s of slots)s.stop();assemble(1-group,true)}
+      if(solo%3===0&&!lineup){for(const s of slots)s.stop();assemble(1-group,true)}
       else gesture(slots[(solo*5+3)%6],1450);
       idle();
     },4700);
@@ -201,7 +205,15 @@ export function mountCrew(root:HTMLElement){
       });
       feature=window.setTimeout(()=>{clean();idle()},2210);
     },
-    reset(){serial++;spinning=false;clean();idle()}
+    reset(){serial++;spinning=false;clean();idle()},
+    demo(ids){
+      if(disposed)return;
+      const next=ids&&ids.length===6&&new Set(ids).size===6&&ids.every(id=>names.has(id)&&layersFor(id))?[...ids]:null;
+      if(!next&&!lineup)return;
+      lineup=next;
+      for(const s of slots)s.stop();
+      assemble(group);
+    }
   };
   stages.set(root,act);
   assemble(0);
