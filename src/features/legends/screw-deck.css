@@ -27,7 +27,7 @@
 .sd-light{border-radius:50%;background:repeating-conic-gradient(from -28deg,#07071230,#faf0eb05 8deg,#d3bacb55 20deg,#f6f5ff87 23deg,#b495aa40 29deg,#fff7ea12 47deg,#13132100 58deg,#d9c8ff18 85deg,#9da3c044 94deg,#899bbe10 98deg,#09080c00 122deg,#eae3ff11 160deg,#07071230 180deg);mask-image:radial-gradient(closest-side,transparent 37%,#000 40% 98%,transparent 99%)}
 .sd-sleeve{background:#0c0915;overflow:hidden;box-shadow:0 0 0 4px #f2c06f,0 0 0 9px #0c0a0d,4px 12px 24px #0604088f}
 .sd-sleeve img{position:absolute;inset:0;object-fit:cover}
-.sd-sleeve img.sd-person{transform-origin:48% 73%;clip-path:polygon(31% 13%,33% 6%,38% 2%,45% 0,50% 0,55% 4%,57% 10%,59% 11%,62% 18%,73% 21%,84% 32%,84% 39%,88% 46%,87% 51%,89% 59%,84% 63%,88% 69%,65% 73%,48% 67%,33% 72%,10% 67%,15% 58%,12% 50%,19% 38%,21% 32%,27% 26%,34% 24%);mask-image:linear-gradient(black 51%,transparent 72%);filter:drop-shadow(4px 17px 12px #0009)}
+.sd-sleeve img.sd-person{transform-origin:50% 0%;clip-path:polygon(31% 13%,33% 6%,38% 2%,45% 0,50% 0,55% 4%,57% 10%,59% 11%,62% 18%,73% 21%,84% 32%,84% 39%,88% 46%,87% 51%,89% 59%,84% 63%,88% 69%,65% 73%,48% 67%,33% 72%,10% 67%,15% 58%,12% 50%,19% 38%,21% 32%,27% 26%,34% 24%);mask-image:linear-gradient(black 37%,transparent 60%);filter:drop-shadow(4px 17px 12px #0009)}
 .sd-ring{inset:0;border-radius:inherit;box-shadow:inset 0 0 0 6px #f0d396,inset 0 0 0 9px #170d1c,inset 0 0 0 12px #d69b59}
 .sd-pin{width:18px;height:18px;left:311px;top:311px;transform:translateZ(10px);border-radius:50%;background:radial-gradient(circle at 28% 19%,#fff,#ccc 26%,#37303b 67%,#ada8b1);box-shadow:0 4px 0 #292331,0 7px 6px #111a}
 .sd-arm{width:174px;height:580px;top:27px;left:786px;transform-origin:87px 140px;filter:drop-shadow(6px 17px 7px #0504079e)}

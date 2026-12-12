@@ -26,13 +26,13 @@ const deckArt='<svg viewBox="0 0 1000 744" fill="none" xmlns="http://www.w3.org/
  '<rect x="16" y="15" width="968" height="713" rx="21" stroke="#b69462" stroke-opacity=".68" stroke-width="1.6"/>'+
  [ [37,37],[963,37],[37,707],[963,707] ].map(([x,y])=>'<g transform="translate('+x+' '+y+')"><circle r="8" fill="#15141c" stroke="#817776"/><path d="M-4 0H4M0 -4V4" stroke="#77757f" stroke-width="2"/></g>').join('')+
  '<circle cx="410" cy="374" r="351" fill="#0a090f" stroke="#07060a" stroke-width="4"/><circle cx="410" cy="374" r="347" fill="url(#sd-chrome)" stroke="#9f9da6" stroke-width="2"/>'+
- '<g font-family="Arial,sans-serif" text-anchor="middle" fill="#eeeae4"><text x="128" y="71" font-size="29" font-weight="1000" font-style="italic" letter-spacing="-1" fill="#f3d397">713 MIXHOUSE</text><text x="128" y="91" font-size="11" font-weight="700" letter-spacing="2.5">DIRECT DRIVE</text>'+
+ '<g font-family="Arial,sans-serif" text-anchor="middle" fill="#eeeae4"><text x="116" y="71" font-size="23" font-weight="1000" font-style="italic" letter-spacing="-1" fill="#f3d397">713 MIXHOUSE</text><text x="116" y="91" font-size="11" font-weight="700" letter-spacing="2.5">DIRECT DRIVE</text>'+
  '<rect x="60" y="625" width="100" height="63" rx="8" fill="#0b0b10"/><rect x="63" y="622" width="94" height="57" rx="6" fill="url(#sd-metal)" stroke="#777380"/><rect x="83" y="631" width="54" height="4" rx="2" fill="#ffac68"/><text x="110" y="660" font-size="12" font-weight="bold">START / STOP</text>'+
  '<path d="M751 321h110v342H751z" fill="#101017" stroke="#494458" stroke-width="2"/><rect x="877" y="300" width="81" height="359" rx="8" fill="#15141b" stroke="#595565"/>'+
  '<text x="918" y="322" font-size="11" font-weight="bold" letter-spacing="1">PITCH</text><path stroke="#05040a" stroke-width="11" d="M907 341v273"/><path stroke="#5d5a68" stroke-width="2" d="M914 341v273"/>'+ticks+
  '<rect x="885" y="526" width="44" height="30" rx="4" fill="url(#sd-metal)" stroke="#999398"/><path stroke="#f9d297" stroke-width="3" d="M887 541h40"/><circle cx="918" cy="639" r="4" fill="#99ead0"/>'+
  '<rect x="725" y="670" width="206" height="39" fill="#0f0f14" rx="4" stroke="#77717b"/><text x="827" y="696" font-style="italic" font-size="20" letter-spacing="4" font-weight="900" fill="#ecd19d">SPC • 713</text>'+
- '<text x="82" y="533" font-size="11" letter-spacing="2">POWER</text><text x="805" y="346" font-size="11" letter-spacing="3">LEVEL</text></g>'+
+ '<text x="64" y="533" font-size="11" letter-spacing="2">POWER</text><text x="805" y="346" font-size="11" letter-spacing="3">LEVEL</text></g>'+
  knob(82,577,32)+knob(873,167,96)+knob(944,276,17)+
  '<path d="M45 575a37 37 0 0 1 59-28" stroke-width="4" stroke="#ff8654"/><rect x="47" y="399" width="30" height="56" rx="6" fill="url(#sd-chrome)" stroke="#0d0b11"/><path d="M74 403v48" stroke="#fa7552" stroke-width="5"/></svg>';
 const armArt='<svg viewBox="0 0 174 580" fill="none"><defs>'+silver('sd-arm',chrome)+silver('sd-weight',metal,1)+silver('sd-brass',gold)+'</defs>'+
@@ -121,7 +121,7 @@ export function mountDeck(parent:HTMLElement,art:string,pattern:Pattern,opts:{xp
    groove.style.opacity=light.style.opacity=String(wrap);
    cover.style.transform='translateZ(3px) rotate('+angle+'deg) scale('+(.86-.482*shrink)+')';
    cover.style.borderRadius=(5+45*wrap)+'%';
-   person.style.transform='translateY('+(-2*punch)+'%) scale('+(1+.102*punch)+')';
+   person.style.transform='translateY(0) scale('+(1+.045*punch)+')';
    person.style.opacity=String(punch);
    // The punch zooms into the portrait, then the camera widens to the record.
    photo.style.transform='translateY('+(10*shrink)+'%) scale('+(1+.28*shrink)+')';

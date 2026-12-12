@@ -179,7 +179,14 @@ export function signatureRenderer(id:string,art:Textures,size=512){
   // The source plate is not identical to the original type on every card.
   // Use the full lower portion so crowns and small lettering stay crisp.
   const split=id==='psk-13'?188:id==='cl-che'?185:205;
-  title.save();title.beginPath();title.rect(0,split,300,300-split);title.clip();draw(title,art.rest);title.restore();
+  // Feather the lower artwork in instead of cutting it straight across, so no hands or shirt repeat above the name.
+  draw(title,art.rest);
+  title.save();title.globalCompositeOperation='destination-in';
+  const feather=title.createLinearGradient(0,192,0,218);
+  feather.addColorStop(0,'transparent');feather.addColorStop(1,'#000');
+  title.fillStyle=feather;title.fillRect(0,0,300,300);title.restore();
+  // PSK-13's plate layer holds only the lower letters; this keeps the crown above them whole.
+  if(id==='psk-13'){title.save();title.clip(new Path2D('M0 220 L118 209 L150 193 L181 210 L300 216 V300 H0 Z'));draw(title,art.rest);title.restore();}
   draw(title,art.plate);
   const [direction,attack,turn,lift,travel,echo]=PUNCH[id];
   let drive=0;
@@ -196,7 +203,8 @@ export function signatureRenderer(id:string,art:Textures,size=512){
     // Each beat comes forward from the base of the shoulders. Keep the
     // horizontal reach restrained when the same Legend spans adjacent reels.
     c.canvas.style.transform='perspective(620px) translate3d('+(lean*2.35)+'%,'+(-up*.29)+'%,0) rotateY('+rot+'deg) rotateX('+tilt+'deg) rotateZ('+(-lean*3.5)+'deg) scale('+(1+sizeGain)+')';
-    title.canvas.style.transform='perspective(580px) translateY('+(-2.6*response)+'%) rotateX('+(-9*response)+'deg) scale('+(1+.058*response)+')';
+    // The plate only swells a little from its base, so its edges never part from the frame.
+    title.canvas.style.transform='perspective(580px) rotateX('+(-3*response)+'deg) scale('+(1+.03*response)+')';
     relief.style.opacity=String(beat(t,0,.078,.91,1));
     sky.canvas.style.transform='perspective(600px) rotateY('+(-rot*.45)+'deg) rotateX('+(-tilt*.76)+'deg) scale('+(1+.045*envelope)+')';
     sky.clearRect(0,0,300,300);draw(sky,art.rest);
@@ -304,7 +312,8 @@ export function signatureRenderer(id:string,art:Textures,size=512){
     }
     // Fade open edges behind the name plate instead of trimming the forehead.
     c.save();c.globalCompositeOperation='destination-in';
-    const fade=c.createLinearGradient(0,split-24,0,split+5);
+    // Ends where the plate's feather turns solid (y=218), so no dark band opens between figure and name.
+    const fade=c.createLinearGradient(0,split-12,0,218);
     fade.addColorStop(0,'#000');fade.addColorStop(1,'transparent');
     c.fillStyle=fade;c.fillRect(-50,-50,400,400);c.restore();
   }

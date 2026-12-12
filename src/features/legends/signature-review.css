@@ -61,6 +61,8 @@
 .signature-review .sr-detail p{font:16px/1.45 'Segoe UI',sans-serif;color:#d3ccde;margin:6px 0 0}
 .signature-review footer{margin:30px 0 0;padding:18px 0 24px;border-top:1px solid var(--line);font-size:10px;background:transparent;letter-spacing:.11em}
 .signature-review footer span+span{font:13px 'Segoe UI',Arial;letter-spacing:0}
+/* Leave the stage clipped but give the raised figure room above the frame. Doubled class: wins over signature-depth.css in any load order. */
+.signature-review.signature-review .sr-stage .sr-art{overflow:visible;height:69%;margin-top:0;transform:translateY(14%)}
 @media(min-width:1040px){.signature-review.sr-reels .sr-layout{grid-template-columns:1.45fr 1fr}}
 @media(max-width:850px){.signature-review .sr-body{padding:0 20px}.signature-review .sr-layout{grid-template-columns:1fr 1fr;gap:22px}.signature-review .sr-label{margin:15px 17px 0}.signature-review .sr-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.signature-review .sr-heading span{display:none}.signature-review .sr-detail{margin-top:16px;padding-top:14px}.signature-review .sr-detail p{font-size:14px}}
 @media(max-width:690px){
