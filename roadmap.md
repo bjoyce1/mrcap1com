@@ -1,6 +1,6 @@
 # K-Rino Legend Sweep social promo
 
-- [ ] Render and verify the approved 15-second vertical promo using the actual free Sweep preview, new K-Rino artwork and the supplied Houston song. Deliver the MP4 without changing or publishing the game.
+- [x] Render the approved K-Rino Legend Sweep promo with the actual free preview and Houston song. Verified 15 seconds, 1080x1920 H264/AAC and representative frames; audio levels checked by animator. Delivered as a draft since full-speed playback and lyrics remain unreviewed. Game unchanged and unpublished.
 
 # Legends draft: caricature trio and hero skyline
 
