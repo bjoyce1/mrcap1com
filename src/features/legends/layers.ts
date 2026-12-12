@@ -2,7 +2,7 @@
 // them on their own. Presentation only; outcomes never depend on these.
 import manifest from './layers.json';
 
-type Entry={asset:string;dir:string;slam:boolean;split:number;rest?:string;char?:string;plate?:string};
+type Entry={asset:string;dir:string;slam:boolean;split:number;rest?:string;bg?:string;char?:string;plate?:string};
 /** split: where the name plate starts, as a share of the portrait height. slam: false when the plate must stay put. */
 export type Layers={rest:string;bg:string;char:string;plate:string;slam:boolean;split:number};
 
@@ -14,7 +14,7 @@ export function layersFor(id:string,entries:Record<string,Entry>=manifest,assets
   const e=entries[id];
   if(!e||assets.get(id)!==e.asset)return null;
   const base=`/games/spc-legends/layers/${e.dir}/`;
-  return {rest:e.rest ?? base+'rest.webp',bg:base+'bg.webp',char:e.char ?? base+'char.webp',plate:e.plate ?? base+'plate.webp',slam:e.slam,split:e.split};
+  return {rest:e.rest ?? base+'rest.webp',bg:e.bg ?? base+'bg.webp',char:e.char ?? base+'char.webp',plate:e.plate ?? base+'plate.webp',slam:e.slam,split:e.split};
 }
 
 /** One Legend's four decoded layer images. Shared and read only: draw from them, never insert them into the page. */

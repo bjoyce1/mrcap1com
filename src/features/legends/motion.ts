@@ -8,6 +8,11 @@ import {playSignature, TILE_GESTURE_MS} from './signature-player';
 import { useAudioAnalyzerStore } from '@/stores/audioAnalyzerStore';
 import kRinoPortrait from '@/assets/legends/k-rino-portrait.webp.asset.json';
 import murderOnePortrait from '@/assets/legends/murder-one-portrait.webp.asset.json';
+import rapperKPortrait from '@/assets/legends/rapper-k-portrait.webp.asset.json';
+import psk13Portrait from '@/assets/legends/psk-13-portrait.webp.asset.json';
+import komodoDbxPortrait from '@/assets/legends/komodo-dbx-portrait.webp.asset.json';
+// Legends whose approved artwork was replaced: every card, book entry and preview reads the same hosted portrait.
+const PORTRAITS:Record<string,string>={'k-rino':kRinoPortrait.url,'murder-one':murderOnePortrait.url,'rapper-k':rapperKPortrait.url,'psk-13':psk13Portrait.url,'komodo-dbx':komodoDbxPortrait.url};
 /** Set by animateReels while reels move; calling skip() lands every reel at its final stop. */
 export type ReelControl={skip?:(()=>void)|null};
 /** The parts of an engine win the overlay draws. */
@@ -15,7 +20,7 @@ export type Win={type:string;payline?:number;count?:number;symbol?:string;cells:
 /** Per reel: false, or which tease lengthens and lights it ('bonus': two 713s landed; 'sweep': one artist on every reel so far). */
 export type Tease=false|'bonus'|'sweep';
 type ReelOptions={reducedMotion?:boolean;anticipate?:(Tease|boolean)[];teaseColor?:string;control?:ReelControl;onReady?:()=>void;onStop?:(reel:number)=>void;onAnticipate?:(kind:Tease)=>void};
-export const symbolUrl=(id:string)=>id==='k-rino'?kRinoPortrait.url:id==='murder-one'?murderOnePortrait.url:`/games/spc-legends/symbols/${id}.webp`;
+export const symbolUrl=(id:string)=>PORTRAITS[id]??`/games/spc-legends/symbols/${id}.webp`;
 /** Reel motor: GPU-accelerated symbol strips. Resolves only after the six staggered reels settle. */
 export function makeTile(id,{mini=false,filler=false}={}){
   const sym=ALL_SYMBOL_MAP[id]??SYMBOL_MAP[id];

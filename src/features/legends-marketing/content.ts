@@ -4,9 +4,14 @@ import { abs } from '../../seo/site';
 import type { SeoEntry } from '../../seo/types';
 import kRinoPortrait from '../../assets/legends/k-rino-portrait.webp.asset.json';
 import murderOnePortrait from '../../assets/legends/murder-one-portrait.webp.asset.json';
+import rapperKPortrait from '../../assets/legends/rapper-k-portrait.webp.asset.json';
+import psk13Portrait from '../../assets/legends/psk-13-portrait.webp.asset.json';
+import komodoDbxPortrait from '../../assets/legends/komodo-dbx-portrait.webp.asset.json';
+// Kept in step with the game's cards, so a still picture and its pop-out layers always show the same artwork.
+const PORTRAITS: Record<string, string> = { 'k-rino': kRinoPortrait.url, 'murder-one': murderOnePortrait.url, 'rapper-k': rapperKPortrait.url, 'psk-13': psk13Portrait.url, 'komodo-dbx': komodoDbxPortrait.url };
 
 export const CAMPAIGN = 'operation_713_legends_takeover';
-export const artistArtwork = (id: string) => id === 'k-rino' ? kRinoPortrait.url : id === 'murder-one' ? murderOnePortrait.url : `/games/spc-legends/symbols/${id}.webp`;
+export const artistArtwork = (id: string) => PORTRAITS[id] ?? `/games/spc-legends/symbols/${id}.webp`;
 export const cultureLinks = [
   { href: '/south-park-coalition', label: 'South Park Coalition' },
   { href: '/houston-hip-hop-history', label: 'Houston hip-hop history' },

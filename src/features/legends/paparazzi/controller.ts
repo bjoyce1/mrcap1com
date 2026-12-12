@@ -3,6 +3,7 @@ import { BOBBY_ART } from './assets';
 import { stagePoint, winningSubjects, presentationPreferences, type Moment, type Subject } from './model';
 import { PaparazziSoundController } from './sound';
 import { layersFor } from '../layers';
+import { symbolUrl } from '../motion';
 
 /** Cosmetic controller: owns only temporary DOM and animation, not game state or awards. */
 export class PaparazziController {
@@ -33,7 +34,7 @@ export class PaparazziController {
     character.style.width=`${size}px`;character.style.height=`${size*1.7}px`;pose.src=BOBBY_ART.run;
     const capture=(subject:Subject)=>{ if(this.captured.has(subject.cell))return;this.captured.add(subject.cell);options.onCapture(subject); };
     const fan=document.createElement('div');fan.className='pap-photo-fan';
-    subjects.forEach((subject,i)=>{const img=document.createElement('img');img.src=`/games/spc-legends/symbols/${subject.artist}.webp`;img.alt='';img.style.setProperty('--pap-angle',`${(i-(subjects.length-1)/2)*16}deg`);fan.append(img);});stage.append(fan);
+    subjects.forEach((subject,i)=>{const img=document.createElement('img');img.src=symbolUrl(subject.artist);img.alt='';img.style.setProperty('--pap-angle',`${(i-(subjects.length-1)/2)*16}deg`);fan.append(img);});stage.append(fan);
     options.source.classList.add('pap-source');
     if(!preferences.movement){
       subjects.forEach(capture);stage.classList.add('pap-complete');
@@ -61,7 +62,7 @@ export class PaparazziController {
           .to(finder,{scale:.88,duration:.2}).call(()=>{
             if(options.sound)this.sound.shutter();
             gsap.set(flash,{left:target.x-size/2,top:target.y-size/2,width:size,height:size});
-            const img=print.querySelector('img'),label=print.querySelector('small');if(img)img.src=`/games/spc-legends/symbols/${subject.artist}.webp`;if(label)label.textContent='BOBBY J PHOTOGRAPHY';
+            const img=print.querySelector('img'),label=print.querySelector('small');if(img)img.src=symbolUrl(subject.artist);if(label)label.textContent='BOBBY J PHOTOGRAPHY';
             gsap.set(print,{left:target.x-size/2,top:target.y-size/2,width:size*.7,opacity:1,scale:.3,rotation:-7});
             capture(subject);if(options.sound)this.sound.print();
           })

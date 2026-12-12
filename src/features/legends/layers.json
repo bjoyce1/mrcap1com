@@ -39,10 +39,14 @@
     "split": 0.702
   },
   "komodo-dbx": {
-    "asset": "fcaeed96-5c1f-4449-9806-8ebd48efc136",
-    "dir": "komodo-dbx.fcaeed96.v2",
+    "asset": "484f28d1-b744-44e0-845f-2d6e9d4eec04",
+    "dir": "komodo-dbx.484f28d1.v3",
     "slam": true,
-    "split": 0.71
+    "split": 0.76,
+    "rest": "/__l5e/assets-v1/484f28d1-b744-44e0-845f-2d6e9d4eec04/komodo-dbx-caricature-v3.webp",
+    "bg": "/__l5e/assets-v1/9c98cd2c-df70-4508-b2fa-330c7ad6bdba/komodo-dbx-caricature-v3-bg.webp",
+    "char": "/__l5e/assets-v1/d2af5c98-1d7b-44a9-8fef-cb904ca1e956/komodo-dbx-caricature-v3-char.webp",
+    "plate": "/__l5e/assets-v1/099037e9-74ef-4745-bd4b-52017e3b8567/komodo-dbx-caricature-v3-plate.webp"
   },
   "mr-cap": {
     "asset": "2ad8ca4e-9c46-4f9e-b39a-a4bf921a7795",
@@ -66,15 +70,23 @@
     "split": 0.674
   },
   "psk-13": {
-    "asset": "9b5d9e61-7335-4355-b202-89b9873865ba",
-    "dir": "psk-13.9b5d9e61.v2",
+    "asset": "5b043bc9-0b49-4e12-ab42-c625888abc27",
+    "dir": "psk-13.5b043bc9.v3",
     "slam": true,
-    "split": 0.861
+    "split": 0.766,
+    "rest": "/__l5e/assets-v1/5b043bc9-0b49-4e12-ab42-c625888abc27/psk-13-caricature-v3.webp",
+    "bg": "/__l5e/assets-v1/b3dd0696-b9b4-4d1a-86ef-3c696496d2a7/psk-13-caricature-v3-bg.webp",
+    "char": "/__l5e/assets-v1/fccc264c-650c-45fa-86d2-d5e35758fb55/psk-13-caricature-v3-char.webp",
+    "plate": "/__l5e/assets-v1/f7fddf45-dd1f-4a5b-9f63-aeae74e61f4c/psk-13-caricature-v3-plate.webp"
   },
   "rapper-k": {
-    "asset": "bc486664-0fb0-4dfc-b6ce-f8fd592c5984",
-    "dir": "rapper-k.bc486664.v2",
+    "asset": "3a7c1f0c-ce57-4c0b-943a-ea4045c89cbf",
+    "dir": "rapper-k.3a7c1f0c.v3",
     "slam": true,
-    "split": 0.722
+    "split": 0.764,
+    "rest": "/__l5e/assets-v1/3a7c1f0c-ce57-4c0b-943a-ea4045c89cbf/rapper-k-caricature-v3.webp",
+    "bg": "/__l5e/assets-v1/fb39d93a-43da-41c1-a3c9-e5d4c78bd635/rapper-k-caricature-v3-bg.webp",
+    "char": "/__l5e/assets-v1/21d2bfa3-aa74-4de8-a7bd-bd6a0b81978f/rapper-k-caricature-v3-char.webp",
+    "plate": "/__l5e/assets-v1/a5cd92da-4651-41cb-8b7b-6bf7716213c4/rapper-k-caricature-v3-plate.webp"
   }
 }

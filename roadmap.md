@@ -1,3 +1,8 @@
+# Legends draft: caricature trio and hero skyline
+
+- [x] Caricature trio (Rapper K, PSK-13, Komodo DBX): artwork, layers, rigs and crew sizing wired; Test all 12 and Play winning spin checked on desktop and phone; 331 game, showcase and SEO tests pass.
+- [ ] Hero skyline: one continuous Houston cityscape behind the SPC Legends title in Backdrop.tsx and environment.css, without the central darkness, logo shadow or beam panels; check desktop and phone.
+
 # Identity connection
 
 # Vinyl player publication

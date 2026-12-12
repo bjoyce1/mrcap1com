@@ -1,8 +1,9 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ARTISTS } from "./config";
 import manifest from "./layers.json";
 import { layersFor, layersReady, layerTextures, preloadLayers } from "./layers";
+import { symbolUrl } from "./motion";
 
 describe("Legend layers", () => {
   it("are cut from every Legend's current portrait", () => {
@@ -30,6 +31,20 @@ describe("Legend layers", () => {
     }
   });
 
+  it("point the caricature trio's card and all four layers at the stored artwork", () => {
+    // Rapper K, PSK-13 and Komodo DBX were cut from one approved sheet: the card, the resting layer and the moving
+    // layers must all name the real stored files, so no older face can sit behind the new one.
+    const pointer = (file: string) => JSON.parse(readFileSync(`src/assets/legends/${file}`, "utf8")) as { url: string; asset_id: string };
+    for (const id of ["rapper-k", "psk-13", "komodo-dbx"]) {
+      const card = pointer(`${id}-portrait.webp.asset.json`), layers = layersFor(id);
+      expect((manifest as Record<string, { asset: string }>)[id].asset, id).toBe(card.asset_id);
+      expect(layers?.rest, id).toBe(card.url);
+      expect(symbolUrl(id), id).toBe(card.url);
+      for (const f of ["bg", "char", "plate"] as const) expect(layers?.[f], `${id}/${f}`).toBe(pointer(`layers/${id}-caricature-${f}.webp.asset.json`).url);
+      expect(existsSync(`src/assets/legends/${id}-portrait.png.asset.json`), id).toBe(false);
+    }
+  });
+
   it("are skipped when the portrait no longer matches", () => {
     const entries = { "k-rino": { asset: "old", dir: "k-rino.old", slam: true, split: 0.7 } };
     expect(layersFor("k-rino", entries, new Map([["k-rino", "new"]]))).toBeNull();
@@ -46,7 +61,6 @@ describe("Legend layers", () => {
   it("place the plate's top where the character is cut", () => {
     for (const e of Object.values(manifest)) {
       expect(e.split).toBeGreaterThan(0.6);
-      // PSK-13's name plate sits lower on his poster than the others (0.861).
       expect(e.split).toBeLessThan(0.9);
     }
   });

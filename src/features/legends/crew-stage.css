@@ -41,6 +41,15 @@
 .legends-world .crew-seat[data-voice="klondike-kat"]{--x:-4%}
 .legends-world .crew-seat[data-voice="rapper-k"]{--x:-3%}
 .legends-world .crew-seat[data-voice="psk-13"]{--x:4%}
+/* The big-headed trio: a smaller, raised stand keeps their hats inside the stage and their hands above the rail. */
+.legends-world .crew-seat:is([data-voice="rapper-k"],[data-voice="psk-13"],[data-voice="komodo-dbx"]) .crew-stand{width:130%;bottom:5%}
+.legends-world .crew-seat:is([data-voice="rapper-k"],[data-voice="psk-13"],[data-voice="komodo-dbx"]) .crew-pose img{
+  mask-image:linear-gradient(180deg,#000 64%,#000b 69%,transparent 74%),
+    linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);
+}
+.legends-world .crew-seat:is([data-voice="rapper-k"],[data-voice="psk-13"],[data-voice="komodo-dbx"]) .crew-pose .crew-joints{
+  mask-image:linear-gradient(90deg,transparent 9%,#000 14%,#000 86%,transparent 91%);
+}
 .legends-world .crew-seat:before{
   content:'';position:absolute;inset:3% -31% -8%;opacity:.24;transition:opacity .19s;
   background:radial-gradient(ellipse closest-side at 50% 56%,var(--voice),transparent);

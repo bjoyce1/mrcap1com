@@ -61,16 +61,16 @@ export const SIGNATURES: Record<string,Rig> = {
   'rapper-k': {
     title:'Rep the South',note:'Both thumbs pull in toward the SPC lettering in a double beat.',color:'#df97ff',
     parts:[
-      joint(155,115,'M90 0H238L183 107L161 124L135 115L112 104L104 80Z','M92 0H232L187 93L159 111L118 97Z'),
-      joint(42,162,'M7 139L57 89L89 96L102 107L101 124Q122 132 106 143L82 137L57 147L44 164L20 171Z','M11 133L58 89L88 97L105 128L82 134L50 153L22 160Z'),
-      joint(255,175,'M191 145L215 143L226 128L241 123L263 137L270 162L261 174L242 165L226 156L196 155Z','M207 145L232 123L255 128L268 157L248 162L223 154Z')
+      joint(149,170,'M91 0H256V112L224 141Q194 190 156 185Q102 180 88 135L75 86L89 74Z','M94 0H254V109L219 142Q188 184 151 173Q110 163 95 132L79 90Z'),
+      joint(52,196,'M44 182L67 155L87 156L107 167L103 181Q124 190 114 199L96 195L75 196L64 205Z','M52 181L70 158L87 159L102 169L99 186L112 194L70 192L61 198Z'),
+      joint(240,201,'M187 191L205 188L201 179L222 170L239 178L247 194L236 209L218 204L190 201Z','M190 193L208 191L204 182L222 174L236 181L243 194L232 205L220 202L193 198Z')
     ]
   },
   'komodo-dbx': {
     title:'Lean back',note:'A backward rock under the tilted cap, then an open-hand downbeat.',color:'#74c5ff',
     parts:[
-      joint(136,125,'M99 0H267V95L200 112L155 126L109 110L105 87Z','M101 0H268V97L175 117L105 91Z'),
-      joint(47,161,'M28 160L47 137L76 122L80 105L90 96Q106 101 99 128L123 145Q145 150 132 164L104 156L122 183L95 195L64 183L32 180Z','M48 141L77 118L83 100L95 100L102 134L128 152L96 165L59 171Z')
+      joint(136,155,'M68 0H290V145L208 151L201 168L175 163L155 180Q93 171 79 141L73 94Z','M71 0H286V142L202 148L195 164L171 160L153 171L92 155L78 120Z'),
+      joint(51,202,'M35 192L62 164L68 146Q87 144 85 168L81 178L110 188Q115 199 103 199L88 195L107 216L101 224L82 217L86 226L77 230L53 215Z','M43 194L65 165L70 150Q85 148 82 167L79 182L107 191L103 196L78 192L104 218L82 211L82 226L55 211Z')
     ]
   },
   'ganxsta-nip': {
@@ -90,9 +90,9 @@ export const SIGNATURES: Record<string,Rig> = {
   'psk-13': {
     title:'One-two',note:'Left and right hands take turns before the final two-hand point.',color:'#ffb256',
     parts:[
-      joint(132,112,'M55 0H200L167 89L150 115L129 119L103 105L90 76Z','M59 0H201L170 86L135 109L100 92Z'),
-      joint(77,131,'M0 147L38 107L85 107L99 121L118 128L111 145L91 149L84 173L66 193L55 218L8 212Z','M0 150L45 109L85 114L110 133L89 146L65 184L52 213L10 207Z'),
-      joint(228,96,'M164 111L185 105L205 94L228 83L264 81L300 100L296 158L225 166L211 135L173 134Z','M176 113L206 98L233 85L269 90L293 118L288 156L229 162L213 133L174 131Z')
+      joint(153,174,'M53 0H256V84L225 86L230 132L216 156Q197 194 155 193Q116 193 90 149L69 103L74 94Z','M57 0H254V78L221 84L225 130L211 156Q191 184 155 179Q112 178 97 145L73 108L79 94Z'),
+      joint(61,207,'M40 201L56 174Q112 150 96 180Q117 188 107 204L99 204L84 224Q49 225 40 201Z','M45 199L61 177Q106 155 93 182L107 192L98 203L80 222L54 215Z'),
+      joint(253,197,'M265 195L243 173Q198 167 210 189Q192 193 202 209L219 223Q247 233 265 195Z','M261 195L243 178Q207 170 213 190L201 201L220 220Q246 227 261 195Z')
     ]
   }
 };
@@ -166,6 +166,7 @@ export const PUNCH:Record<string,readonly number[]>={
  'dope-e':       [-1,.29,12, 9, .29, .63],
  'psk-13':       [ 1,.20,11, 8, .24, .69]
 };
+const TALL=new Set(['rapper-k','psk-13','komodo-dbx']);
 export function signatureRenderer(id:string,art:Textures,size=512){
   const rig=SIGNATURES[id],{base,limbs}=prepare(rig,art,size);
   const c=plane(size),color=rig.color,sky=plane(size),title=plane(size);
@@ -178,15 +179,14 @@ export function signatureRenderer(id:string,art:Textures,size=512){
   relief.append(c.canvas,title.canvas);
   // The source plate is not identical to the original type on every card.
   // Use the full lower portion so crowns and small lettering stay crisp.
-  const split=id==='psk-13'?188:id==='cl-che'?185:205;
+  // The big-headed trio's chins and hands reach lower, so their figures stay whole down to the crown line.
+  const tall=TALL.has(id),split=tall?222:id==='cl-che'?185:205,solid=tall?224:218;
   // Feather the lower artwork in instead of cutting it straight across, so no hands or shirt repeat above the name.
   draw(title,art.rest);
   title.save();title.globalCompositeOperation='destination-in';
-  const feather=title.createLinearGradient(0,192,0,218);
+  const feather=title.createLinearGradient(0,tall?212:192,0,solid);
   feather.addColorStop(0,'transparent');feather.addColorStop(1,'#000');
   title.fillStyle=feather;title.fillRect(0,0,300,300);title.restore();
-  // PSK-13's plate layer holds only the lower letters; this keeps the crown above them whole.
-  if(id==='psk-13'){title.save();title.clip(new Path2D('M0 220 L118 209 L150 193 L181 210 L300 216 V300 H0 Z'));draw(title,art.rest);title.restore();}
   draw(title,art.plate);
   const [direction,attack,turn,lift,travel,echo]=PUNCH[id];
   let drive=0;
@@ -281,13 +281,13 @@ export function signatureRenderer(id:string,art:Textures,size=512){
         const hit=pulse(.04,.23,.27,.46)+pulse(.4,.54,.65,.92),nod=pulse(.24,.38,.45,.72);
         move(0,0,7*nod,4*nod,1+.03*nod);
         move(1,8*hit,-3*hit,5*hit,1+.065*hit);move(2,-8*hit,-5*hit,-4*hit,1+.075*hit);
-        glint(c,'M104 143L187 146L205 175L144 193L101 170Z',100,140,100,55,pass(.54,.86),color);break
+        glint(c,'M100 176L128 190L158 200L190 180L200 212L150 220L102 210Z',98,176,104,44,pass(.54,.86),color);break
       }
       case 'komodo-dbx':{
         const lean=pulse(.04,.35,.41,.74),down=pulse(.37,.56,.66,.9);
-        move(0,3*lean,4*lean+4*down,5*lean-3*down,1+.01*lean,()=>flash(220,43,12,.22,.52));
+        move(0,3*lean,4*lean+4*down,5*lean-3*down,1+.01*lean,()=>flash(226,32,12,.22,.52));
         move(1,6*down,6*down-5*lean,6*down-6*lean,1+.12*down);
-        arc(c,75,110,58,.54,1.7,pass(.47,.78),color);break
+        arc(c,79,151,58,.54,1.7,pass(.47,.78),color);break
       }
       case 'ganxsta-nip':{
         const tilt=pulse(.03,.26,.57,.91),hand=pulse(.36,.52,.61,.84);
@@ -307,13 +307,13 @@ export function signatureRenderer(id:string,art:Textures,size=512){
       case 'psk-13':{
         const both=pulse(.56,.69,.76,.97),left=pulse(.02,.17,.22,.4)+both*.8,right=pulse(.23,.4,.45,.6)+both*.8;
         move(0,0,both*7,-3*both,1+.02*both);move(1,2*left,-3*left,-4*left,1+.14*left);move(2,-3*right,-2*right,4*right,1+.125*right);
-        flash(58,127,11,.07,.31);flash(249,113,11,.28,.55);flash(130,61,15,.61,.86);break
+        flash(70,190,11,.07,.31);flash(256,188,11,.28,.55);flash(124,30,15,.61,.86);break
       }
     }
     // Fade open edges behind the name plate instead of trimming the forehead.
     c.save();c.globalCompositeOperation='destination-in';
-    // Ends where the plate's feather turns solid (y=218), so no dark band opens between figure and name.
-    const fade=c.createLinearGradient(0,split-12,0,218);
+    // Ends where the plate's feather turns solid, so no dark band opens between figure and name.
+    const fade=c.createLinearGradient(0,split-12,0,solid);
     fade.addColorStop(0,'#000');fade.addColorStop(1,'transparent');
     c.fillStyle=fade;c.fillRect(-50,-50,400,400);c.restore();
   }
