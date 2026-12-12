@@ -47,7 +47,7 @@ rows(10,i=>'<path d="M'+(555+10*i)+' 340v11m0 161v11" stroke="'+(i>7?'#ff3a45':'
 '<path d="M76 577Q600 590 1124 577L1111 657Q600 675 89 657Z" fill="url(#pt-silver)" stroke="#140c18" stroke-width="6"/>'+
 '<path d="M93 617H1107" stroke="#150f1c" stroke-width="15"/>'+
 pair('<rect x="135" y="589" width="81" height="27" rx="3" fill="#ffeccc" stroke="#49424a" stroke-width="4"/><rect x="313" y="575" width="34" height="91" rx="5" fill="url(#pt-silver)" stroke="#170e1d" stroke-width="4"/><path d="M326 587V652" stroke="#181625" stroke-width="15"/><ellipse cx="241" cy="661" rx="42" ry="17" fill="black" stroke="url(#pt-silver)" stroke-width="7"/>')+
-'<rect x="492" y="566" width="216" height="106" rx="12" fill="#12101a" stroke="url(#pt-trim)" stroke-width="6"/><g fill="#f8d588" font-family="Arial,sans-serif" font-weight="900" text-anchor="middle"><text x="600" y="593" font-size="19" letter-spacing="5">TEXAS</text><text x="600" y="650" font-size="56" font-style="italic">SPC 713</text></g>';
+'<rect x="492" y="566" width="216" height="106" rx="12" fill="#12101a" stroke="url(#pt-trim)" stroke-width="6"/><g fill="#f8d588" font-family="Arial,sans-serif" font-weight="900" text-anchor="middle"><text x="600" y="593" font-size="19" letter-spacing="5">TEXAS</text><text x="600" y="650" font-size="56" font-style="italic" textLength="175" lengthAdjust="spacingAndGlyphs">SPC 713</text></g>';
 const lid='<path d="M222 311Q600 291 978 311L977 87L930 41Q600 18 270 41L223 87Z" fill="url(#pt-red)" stroke="#180414" stroke-width="8"/><path d="M246 287L247 93L284 62Q600 42 916 62L953 93L954 287Z" fill="#23111f" stroke="url(#pt-trim)" stroke-width="5"/><rect x="254" y="92" width="692" height="194" fill="url(#pt-stitch)"/>'+
 '<path d="M270 243V117L301 82H899L930 117V243" stroke="#fc4461" fill="none" stroke-width="6"/><path d="M304 98H896" stroke="#fff6cc" stroke-width="9"/>'+
 '<g font-weight="1000" font-style="italic" text-anchor="middle" font-family="Impact,Arial Black,system-ui,sans-serif"><text x="600" y="197" font-size="94" textLength="606" lengthAdjust="spacingAndGlyphs" fill="#080714" stroke="#080714" stroke-width="13">POP THE TRUNK</text><text x="600" y="193" font-size="94" textLength="606" lengthAdjust="spacingAndGlyphs" fill="url(#pt-trim)" stroke="#fff3bf" stroke-width="1.5">POP THE TRUNK</text><text x="600" y="245" fill="#fff0ce" letter-spacing="6" font-size="28">SOUTH PARK COALITION</text></g>'+
@@ -55,3 +55,34 @@ pair('<path d="M242 319L296 247" stroke="#17121a" stroke-width="22"/><path d="M2
 '<rect x="544" y="23" width="112" height="24" rx="6" fill="#110b13" stroke="#ba8d61" stroke-width="4"/>';
 const closed='<path d="M222 305H978L968 565H232Z" fill="url(#pt-lacquer)" stroke="#4c031b" stroke-width="6"/><path d="M223 308H977L967 366H233Z" fill="url(#pt-red)"/><path d="M231 366H969M237 536H963" stroke="url(#pt-silver)" stroke-width="10"/><path fill="#6b0429" stroke="url(#pt-trim)" stroke-width="8" d="M566 393H634L629 435L600 455L571 435Z"/><text x="600" y="513" fill="#fff0c4" text-anchor="middle" font-size="42" letter-spacing="14" font-style="italic" font-family="serif">Mixhouse</text>';
 export const slabArt='<svg viewBox="0 0 1200 720" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">'+defs+rear+'<g class="pt-lid">'+lid+'</g><g class="pt-closed">'+closed+'</g></svg>';
+
+// Original Houston night skyline: two depths of towers drawn from a fixed seed, one continuous piece with no image seams.
+function skyline(){
+ let seed=713;const r=()=>(seed=seed*16807%2147483647)/2147483647;
+ const W=1600,H=300;
+ const layer=(near:boolean)=>{
+  let x=-30,shapes='',masts='';const lit=['',''];
+  while(x<W+30){
+   const w=Math.round((near?46:36)+r()*(near?64:50)),tall=r()<.24;
+   const h=Math.round((near?55:105)+r()*(near?85:75)+(tall?(near?70:55):0)),y=H-h,kind=Math.floor(r()*5),mid=x+w/2;
+   let top=y,d='V'+y+'h'+w;
+   if(kind===1){const a=Math.round(w*.18),b=Math.round(w*.14);d='V'+(y+26)+'h'+a+'V'+(y+12)+'h'+b+'V'+y+'h'+(w-2*a-2*b)+'V'+(y+12)+'h'+b+'V'+(y+26)+'h'+a;top=y+26}
+   else if(kind===2){d='V'+(y+30)+'L'+mid+' '+y+'L'+(x+w)+' '+(y+30);top=y+30}
+   else if(kind===3){const drop=Math.round(w*.4);d='V'+(y+drop)+'L'+(x+w)+' '+y;top=y+drop}
+   else if(kind===4){const a=Math.round(w*.3);d='V'+y+'h'+a+'v-12h'+(w-2*a)+'v12h'+a}
+   shapes+='M'+x+' '+H+d+'V'+H+'Z';
+   if(kind===2||kind===4||tall){
+    const foot=kind===4?y-12:kind===3?y+Math.round(w*.2):kind===1?y:kind===2?y:y,len=Math.round(14+r()*22),mx=kind===3?x+w/2:mid;
+    masts+='<path d="M'+mx+' '+foot+'v-'+len+'" stroke="'+(near?'#150d1f':'#3a2444')+'" stroke-width="2"/><circle class="pt-beacon" cx="'+mx+'" cy="'+(foot-len-1)+'" r="'+(near?2.4:1.8)+'" fill="#ff4b4b"/>';
+   }
+   for(let cx=x+6;cx<=x+w-9;cx+=9)for(let cy=top+10;cy<=H-16;cy+=13)if(r()<(near?.2:.08))lit[r()<.5?0:1]+='M'+cx+' '+cy+'h3v5h-3z';
+   x+=w+Math.round(r()*(near?16:8))-(near?3:0);
+  }
+  return '<path d="'+shapes+'" fill="url(#pt-'+(near?'near':'far')+')"/><path d="'+lit[0]+'" fill="'+(near?'#ffd98a':'#ffb07a')+'" opacity="'+(near?.9:.5)+'"/><path d="'+lit[1]+'" fill="'+(near?'#f39a4c':'#d9795f')+'" opacity="'+(near?.6:.35)+'"/>'+masts;
+ };
+ const fade=(id:string,colors:string[],y:number)=>'<linearGradient id="pt-'+id+'" gradientUnits="userSpaceOnUse" x1="0" y1="'+y+'" x2="0" y2="'+H+'">'+colors.map((c,i)=>'<stop offset="'+(i/(colors.length-1))+'" stop-color="'+c.slice(0,7)+'" stop-opacity="'+(c.length>7?parseInt(c.slice(7),16)/255:1)+'"/>').join('')+'</linearGradient>';
+ return '<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMax slice" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>'+
+ fade('far',['#35213f','#57293f','#8a3d42','#b95a48'],60)+fade('near',['#0d0817','#170c1f','#2a1429','#55242f'],90)+fade('haze',['#e5835300','#e5835370'],150)+fade('glow',['#e5835300','#f09a5c99'],215)+
+ '</defs>'+layer(false)+'<rect y="150" width="'+W+'" height="150" fill="url(#pt-haze)"/>'+layer(true)+'<rect y="215" width="'+W+'" height="85" fill="url(#pt-glow)"/></svg>';
+}
+export const skylineArt=skyline();

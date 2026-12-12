@@ -1,4 +1,5 @@
-import {slabArt} from './trunk-art';
+import {slabArt,skylineArt} from './trunk-art';
+import {playTrunkBeat,trunkBeatQuarter} from './trunk-beat';
 import {playSignature} from './signature-player';
 import {layersFor} from './layers';
 import './pop-trunk.css';
@@ -19,7 +20,7 @@ export function mountTrunk(root:HTMLElement,opts:Options){
  shell.className='pt-show'+(reduced?' pt-still':'');
  shell.setAttribute('aria-label','713 Bonus • Pop the Trunk');
  const bag=shuffleTapes();
- shell.innerHTML='<div class="pt-sky"></div><div class="pt-street"></div>'+
+ shell.innerHTML='<div class="pt-sky">'+skylineArt+'</div><div class="pt-street"></div>'+
  '<div class="pt-content"><div class="pt-header"><div class="pt-score"><small>'+(opts.preview?'PREVIEW • ':'')+'713 BONUS</small><b>+'+opts.bonusXP.toLocaleString()+' XP</b></div><button class="pt-skip" type="button">Skip ››</button></div>'+
  '<div class="pt-scene"><div class="pt-car">'+slabArt+'</div></div>'+
  '<div class="pt-host"><div class="pt-portrait"></div><div aria-live="polite"><span>MR. CAP &nbsp; / &nbsp; 713 MIXHOUSE</span><strong>Find a matching pair</strong></div></div>'+
@@ -36,7 +37,7 @@ export function mountTrunk(root:HTMLElement,opts:Options){
  skip.focus({preventScroll:true});
  const timers=new Set<number>();
  const later=(ms:number,fn:()=>void)=>{const id=window.setTimeout(()=>{timers.delete(id);if(!done)fn()},ms);timers.add(id)};
- let done=false,lock=true,first=-1,matched=-1,stopPose:()=>void=()=>{};
+ let done=false,lock=true,first=-1,matched=-1,beatTimer=0,stopPose:()=>void=()=>{},stopBeat:()=>void=()=>{};
  const sources=new Set<OscillatorNode>();
  function note(hz:number,sec:number,vol:number,delay=0,end=hz,shape:OscillatorType='sine'){
   const ctx=opts.context();if(!ctx||ctx.state==='closed'||done)return;
@@ -47,20 +48,19 @@ export function mountTrunk(root:HTMLElement,opts:Options){
   o.connect(g);g.connect(ctx.destination);sources.add(o);o.onended=()=>{sources.delete(o);o.disconnect();g.disconnect()};o.start(t);o.stop(t+sec+.01);
  }
  function pose(){stopPose();if(!reduced&&avatar)stopPose=playSignature(host,'mr-cap',{duration:880,tile:true})}
- function stopMusic(){sources.forEach(s=>{s.onended=null;s.stop();s.disconnect()});sources.clear()}
+ function stopMusic(){sources.forEach(s=>{s.onended=null;s.stop();s.disconnect()});sources.clear();stopBeat();stopBeat=()=>{};clearTimeout(beatTimer)}
  function beat(){
   if(matched<0||done)return;stopMusic();
-  const bass=[55,65.406,49][matched];
-  const notes=[[1,1,1.5,1.189,1,1.5,1.335,1.189],[1,1.335,1.5,2,1.189,1.5,1.335,1],[1,1.498,1.189,1,1.78,1.5,1.189,1]][matched];
-  notes.forEach((n,i)=>{
-   const t=i*.4;
-   note(159,.31,.155,t,42);
-   note(bass*n,.39,.118,t,bass*n,'triangle');
-   note(8*bass*n,.45,.039,t+.022,8*bass*n,'triangle');
-   note(8100,.041,.014,t+.207,3900,'square');
-   if(i%2)note(460,.15,.03,t,140,'triangle');
-  });
-  shell.classList.add('pt-mixing');pose();
+  const quarter=trunkBeatQuarter(matched),ctx=opts.context();
+  if(ctx&&ctx.state!=='closed'){
+   if(ctx.state==='suspended')void ctx.resume().catch(()=>{});
+   try{stopBeat=playTrunkBeat(ctx,matched).stop}catch{stopBeat=()=>{}}
+  }
+  // Restart the speaker and car bounce from the first beat, so a replay stays in step with the music.
+  shell.style.setProperty('--pt-q',quarter+'s');
+  shell.classList.remove('pt-mixing');void shell.offsetWidth;shell.classList.add('pt-mixing');
+  beatTimer=window.setTimeout(()=>{if(done)return;stopBeat();stopBeat=()=>{};shell.classList.remove('pt-mixing')},quarter*8000+700);
+  pose();
  }
  function clear(){
   if(done)return;done=true;
