@@ -7,6 +7,7 @@ import {activePool,totalSpins,type Balance} from './balance';
 import {loadProfile,loadHistory,loadSweeps,loadBlessed,requestSpin,startCheckout,capturePack,paypalClientId,type HistoryItem,type SpinWin,type SpinResult} from './account';
 import {renderBoard,animateReels,animateCounter,SynthSound,PaylineOverlay,HitShow,floatText,symbolUrl,type ReelControl,type Tease} from './motion';
 import {BigWin} from './bigwin';
+import {playSignature} from './signature-player';
 import {isArtist} from './hits';
 import {preloadLayers,layersReady} from './layers';
 import {buildMarquee,attractMode,watchOffscreen} from './cabinet';
@@ -269,7 +270,7 @@ async function spin(){
     hits.play(baseWins,{reducedMotion:userReducedMotion,big:isMajor,onStep:w=>{paylines.focus(w);stage.setHit(hitKindForWin(w),SYMBOL_MAP[w.symbol as string]?.color);if(w.type==='bonus'||w.type==='sweep'||w.type==='unity'||w.type==='vertical'||(w.type==='line'&&(w.count??0)>=5)){impacts.burst(w.cells,userReducedMotion,w.type==='vertical');audio.explode(w.type==='vertical');}},onDone:()=>{stage.setHit(hit);
       paylines.cycle();
       // Big Win show for 1,000+ XP; every Legend Sweep reaches it (see fx.ts).
-      void bigWin.play({xp:spinXp,kicker:sweep?`LEGEND SWEEP • ${SYMBOL_MAP[sweep]?.name}`:unity?'SPC UNITY':'',art:sweep?symbolUrl(sweep):'',layers:sweep?layersReady(sweep):null,reducedMotion:userReducedMotion})
+      void bigWin.play({xp:spinXp,kicker:sweep?`LEGEND SWEEP • ${SYMBOL_MAP[sweep]?.name}`:unity?'SPC UNITY':'',art:sweep?symbolUrl(sweep):'',layers:sweep?layersReady(sweep):null,artist:sweep??undefined,reducedMotion:userReducedMotion})
         .then(()=>{if(stage.get()==='celebrating')stage.set('idle');
           // Blessed Legends stay gold a moment after the win presentation, then return to their own art.
           if(blessing){clearTimeout(blessingClearTimer);blessingClearTimer=window.setTimeout(()=>{if(!busy&&!guardian.isRunning())guardian.clear();},3500);}});
@@ -278,7 +279,8 @@ async function spin(){
     const fresh=answer.newCharacters.length;
     if(fresh)window.setTimeout(()=>audio.unlock(),450);
     if(outcome.xp>0){
-      floatText($('board'),`+${outcome.xp.toLocaleString()} XP`,{reducedMotion:userReducedMotion});
+      const artistHit=outcome.hitCells.some(key=>{const [col,row]=key.split(':').map(Number);return isArtist(target[col][row]);});
+      if(!artistHit||!screwTriggered(outcome.xp))floatText($('board'),`+${outcome.xp.toLocaleString()} XP`,{reducedMotion:userReducedMotion,signature:artistHit});
       if(!userReducedMotion)retrigger($('xp').closest('.hud-block'),'bump');
       const top=baseWins.filter(w=>w.type!=='multiplier').sort((a,b)=>b.xp-a.xp)[0],lines=outcome.wins.filter(w=>w.type==='line').length;
       const description=sweep?`${sweeps.map(id=>SYMBOL_MAP[id]?.name).join(' and ')} on all six reels! ${XP_TABLE.sweep.toLocaleString()} XP + a gold Legend card.${supreme?' Supreme title + Gold Cabinet unlocked.':''}`:unity?`SPC Unity: six different SPC artists connected across the reels! ${XP_TABLE.unity} base XP${supreme?` + Supreme Legendary ${XP_TABLE.supreme} base XP`:''}.`:supreme?`Six reels of Legends! ${XP_TABLE.supreme} base XP + Supreme Legendary badge, player title and Gold Cabinet unlock.`:top?.type==='bonus'?'Three or more 713 symbols unlocked the Houston bonus.':top?.type==='line'?`${top.count} ${SYMBOL_MAP[top.symbol as string]?.name||'symbol'} symbols connected${top.wildMultiplier&&top.wildMultiplier>1?` (×${top.wildMultiplier} DOUBLE WILD)`:''}.`:'';
@@ -289,7 +291,7 @@ async function spin(){
       if(blessing)$('blessing-replay').hidden=false;
       audio.win(isMajor);
       const screwed=screwTriggered(outcome.xp);
-      if(screwed){screw.play({music:musicOn,reducedMotion:userReducedMotion});if(!screwMet){screwMet=true;renderCollection();}}
+      if(screwed){screw.play({music:musicOn,reducedMotion:userReducedMotion,artistXP:artistHit?outcome.xp:undefined});if(!screwMet){screwMet=true;renderCollection();}}
       const track=screwed?(musicOn?SCREW_SONG:null):soundtrack.play({supreme,unity,sweep:!!sweep,major:isMajor||m>1,bonus:top?.type==='bonus',xp:spinXp,artist:winningArtist(outcome.wins,target)},musicOn);
       if(track&&musicOn){const sub=$('result').querySelector('span');if(sub)sub.textContent+=` • NOW PLAYING: ${track.title}`;}
     }else{
@@ -463,7 +465,9 @@ function populateLibrary(){
     }));
   }
 }
+let stopSpotlight:(()=>void)|undefined;
 function openSpotlight(id:string){
+  stopSpotlight?.();stopSpotlight=undefined;
   const sym=ALL_SYMBOL_MAP[id];const modal=$('spotlight');if(!sym||!modal)return;
   const lore=SYMBOL_LORE[id]??{role:'SPC LEGENDS SYMBOL',hood:'Houston, TX (713)',bio:'Official high-resolution symbol from the South Park Coalition arcade cabinet.'};
   modal.style.setProperty('--sym',sym.color||'#ffd27a');
@@ -473,8 +477,10 @@ function openSpotlight(id:string){
   const hood=$('spotlight-hood');if(hood)hood.textContent=lore.hood;
   const bio=$('spotlight-bio');if(bio)bio.textContent=lore.bio;
   modal.hidden=false;
+  if(!userReducedMotion&&isArtist(id)&&img?.parentElement)stopSpotlight=playSignature(img.parentElement,id,{delay:230});
 }
 function closeSpotlight(){
+  stopSpotlight?.();stopSpotlight=undefined;
   const modal=$('spotlight');if(modal)modal.hidden=true;
 }
 const onRootClick=(e:MouseEvent)=>{
@@ -545,7 +551,7 @@ const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
   if(event==='INITIAL_SESSION'||next!==userId)setTimeout(()=>{if(!unmounted)void loadAccount(next);},0);
 });
 return ()=>{
-  unmounted=true;clearTimeout(blessingClearTimer);guardian.destroy();screw.destroy();soundtrack.stopNow();gestures.forEach(type=>document.removeEventListener(type,startSound,{capture:true}));audio.destroy();impacts.destroy();subscription.unsubscribe();buyButton.destroy();bigWin.destroy();removeMarquee();attract.stop();stopWatching();stopTempo();clearTimeout(winningTimer);
+  stopSpotlight?.();unmounted=true;clearTimeout(blessingClearTimer);guardian.destroy();screw.destroy();soundtrack.stopNow();gestures.forEach(type=>document.removeEventListener(type,startSound,{capture:true}));audio.destroy();impacts.destroy();subscription.unsubscribe();buyButton.destroy();bigWin.destroy();removeMarquee();attract.stop();stopWatching();stopTempo();clearTimeout(winningTimer);
   root.removeEventListener('lg-inspect-line',onInspectLine);
   void paypalButtons?.close?.().catch(()=>undefined);
   root.removeEventListener('click',onRootClick);

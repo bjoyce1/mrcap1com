@@ -3,6 +3,7 @@ import {ALL_SYMBOL_MAP,SYMBOL_MAP,PAYLINES} from './config';
 import {createBoard} from './engine';
 import {HIT_STEP_MS,hitSchedule,isArtist,type HitStep,type HitWin} from './hits';
 import {layersReady,type Layers} from './layers';
+import {playSignature, TILE_GESTURE_MS} from './signature-player';
 import { useAudioAnalyzerStore } from '@/stores/audioAnalyzerStore';
 import kRinoPortrait from '@/assets/legends/k-rino-portrait.webp.asset.json';
 import murderOnePortrait from '@/assets/legends/murder-one-portrait.webp.asset.json';
@@ -197,11 +198,13 @@ export class PaylineOverlay {
 export class HitShow {
   board:HTMLElement;layer:HTMLDivElement;timers:ReturnType<typeof setTimeout>[]=[];
   private generation=0;
+  private stopPortraits:(()=>void)[]=[];
   constructor(board:HTMLElement){
     this.board=board;this.layer=document.createElement('div');this.layer.className='hit-layer';this.layer.setAttribute('aria-hidden','true');board.append(this.layer);
   }
   clear(){
     this.generation++;
+    this.stopPortraits.splice(0).forEach(stop=>stop());
     this.timers.forEach(clearTimeout);this.timers=[];this.layer.replaceChildren();
     this.board.querySelectorAll('.popping').forEach(el=>el.classList.remove('popping'));this.board.classList.remove('lg-shake');
   }
@@ -210,15 +213,26 @@ export class HitShow {
     const steps=reducedMotion?[]:hitSchedule(wins);
     if(!steps.length){onDone();return;}
     if(big){this.board.classList.add('lg-shake');this.later(520,()=>this.board.classList.remove('lg-shake'));}
-    steps.forEach(step=>this.later(step.start,()=>{onStep(step.win);void this.pop(step);}));
-    this.later(steps[steps.length-1].start+HIT_STEP_MS,()=>{this.clear();onDone();});
+    // Count each step from paint readiness. A cold decode must not take time
+    // away from the sixth portrait. clear() also cancels pending continuations.
+    const advance=async(index:number)=>{
+      const step=steps[index];
+      if(!step){this.clear();onDone();return;}
+      const token=this.generation;
+      onStep(step.win);
+      if(token!==this.generation)return;
+      await this.pop(step);
+      if(token===this.generation)this.later(HIT_STEP_MS,()=>void advance(index+1));
+    };
+    this.later(0,()=>void advance(0));
   }
   private later(ms:number,fn:()=>void){this.timers.push(setTimeout(fn,ms));}
   private async pop(step:HitStep){
-    const generation=++this.generation;
+    const generation=this.generation;
+    this.stopPortraits.splice(0).forEach(stop=>stop());
     this.layer.replaceChildren();this.board.querySelectorAll('.popping').forEach(el=>el.classList.remove('popping'));
     const box=this.board.getBoundingClientRect();
-    const prepared:{pop:HTMLDivElement;tile:HTMLElement}[]=[];
+    const prepared:{pop:HTMLDivElement;tile:HTMLElement;delay:number}[]=[];
     for(const cell of step.cells){
       const tile=this.board.querySelector<HTMLElement>(`.reels [data-cell="${cell.key}"]`);if(!tile)continue;
       const r=tile.getBoundingClientRect(),id=tile.dataset.symbol||'';
@@ -236,22 +250,37 @@ export class HitShow {
         spark.className='hit-spark';spark.style.setProperty('--dx',`${Math.cos(a)*dist*r.width}px`);spark.style.setProperty('--dy',`${Math.sin(a)*dist*r.height}px`);
         pop.append(spark);
       }
-      prepared.push({pop,tile});
+      prepared.push({pop,tile,delay:cell.delay});
     }
     // Preloading URLs alone does not guarantee newly created images are paint-ready.
     // Keep the settled reels visible until every overlay image has decoded.
     try{
-      await Promise.all(prepared.flatMap(({pop})=>Array.from(pop.querySelectorAll('img')).map(image=>image.decode())));
+      const decoded=Promise.all(prepared.flatMap(({pop})=>Array.from(pop.querySelectorAll('img')).map(image=>image.decode())));
+      let timeout:number|undefined;
+      try{
+        const ok=await Promise.race([decoded.then(()=>true),new Promise<boolean>(resolve=>{timeout=window.setTimeout(()=>resolve(false),600);})]);
+        if(!ok)return;
+      }finally{window.clearTimeout(timeout);}
     }catch{return;}
     // A new spin, next win or unmount must not resurrect an obsolete celebration.
     if(generation!==this.generation)return;
-    for(const {pop,tile} of prepared){this.layer.append(pop);tile.classList.add('popping');}
+    for(const {pop,tile,delay} of prepared){
+      this.layer.append(pop);tile.classList.add('popping');
+      const host=pop.querySelector<HTMLElement>('.layered');
+      if(!host)continue;
+      if(tile.classList.contains('is-supreme'))host.classList.add('signature-crown');
+      const img=(cls:string)=>host.querySelector<HTMLImageElement>('.lt-'+cls)!;
+      this.stopPortraits.push(playSignature(host,tile.dataset.symbol!,{
+        delay,duration:TILE_GESTURE_MS,tile:true,
+        images:{rest:img('rest'),char:img('char'),bg:img('bg'),plate:img('plate')},
+      }));
+    }
   }
 }
 /** "+150 XP" rising out of an element; skipped when motion is reduced. */
-export function floatText(host:HTMLElement,text:string,{reducedMotion=false}={}){
+export function floatText(host:HTMLElement,text:string,{reducedMotion=false,signature=false}={}){
   if(reducedMotion)return;
-  const el=document.createElement('span');el.className='xp-float';el.textContent=text;el.setAttribute('aria-hidden','true');
+  const el=document.createElement('span');el.className=signature?'xp-float signature-xp':'xp-float';el.textContent=text;el.setAttribute('aria-hidden','true');
   host.append(el);el.addEventListener('animationend',()=>el.remove(),{once:true});setTimeout(()=>el.remove(),2500);
 }
 export function animateCounter(el,from,to,{duration=650,reducedMotion=false}={}){

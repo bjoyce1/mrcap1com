@@ -6,8 +6,8 @@ export type HitCell = { key: string; col: number; row: number; delay: number };
 export type HitStep = { win: HitWin; start: number; cells: HitCell[] };
 
 const ARTIST_IDS = new Set(ARTISTS.map((a) => a.id));
-// Leave time for the final reel's 475ms stagger and 900ms layered animation to finish.
-export const HIT_STEP_MS = 1400;
+// Include the final reel's 475 ms stagger, its gesture, and a short hold.
+export const HIT_STEP_MS = 1600;
 // Multipliers (Double and Triple Bonus) play last, as the finale that multiplies everything before them.
 const RANK: Record<string, number> = { sweep: 0, supreme: 1, unity: 2, bonus: 3, vertical: 3.5, line: 4, multiplier: 5 };
 
@@ -39,6 +39,6 @@ export function hitSchedule(
       })
       .sort((a, b) => a.col - b.col || a.row - b.row);
     const firstCol = cells.length ? cells[0].col : 0;
-    return { win, start: i * perWin, cells: cells.map((c) => ({ ...c, delay: (c.col - firstCol) * cellStagger })) };
+    return { win, start: i * perWin, cells: cells.map((c) => ({ ...c, delay: win.type === "vertical" && isArtist(win.symbol ?? "") ? (2 - c.row) * 90 : (c.col - firstCol) * cellStagger })) };
   });
 }

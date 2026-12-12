@@ -1,0 +1,32 @@
+/* Keep the artwork the size of its own reel. The portrait, not the frame, performs. */
+.legends-world .hit-pop.is-char:has(.with-signature){animation:none;transform:none}
+.legends-world .hit-pop .layered.with-signature{overflow:hidden;box-shadow:0 0 0 1px #ffe39a,0 0 11px var(--sym)}
+.legends-world .with-signature .lg-signature{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none;z-index:4}
+.legends-world .lg-spotlight-art{position:relative}
+.legends-world .hit-pop .with-signature > :not(canvas),
+.legends-world .bigwin-hero.with-signature img,
+.legends-world .hit-pop .with-signature:after,
+.legends-world .hit-pop:has(.with-signature) .hit-spark{visibility:hidden;animation:none}
+.legends-world .reel-board:has(.with-signature) .impact-layer{z-index:5}
+.legends-world .bigwin-hero.with-signature{border-radius:6%;box-shadow:0 0 0 2px #fcce77,0 6px 30px #110a1477}
+.legends-world .hit-pop .with-signature.signature-crown:before{content:'♛';position:absolute;z-index:5;right:3%;top:3%;display:grid;place-items:center;width:clamp(12px,17%,23px);aspect-ratio:1;border-radius:50%;color:#332009;background:#ffdc85;font-size:clamp(9px,1.1vw,14px);line-height:1}
+.legends-world .reel-board>.xp-float.signature-xp{top:auto;bottom:calc(100% + 46px);font-size:clamp(19px,3vw,31px);padding:6px 12px;animation:signature-score 1.8s ease both;background:#17101f;color:#ffe096;border:1px solid #be914d;border-radius:10px;-webkit-text-stroke:0;filter:none;transform:translateX(-50%)}
+@keyframes signature-score{0%,100%{opacity:0}10%,84%{opacity:1}}
+.legends-world .reel-board>.screw-overlay{position:absolute;inset:auto auto calc(100% + 41px) 0;display:flex;flex-direction:row;gap:9px;width:100%;height:58px;padding:6px 9px;border-radius:10px;transform:none;animation:none;pointer-events:none}
+.legends-world .reel-board>.screw-overlay .screw-portrait{width:45px}
+.legends-world .reel-board>.screw-overlay .screw-copy{gap:3px;text-align:left}
+.legends-world .reel-board>.screw-overlay .screw-copy span{font:700 9px/1.15 Arial;letter-spacing:.12em}
+.legends-world .reel-board>.screw-overlay .screw-copy strong{font:400 clamp(13px,2vw,19px)/1 var(--lg-display);letter-spacing:0}
+.legends-world .reel-board>.screw-overlay :is(em,.screw-halo){display:none}
+.legends-world .reel-board>.screw-overlay .screw-total{margin-left:auto;color:#ffe096;white-space:nowrap;font:400 clamp(13px,2.1vw,22px)/1 var(--lg-display)}
+.legends-world .reel-board>.screw-overlay.is-leaving{opacity:0;transition:opacity .28s}
+.legends-world.reduce-motion .lg-signature{display:none}
+@media(prefers-reduced-motion:reduce){.legends-world .lg-signature{display:none}}
+
+.legends-world .lg-try-moves{position:relative;z-index:3;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:10px 4px;margin:0 auto 12px;color:#eed9af;font:600 13px/1.35 system-ui;text-align:center}
+.legends-world .lg-try-moves span{margin-right:auto}
+.legends-world .lg-try-moves :is(button,a){border-radius:8px;border:1px solid #96713c;font:600 13px/1.4 system-ui;padding:10px;background:#20172b;color:#ffdf98}
+.legends-world .lg-try-moves button{background:linear-gradient(#ffeab1,#efbd63);color:#251300}
+.legends-world .reel-board.lg-try-board{position:absolute;inset:0;z-index:15;background:#10091b}
+.legends-world [data-lg=board]:has(>.lg-try-board)>:not(.lg-try-board){visibility:hidden}
+@media(max-width:760px){.legends-world .lg-try-moves span{width:100%;margin-right:0}}

@@ -3,6 +3,7 @@
 import { countUpMs, tiersFor } from "./fx";
 import type { SynthSound } from "./motion";
 import type { Layers } from "./layers";
+import { playSignature } from "./signature-player";
 
 type Coin = { x: number; y: number; vx: number; vy: number; r: number; spin: number; spinV: number; age: number; life: number };
 
@@ -54,6 +55,7 @@ class CoinShower {
 }
 
 export class BigWin {
+  private stopPortrait?: () => void;
   el: HTMLDivElement; private coins: CoinShower; private resolve: (() => void) | null = null;
   private counting = false; private finishNow: (() => void) | null = null; private timer = 0; private raf = 0;
   constructor(host: HTMLElement, private sound: SynthSound) {
@@ -69,7 +71,7 @@ export class BigWin {
   private onKey = (e: KeyboardEvent) => { if (["Enter", " ", "Escape"].includes(e.key)) { e.preventDefault(); this.skip(); } };
   /** Run the show; resolves when it closes. Skipped entirely (resolves at once) under reduced motion or below BIG WIN.
    *  With `layers` (a Legend Sweep whose layers are loaded) the Legend rises in person instead of showing the flat `art`. */
-  play({ xp, kicker = "", art = "", layers = null, reducedMotion = false }: { xp: number; kicker?: string; art?: string; layers?: Layers | null; reducedMotion?: boolean }): Promise<void> {
+  play({ xp, kicker = "", art = "", layers = null, artist, reducedMotion = false }: { xp: number; artist?: string; kicker?: string; art?: string; layers?: Layers | null; reducedMotion?: boolean }): Promise<void> {
     const tiers = tiersFor(xp);
     if (reducedMotion || !tiers.length) return Promise.resolve();
     this.close();
@@ -86,6 +88,7 @@ export class BigWin {
     tierEl.textContent = ""; amount.textContent = "0";
     this.el.hidden = false; this.el.dataset.level = "0";
     void this.el.offsetWidth; this.el.classList.add("is-open");
+    if (artist && layers) this.stopPortrait = playSignature(hero, artist, { delay: 180 });
     document.addEventListener("keydown", this.onKey);
     this.coins.start(1);
     const duration = countUpMs(xp), start = performance.now();
@@ -121,6 +124,7 @@ export class BigWin {
     });
   }
   close() {
+    this.stopPortrait?.(); this.stopPortrait = undefined;
     clearTimeout(this.timer); cancelAnimationFrame(this.raf); this.counting = false; this.finishNow = null;
     document.removeEventListener("keydown", this.onKey);
     if (this.el.hidden) return;

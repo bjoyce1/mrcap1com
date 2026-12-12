@@ -1,0 +1,256 @@
+// Coordinates are in the approved 300-unit square portrait, independent of tile size.
+// Each path describes a joint or foreground prop. The second path, where present,
+// marks only the exposed area to clear, leaving the shirt or neck behind the joint.
+type Canvas = CanvasRenderingContext2D;
+type Part = { shape:string; clear?:string; x:number; y:number };
+type Rig = { title:string; note:string; color:string; parts:Part[] };
+const joint=(x:number,y:number,shape:string,clear?:string):Part=>({x,y,shape,clear});
+export const SIGNATURES: Record<string,Rig> = {
+  'k-rino': {
+    title:'Cool nod', note:'Chin dip, then a streak of blue across the shades.', color:'#60d6ff',
+    parts:[
+      joint(155,148,'M75 0H266V146L173 151Q154 177 123 146L119 127Q121 116 108 114L94 100Z','M76 0H266V120L163 147L124 130L104 105Z'),
+      joint(46,167,'M17 184L8 111L78 69L101 110Q123 115 121 125L108 136L110 150L72 163L62 189Z','M13 135L77 68L105 113L108 142L61 150L28 170Z')
+    ]
+  },
+  'mr-cap': {
+    title:'The callout',note:'The brim drops first. The pointing hand follows on the beat.',color:'#d8a1ff',
+    parts:[
+      joint(146,120,'M60 0H221L198 94L180 119L154 118L117 130L100 113Z','M61 0H224L203 94L172 106L102 103Z'),
+      joint(72,165,'M34 152Q60 125 110 126Q132 117 156 115L172 124L176 133Q198 134 192 149L169 151Q165 166 144 171L112 174L73 183L34 178Z','M112 136L130 119L168 121L192 136L188 148L148 164L104 164Z'),
+      joint(151,175,'M132 208L134 189L150 184L162 198L157 207Z','')
+    ]
+  },
+  'klondike-kat': {
+    title:'Chin up',note:'A slow chin lift over crossed arms, finished with a gold accent.',color:'#ffcd63',
+    parts:[
+      joint(145,138,'M54 0H232L203 119L178 144L141 143L105 119L80 108Z','M60 0H232V115L169 138L96 106Z'),
+      joint(116,172,'M44 128L92 119L109 128Q130 147 158 151L201 147L252 193L207 203L80 202Z','M44 128L91 121L115 137L98 149L51 177Z')
+    ]
+  },
+  'point-blank': {
+    title:'Under the brim',note:'A measured bow and a silver glint along the fedora.',color:'#ff7760',
+    parts:[
+      joint(145,139,'M43 0H248V113L206 120L162 145L126 141L98 119L64 106Z','M46 0H248V107L170 133L102 113Z')
+    ]
+  },
+  'k-water': {
+    title:'Second look',note:'A sideways head turn against a planted hand, with a green lens flare.',color:'#58ffd0',
+    parts:[
+      joint(159,148,'M39 0H240L213 128L182 143L168 139L147 141L130 153L101 149L59 130Z','M48 0H245L215 132L181 139L134 140L86 143Z'),
+      joint(127,190,'M109 190L133 165L138 147L153 140L170 138L182 145L180 172L157 187L140 193Z','')
+    ]
+  },
+  'cl-che': {
+    title:'Hair flip',note:'The shoulder leads. Curls swing back and the earring catches light.',color:'#ff81d6',
+    parts:[
+      joint(120,66,'M16 0H146L126 48L102 80L105 130L86 140L56 193L20 191Z','M15 0H122L99 52L94 120L50 170L16 188Z'),
+      joint(179,140,'M178 4L225 0L282 100L222 153L196 153L181 143L193 121L228 101L200 54L189 33Z','M189 4L231 0L283 106L211 157L198 143L234 98L205 46Z'),
+      joint(150,138,'M102 17L172 0L196 35L208 83L190 125L174 145L139 144L110 124L98 92Z','M133 27L185 23L206 72L183 123L147 122L111 91Z'),
+      joint(115,99,'M105 98L122 95L128 115L118 135L106 128L102 111Z','')
+    ]
+  },
+  'murder-one': {
+    title:'Double take',note:'A sharp point and a quick nod. The cup stays level.',color:'#ff696c',
+    parts:[
+      joint(159,128,'M69 0H255V110L197 132L151 139L121 125L95 104Z','M72 0H255L211 115L155 125L110 108Z'),
+      joint(53,149,'M28 92L75 69L94 74L102 103Q125 114 119 131L115 145L109 170L82 180L51 182L34 169Z','M42 104L70 69L95 74L112 112L113 154L96 165L62 170Z')
+    ]
+  },
+  'rapper-k': {
+    title:'Rep the South',note:'Both thumbs pull in toward the SPC lettering in a double beat.',color:'#df97ff',
+    parts:[
+      joint(155,115,'M90 0H238L183 107L161 124L135 115L112 104L104 80Z','M92 0H232L187 93L159 111L118 97Z'),
+      joint(42,162,'M7 139L57 89L89 96L102 107L101 124Q122 132 106 143L82 137L57 147L44 164L20 171Z','M11 133L58 89L88 97L105 128L82 134L50 153L22 160Z'),
+      joint(255,175,'M191 145L215 143L226 128L241 123L263 137L270 162L261 174L242 165L226 156L196 155Z','M207 145L232 123L255 128L268 157L248 162L223 154Z')
+    ]
+  },
+  'komodo-dbx': {
+    title:'Lean back',note:'A backward rock under the tilted cap, then an open-hand downbeat.',color:'#74c5ff',
+    parts:[
+      joint(136,125,'M99 0H267V95L200 112L155 126L109 110L105 87Z','M101 0H268V97L175 117L105 91Z'),
+      joint(47,161,'M28 160L47 137L76 122L80 105L90 96Q106 101 99 128L123 145Q145 150 132 164L104 156L122 183L95 195L64 183L32 180Z','M48 141L77 118L83 100L95 100L102 134L128 152L96 165L59 171Z')
+    ]
+  },
+  'ganxsta-nip': {
+    title:'Split light',note:'The head banks forward as a red beam traces the skull side.',color:'#ff625d',
+    parts:[
+      joint(155,147,'M79 0H266V117L182 153L150 161L117 141L119 126L101 108L89 74Z','M88 0H260V103L190 141L141 139L116 118L94 73Z'),
+      joint(55,167,'M37 141L69 124L79 94L96 92L103 124L118 138L110 174L99 188L50 186Z','M55 133L80 95L98 99L114 141L108 170L70 177Z')
+    ]
+  },
+  'dope-e': {
+    title:'Ice flash',note:'The rings come forward, then light travels back to the shades.',color:'#94ffc7',
+    parts:[
+      joint(161,152,'M58 0H241V121L207 128L176 159L142 155L113 129L92 108Z','M61 0H238V113L179 144L135 139L101 113Z'),
+      joint(48,172,'M15 143L65 109L100 107L115 114L115 128L104 132L122 145L113 155L89 156L64 177L37 180Z','M27 143L69 109L98 108L113 121L104 148L71 161L48 176Z')
+    ]
+  },
+  'psk-13': {
+    title:'One-two',note:'Left and right hands take turns before the final two-hand point.',color:'#ffb256',
+    parts:[
+      joint(132,112,'M55 0H200L167 89L150 115L129 119L103 105L90 76Z','M59 0H201L170 86L135 109L100 92Z'),
+      joint(77,131,'M0 147L38 107L85 107L99 121L118 128L111 145L91 149L84 173L66 193L55 218L8 212Z','M0 150L45 109L85 114L110 133L89 146L65 184L52 213L10 207Z'),
+      joint(228,96,'M164 111L185 105L205 94L228 83L264 81L300 100L296 158L225 166L211 135L173 134Z','M176 113L206 98L233 85L269 90L293 118L288 156L229 162L213 133L174 131Z')
+    ]
+  }
+};
+
+export type Textures={rest:HTMLImageElement;bg:HTMLImageElement;char:HTMLImageElement;plate:HTMLImageElement};
+const clamp=(v:number)=>Math.max(0,Math.min(1,v));
+function rise(t:number,a:number,b:number){const x=clamp((t-a)/(b-a));return x*x*(3-2*x)}
+function beat(t:number,a:number,b:number,c:number,d:number){return rise(t,a,b)*(1-rise(t,c,d))}
+function plane(size:number){
+  const c=document.createElement('canvas');c.width=c.height=size;
+  const ctx=c.getContext('2d');
+  if(!ctx)throw Error('No drawing context');
+  ctx.setTransform(size/300,0,0,size/300,0,0);ctx.imageSmoothingEnabled=true;
+  return ctx;
+}
+const draw=(ctx:Canvas,source:CanvasImageSource)=>ctx.drawImage(source,0,0,300,300);
+function cut(ctx:Canvas,path:string,src:CanvasImageSource){
+  ctx.save();ctx.clip(new Path2D(path));draw(ctx,src);ctx.restore();
+}
+function prepare(rig:Rig,art:Textures,size:number){
+  const base=plane(size),mask=plane(size);
+  draw(base,art.rest);
+  for(const part of rig.parts)if(part.clear)cut(mask,part.clear,art.char);
+  base.globalCompositeOperation='destination-out';
+  for(const dx of [-.55,.55])for(const dy of [-.55,.55])base.drawImage(mask.canvas,dx,dy,300,300);
+  base.globalCompositeOperation='destination-over';draw(base,art.bg);
+  base.globalCompositeOperation='source-over';
+  const limbs=rig.parts.map(part=>{
+    const layer=plane(size);cut(layer,part.shape,art.char);return {...part,layer:layer.canvas}
+  });
+  return {base:base.canvas,limbs};
+}
+function star(c:Canvas,x:number,y:number,s:number,color:string,angle=0){
+  if(s<.2)return;
+  c.save();c.translate(x,y);c.rotate(angle);
+  const light=c.createRadialGradient(0,0,0,0,0,s);
+  light.addColorStop(0,'#ffffff');light.addColorStop(.23,color+'ab');light.addColorStop(1,color+'00');
+  c.fillStyle=light;c.fillRect(-s,-s,s*2,s*2);
+  c.beginPath();
+  for(let j=0;j<8;j++){const r=j%2?s*.13:s,theta=j*Math.PI/4;c.lineTo(Math.cos(theta)*r,Math.sin(theta)*r)}
+  c.fillStyle='#fff';c.fill();c.restore();
+}
+function glint(c:Canvas,outline:string,x:number,y:number,w:number,h:number,p:number,color:string){
+  if(p<=0||p>=1)return;
+  c.save();c.clip(new Path2D(outline));
+  const at=x-22+(w+44)*p;c.translate(at,y+h*.5);c.rotate(.31);
+  const strip=c.createLinearGradient(-16,0,16,0);
+  strip.addColorStop(0,color+'00');strip.addColorStop(.42,color+'ac');strip.addColorStop(.51,'#ffffff');strip.addColorStop(.65,'#ffffff8a');strip.addColorStop(1,color+'00');
+  c.globalCompositeOperation='screen';c.fillStyle=strip;c.fillRect(-18,-h-20,36,h*2+40);
+  c.fillStyle=color+'aa';c.fillRect(-21,-h-20,2,h*2+40);c.restore();
+}
+function arc(c:Canvas,x:number,y:number,r:number,from:number,to:number,t:number,color:string){
+  if(t<=0||t>=1)return;
+  c.save();c.globalAlpha=Math.sin(Math.PI*t)*.94;c.strokeStyle=color;c.shadowColor=color;c.shadowBlur=7;c.lineWidth=2;c.lineCap='round';
+  c.beginPath();c.arc(x,y,r+10*t,from+(to-from)*t*.5,from+(to-from)*(.5+t*.5));c.stroke();c.restore()
+}
+export function signatureRenderer(id:string,art:Textures,size=512){
+  const rig=SIGNATURES[id],{base,limbs}=prepare(rig,art,size);
+  const c=plane(size),color=rig.color;
+  const move=(index:number,x=0,y=0,angle=0,scale=1,accent?:()=>void)=>{
+    const part=limbs[index];c.save();c.translate(part.x+x,part.y+y);c.rotate(angle*Math.PI/180);c.scale(scale,scale);
+    c.translate(-part.x,-part.y);draw(c,part.layer);accent?.();c.restore()
+  };
+  function render(t:number){
+    c.clearRect(0,0,300,300);
+    if(t<=0||t>=1){draw(c,art.rest);return}
+    draw(c,base);
+    const pulse=(a:number,b:number,d:number,e:number)=>beat(t,a,b,d,e);
+    const pass=(a:number,b:number)=>clamp((t-a)/(b-a));
+    const flash=(x:number,y:number,r:number,a:number,b:number)=>star(c,x,y,r*Math.sin(Math.PI*pass(a,b)),color,t*.9);
+    switch(id){
+      case 'k-rino':{
+        const nod=pulse(.04,.29,.33,.62),up=pulse(.38,.62,.68,.96),point=pulse(.38,.54,.64,.89);
+        move(0,2*nod-2*up,9*nod+2*up,6*nod-5*up,1+.02*nod,()=>{
+          glint(c,'M117 55Q142 62 179 87L218 96Q213 128 174 105L171 96Q151 107 126 88Z',118,56,101,59,pass(.36,.72),color);
+          flash(201,103,14,.58,.78)
+        });
+        move(1,3*point,-3*point,-3*point,1+.105*point);break
+      }
+      case 'mr-cap':{
+        const tip=pulse(.02,.22,.3,.52),hand=pulse(.22,.38,.52,.8),bounce=pulse(.51,.66,.7,.95),swing=Math.sin(12*t-3)*pulse(.25,.4,.7,1);
+        move(0,-3*tip,9*tip+2*bounce,-6*tip+2*bounce,1+.028*tip);
+        move(2,4*swing,0,-12*swing,1,()=>flash(145,198,15,.5,.84));
+        move(1,5*hand,-6*hand+2*bounce,-3*hand,1+.19*hand,()=>flash(112,149,9,.3,.57));
+        arc(c,153,135,52,-.35,.65,pass(.29,.61),color);break
+      }
+      case 'klondike-kat':{
+        const breath=pulse(.04,.31,.49,.88),lift=pulse(.14,.5,.69,.97);
+        move(1,0,-4*breath,1.5*breath,1+.035*breath);
+        move(0,3*lift,4*breath-10*lift,4*lift,1+.035*lift,()=>flash(101,84,14,.37,.73));
+        arc(c,150,84,91,3.1,4.42,pass(.26,.8),color);break
+      }
+      case 'point-blank':{
+        const bow=pulse(.04,.28,.46,.78),look=pulse(.51,.72,.77,.99);
+        move(0,-3*bow,12*bow+3*look,6*bow-4*look,1+.025*bow,()=>{
+          glint(c,'M75 53Q135 19 235 87L225 99Q149 49 77 70Z',70,30,174,70,pass(.22,.59),'#ffdcbc');
+          flash(205,71,13,.47,.73)
+        });flash(185,187,9,.66,.87);break
+      }
+      case 'k-water':{
+        const tilt=pulse(.08,.38,.53,.77),back=pulse(.54,.76,.81,.99);
+        move(0,-4*tilt+3*back,1.5*tilt,-8*tilt+3*back,1+.03*tilt,()=>{
+          glint(c,'M94 104L137 92L148 92L190 76L189 102L153 111L143 107L135 121L106 125Z',95,79,100,42,pass(.28,.65),color);
+          flash(180,83,11,.52,.7)
+        });move(1,0,0,0);break
+      }
+      case 'cl-che':{
+        const shoulder=pulse(.01,.25,.33,.65),turn=pulse(.16,.41,.48,.78),follow=pulse(.24,.52,.55,.88),settle=pulse(.57,.76,.82,1);
+        move(0,-3*follow,2*follow,6.5*follow-2*settle,1+.04*follow);
+        move(1,shoulder,shoulder,2.5*shoulder,1+.035*shoulder,()=>flash(212,53,12,.12,.38));
+        move(2,2*turn,3*turn,4*turn-2*settle,1+.015*turn);
+        move(3,5*turn,4*turn,14*follow-8*settle,1,()=>flash(118,120,13,.44,.78));break
+      }
+      case 'murder-one':{
+        const jab=pulse(.1,.29,.38,.56),recoil=pulse(.35,.55,.59,.85),nod=pulse(.58,.72,.76,.98);
+        move(0,4*recoil,5*recoil+5*nod,3*recoil-3*nod,1+.015*nod);
+        move(1,-2*jab+3*recoil,-5*jab+3*recoil,-4*jab+2*recoil,1+.21*jab);
+        arc(c,72,119,58,2.54,4.3,pass(.17,.45),color);arc(c,72,119,63,2.52,4,pass(.24,.51),'#ffcf94');
+        flash(232,144,10,.49,.72);break
+      }
+      case 'rapper-k':{
+        const hit=pulse(.04,.23,.27,.46)+pulse(.4,.54,.65,.92),nod=pulse(.24,.38,.45,.72);
+        move(0,0,7*nod,4*nod,1+.03*nod);
+        move(1,8*hit,-3*hit,5*hit,1+.065*hit);move(2,-8*hit,-5*hit,-4*hit,1+.075*hit);
+        glint(c,'M104 143L187 146L205 175L144 193L101 170Z',100,140,100,55,pass(.54,.86),color);break
+      }
+      case 'komodo-dbx':{
+        const lean=pulse(.04,.35,.41,.74),down=pulse(.37,.56,.66,.9);
+        move(0,3*lean,4*lean+4*down,5*lean-3*down,1+.01*lean,()=>flash(220,43,12,.22,.52));
+        move(1,6*down,6*down-5*lean,6*down-6*lean,1+.12*down);
+        arc(c,75,110,58,.54,1.7,pass(.47,.78),color);break
+      }
+      case 'ganxsta-nip':{
+        const tilt=pulse(.03,.26,.57,.91),hand=pulse(.36,.52,.61,.84);
+        move(0,-3*tilt,7*tilt,6*tilt,1+.028*tilt,()=>{
+          glint(c,'M185 67L217 87L204 125L172 151L155 142L172 101Z',154,60,70,96,pass(.23,.63),color);
+          flash(194,100,15,.33,.7)
+        });move(1,3*hand,-4*hand,-4*hand,1+.09*hand);break
+      }
+      case 'dope-e':{
+        const hand=pulse(.02,.27,.43,.76),nod=pulse(.32,.56,.62,.92);
+        move(0,3*nod,8*nod,4*nod,1+.02*nod,()=>{
+          glint(c,'M96 69L143 55L146 50L193 41L189 70L149 81L142 72L132 92L102 98Z',94,43,105,56,pass(.51,.85),color);
+          flash(169,56,14,.64,.91)
+        });
+        move(1,3*hand,-6*hand,-5*hand,1+.17*hand,()=>{flash(67,155,17,.16,.45);flash(80,141,15,.26,.56);flash(94,138,11,.36,.63)});break
+      }
+      case 'psk-13':{
+        const both=pulse(.56,.69,.76,.97),left=pulse(.02,.17,.22,.4)+both*.8,right=pulse(.23,.4,.45,.6)+both*.8;
+        move(0,0,both*7,-3*both,1+.02*both);move(1,2*left,-3*left,-4*left,1+.14*left);move(2,-3*right,-2*right,4*right,1+.125*right);
+        flash(58,127,11,.07,.31);flash(249,113,11,.28,.55);flash(130,61,15,.61,.86);break
+      }
+    }
+    // Hold the complete original name, frame and crown in front of the moving parts.
+    const split=id==='psk-13'?190:id==='cl-che'?185:204;
+    c.save();c.beginPath();c.rect(0,split,300,300-split);c.clip();draw(c,art.rest);c.restore();
+    const settle=1-beat(t,0,.1,.87,1);
+    if(settle>0){c.globalAlpha=settle;draw(c,art.rest);c.globalAlpha=1}
+  }
+  render(0);
+  return {canvas:c.canvas,render}
+}

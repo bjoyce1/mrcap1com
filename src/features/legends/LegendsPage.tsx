@@ -1,7 +1,8 @@
-import { memo, useEffect, useRef, type CSSProperties } from "react";
+import { lazy, Suspense, memo, useEffect, useRef, type CSSProperties } from "react";
 import SEO from "@/components/SEO";
 import Footer from "@/components/Footer";
 import { routeSeo } from "@/seo/routes";
+import { canPreviewMoves, mountMoveDemo } from './signature-demo';
 import { mountLegendsGame } from "./game";
 import { applyVaultLook } from "./vault";
 import { mountInstall } from "./install";
@@ -23,6 +24,7 @@ import "./guardian.css";
 import "./screw.css";
 import "./install.css";
 import "./polish.css";
+import "./signature-game.css";
 import LegendsInformation from "@/features/legends-marketing/Information";
 
 /**
@@ -37,8 +39,10 @@ const LegendsGame = memo(function LegendsGame() {
       if (!root.current) return undefined;
       const stop = mountLegendsGame(root.current);
       const stopInstall = mountInstall(root.current);
+      const stopDemo = mountMoveDemo(root.current);
       void applyVaultLook(root.current);
       return () => {
+        stopDemo?.();
         stopInstall();
         stop();
       };
@@ -184,7 +188,11 @@ const LegendsGame = memo(function LegendsGame() {
   );
 });
 
-const LegendsPage = () => (
+const Review = canPreviewMoves ? lazy(() => import('./signature-review-page')) : null;
+
+const LegendsPage = () => Review && new URLSearchParams(window.location.search).has('signatures') ? (
+  <Suspense fallback={<p>Loading Legends…</p>}><Review /></Suspense>
+) : (
   <>
     <SEO entry={routeSeo("/legends")} />
     <main className="legends-page">

@@ -34,9 +34,9 @@ export class ScrewTime{
   constructor(private root:HTMLElement){}
   preload(){const i=new Image();i.src=SCREW_ART;}
   /** Starts Screw Time. Music follows the player's music switch; motion follows their motion setting. */
-  play({music,reducedMotion}:{music:boolean;reducedMotion:boolean}){
+  play({music,reducedMotion,artistXP}:{music:boolean;reducedMotion:boolean;artistXP?:number}){
     this.stop();
-    this.showOverlay(reducedMotion);
+    this.showOverlay(reducedMotion,artistXP);
     if(music)this.startSong();
     if(reducedMotion){this.timers.push(window.setTimeout(()=>this.hideOverlay(),2600));return;}
     this.root.classList.add('screw-time');
@@ -51,6 +51,8 @@ export class ScrewTime{
   private apply(){
     // Keep the guardian card on its own smooth clock. Only game animations follow the chop pattern.
     for(const a of this.root.getAnimations({subtree:true})){
+      const target=(a.effect as KeyframeEffect|null)?.target;
+      if(target?.closest('.hit-layer,.bigwin,.xp-float,.screw-overlay'))continue;
       if(!this.originalRates.has(a))this.originalRates.set(a,a.playbackRate);
       const rate='animationName' in a&&a.animationName==='screw-pop'?screwReelRate(this.rate):this.rate;
       try{
@@ -66,11 +68,18 @@ export class ScrewTime{
     el.addEventListener('loadedmetadata',()=>{if(this.el===el&&Number.isFinite(el.duration))el.currentTime=Math.min(SCREW_CUE_SECONDS,Math.max(0,el.duration-1));},{once:true});
     this.el=el;void el.play().catch(()=>{});
   }
-  private showOverlay(reduced:boolean){
+  private showOverlay(reduced:boolean,artistXP?:number){
     const o=document.createElement('div');o.className=`screw-overlay${reduced?' is-simple':''}`;o.setAttribute('role','status');
     o.innerHTML=`<div class="screw-halo" aria-hidden="true"></div><div class="screw-portrait"><img src="${SCREW_ART}" alt="DJ Screw"></div><div class="screw-copy"><span>LEGENDARY GUARDIAN</span><strong>DJ SCREW</strong><em>SLOWED &amp; CHOPPED</em></div>`;
-    document.body.append(o);this.overlay=o;
-    if(!reduced)this.root.querySelectorAll<HTMLElement>('[data-lg="reels"] > *').forEach((r,i)=>{r.classList.add('screw-reel');r.style.setProperty('--screw-i',String(i));});
+    const board=artistXP?this.root.querySelector<HTMLElement>('[data-lg="board"]'):null;
+    if(board && artistXP){
+      const total=document.createElement('b');total.className='screw-total';
+      total.textContent='+'+artistXP.toLocaleString()+' XP';o.append(total);
+      o.querySelector('span')!.textContent='SCREW TIME';
+      board.append(o);
+    }else document.body.append(o);
+    this.overlay=o;
+    if(!reduced&&!board)this.root.querySelectorAll<HTMLElement>('[data-lg="reels"] > *').forEach((r,i)=>{r.classList.add('screw-reel');r.style.setProperty('--screw-i',String(i));});
   }
   private hideOverlay(){const o=this.overlay;this.overlay=null;if(!o)return;o.classList.add('is-leaving');window.setTimeout(()=>o.remove(),600);}
   private endMotion(){
