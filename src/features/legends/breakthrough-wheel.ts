@@ -108,7 +108,7 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
   function layout() {
     if (closed) return;
     W = stage.clientWidth || win.innerWidth || 1; H = stage.clientHeight || win.innerHeight || 1;
-    const side = H < 540 && W > H * 1.25; stage.classList.toggle('is-side', side); stage.classList.toggle('is-tall', !side && W / H < .8);
+    const side = H < 540 && W > H * 1.25; stage.classList.toggle('is-side', side); const cw = Math.min(W, H * .6), corner = Math.min(340, W / 2 - cw / 2 - 36), tall = !side && (W / H < .8 || W < 680 || corner < 200); stage.classList.toggle('is-tall', tall); stage.classList.toggle('is-wide', !side && !tall);
     const set = (name: string, value: number) => stage.style.setProperty(name, value.toFixed(2) + 'px');
     let lift = 0, shrink = 1, prizeTop = 0, prizeSize = 0;
     if (side) {
@@ -116,11 +116,13 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
       const col = Math.max(110, (W - d * 1.12) / 2 - 20); set('--bw-col', col); set('--bw-cw', col);
       shrink = .94; prizeSize = Math.min(col * .4, H * .3);
     } else {
-      const cw = Math.min(W, H * .6), th = cw * .3 + 14, ch = cw * .2 + 104;
-      d = Math.max(150, Math.min(W * .86, H - th - ch - 8)); cx = W / 2; cy = th + (H - th - ch) / 2; safeTop = 14 + cw * .1;
-      set('--bw-cw', cw); set('--bw-title-top', Math.max(6, cy - d * .55 - cw * .29)); set('--bw-go-top', Math.min(cy + d * .535, H - 112 - cw * .2));
+      // The bottom centre is kept clear for anything floating there: tall screens stack the exit controls above it, wide
+      // screens move them to the lower right corner, as the Legend Sweep does, and keep only Spin It in the middle.
+      const th = cw * .3 + (tall ? 20 : 30), block = tall ? 172 : 76, ch = cw * .2 + block;
+      d = Math.max(150, Math.min(W * .86, (H - th - ch - 8) / (tall ? 1 : 1.1))); cx = W / 2; cy = th + (H - th - ch) / 2; safeTop = 14 + cw * .1;
+      set('--bw-cw', cw); set('--bw-title-top', Math.max(tall ? 14 : 20, cy - d * .56 - cw * .3)); set('--bw-go-top', Math.min(cy + d * .535, H - block - cw * .2 - 4)); set('--bw-corner', corner);
       shrink = .8; const top = 10 + d * shrink * .56; lift = Math.min(0, top - cy);
-      prizeTop = top + d * shrink * .2; prizeSize = Math.max(44, Math.min(cw * .36, (H - ch - prizeTop) / 1.75)); set('--bw-prize-top', prizeTop);
+      prizeTop = top + d * shrink * .2; prizeSize = Math.max(44, Math.min(cw * .36, (H - block - 12 - prizeTop) / 1.75)); set('--bw-prize-top', prizeTop);
     }
     set('--bw-d', d); set('--bw-cx', cx); set('--bw-cy', cy); set('--bw-lift', lift); set('--bw-prize', prizeSize);
     stage.style.setProperty('--bw-shrink', String(shrink));
