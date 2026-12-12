@@ -1,5 +1,5 @@
 /* Cabinet cutaway. Distances inside .sd-space are model units. */
-.sd-cinema{position:fixed;inset:0;z-index:150;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 45% 45%,#302039eb,#0d0912f5 67%,#06050bf7);color:#fff4d4;font:600 14px/1.1 system-ui,sans-serif;user-select:none;text-align:center}
+.sd-cinema{position:fixed;inset:0;z-index:150;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 45% 45%,#302039eb,#0d0912f5 67%,#06050bf7),#08060d;color:#fff4d4;font:600 14px/1.1 system-ui,sans-serif;user-select:none;text-align:center}
 .sd-cinema *{box-sizing:border-box}
 .sd-cinema .sd-haze{position:absolute;inset:0;opacity:.15;background:repeating-linear-gradient(119deg,#9187970a 0 2px,transparent 2px 5px),url('/games/spc-legends/marquee/city-left.webp') left bottom/auto 84% no-repeat,url('/games/spc-legends/marquee/city-right.webp') right bottom/auto 84% no-repeat;pointer-events:none}
 .sd-cinema .sd-brand,.sd-cinema .sd-caption{position:absolute;z-index:2;left:50%;transform:translateX(-50%);width:100%;pointer-events:none;display:flex;align-items:center;flex-direction:column;gap:clamp(3px,.85vh,10px)}

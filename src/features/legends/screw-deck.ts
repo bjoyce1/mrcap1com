@@ -92,8 +92,14 @@ export function mountDeck(parent:HTMLElement,art:string,pattern:Pattern,opts:{xp
  const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();opts.onSkip()}};
  skip.addEventListener('click',opts.onSkip);
  document.addEventListener('keydown',escape);
+ // Width-limited screens (phones) get a tighter frame so the deck keeps a side margin
+ // through the camera push; boost enlarges the opening portrait on portrait phones.
+ let tight=false,boost=1;
  const resize=()=>{
-   const scale=Math.min((shell.clientWidth*.90)/1110,(shell.clientHeight*.75)/855,1.23);
+   const w=shell.clientWidth,h=shell.clientHeight;
+   tight=(w*.90)/1110<Math.min((h*.75)/855,1.23);
+   boost=tight&&h>w?1.55:1;
+   const scale=Math.min((w*(tight?.84:.90))/1110,(h*.75)/855,1.23);
    stage.style.transform='translate(-50%,-50%) scale('+scale+')';
  };
  resize();window.addEventListener('resize',resize);
@@ -111,10 +117,10 @@ export function mountDeck(parent:HTMLElement,art:string,pattern:Pattern,opts:{xp
    const punch=step(ms,30,480)*(1-step(ms,540,1240));
    const depth=(1-land)*122+7*Math.sin(land*3.14159);
    shell.style.opacity=String((1-back)*step(ms,0,200));
-   deck.style.transform='translate3d('+(93*(1-land)+31*close)+'px,'+(-18*land+25*back)+'px,0) rotateX('+(33*land+7*close-6*follow)+'deg) rotateZ('+(-6*land+10*follow)+'deg) scale('+(1+.072*close)+')';
+   deck.style.transform='translate3d('+(93*(1-land)+(tight?2:31)*close)+'px,'+(-18*land+25*back)+'px,0) rotateX('+(33*land+7*close-6*follow)+'deg) rotateZ('+(-6*land+10*follow)+'deg) scale('+(1+(tight?.04:.072)*close)+')';
    chassis.style.opacity=String(wrap); // flattening is safe until the case has landed
    chassis.style.transform='translate3d(0,'+(135*(1-land))+'px,'+(-92*(1-land))+'px)';
-   vinyl.style.transform='translateZ('+(40+depth)+'px) rotateX('+(-14*(1-entrance)-9*Math.sin(wrap*Math.PI))+'deg) rotateY('+(-29*(1-entrance)+10*punch)+'deg) scale('+(.48+.52*entrance+.045*punch)+')';
+   vinyl.style.transform='translateZ('+(40+depth)+'px) rotateX('+(-14*(1-entrance)-9*Math.sin(wrap*Math.PI))+'deg) rotateY('+(-29*(1-entrance)+10*punch)+'deg) scale('+((.48+.52*entrance+.045*punch)*(1+(boost-1)*(1-wrap)))+')';
    const recordSize=.58+.42*wrap;
    groove.style.transform='scale('+recordSize+') rotate('+angle+'deg)';
    light.style.transform='scale('+recordSize+') rotate('+(-9+15*follow)+'deg)';
