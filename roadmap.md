@@ -276,3 +276,8 @@
 - [x] 713 renderer only: keep the drawing buffer, skip unchanged setSize, re-render the current pose on real resizes.
 - [x] 713 drive-in: supplied fleetwood-drive.ts and side plate before the parked shots on one clock, cues shifted once, softer roll and latch sounds.
 - [x] 713 hero shot: reframe the dusk backdrop so the curb sits behind the far tire during the parked 3/4, reset at the rear cut.
+
+## Legends freeway draft follow-ups
+
+- [x] Restored the non-traffic rules cut from environment.css; at 2097x1103 the cabinet is 988px, reel board 890px, sidebar 312px, no phone overflow.
+- [x] Overhead sign arrows clear of text; upper lamps that would cross a sign or bracket are omitted.

@@ -1,9 +1,10 @@
-import { useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { useTraffic } from "./Marquee";
-import { CITY_LANES, FREEWAY_LANES } from "./traffic";
+import { mountFreeway } from "./freeway";
+import { CITY_LANES } from "./traffic";
 
-// The living Houston night behind the game: the city, elevated I-45 / 610 Loop freeways with streaming headlights,
-// tail-light trails and candy-painted H-Town SLABs, rolling purple Mixhouse smoke, skyline equalizer bars, searchlights,
+// The living Houston night behind the game: the city, the elevated freeway drawn by freeway.ts (decks, signs, lamps and
+// cars on one projection), distant running lights in the skyline lanes, rolling purple Mixhouse smoke, skyline equalizer bars, searchlights,
 // a night chopper and fireworks. It stays in view while the page scrolls, and reacts to both the spin state and the
 // specific hit type (data-lg-stage / data-lg-level / data-lg-hit on .legends-world, set by stage.ts). Decoration only.
 const art = (name: string) => `/games/spc-legends/marquee/${name}.webp`;
@@ -54,34 +55,9 @@ function City({ side }: { side: "left" | "right" }) {
 }
 
 function FreewayDeck() {
-  const traffic = useRef<HTMLDivElement>(null);
-  useTraffic(traffic, FREEWAY_LANES);
-  return (
-    <div className="lw-freeway">
-      <div className="lw-fwy-signs">
-        <span className="lw-fwy-sign is-left">
-          <small>I-45 SOUTH</small>
-          <b>MLK BLVD · SOUTH PARK</b>
-        </span>
-        <span className="lw-fwy-sign is-center">
-          <small>610 SOUTH LOOP</small>
-          <b>EXIT 713 · MIXHOUSE</b>
-        </span>
-        <span className="lw-fwy-sign is-right">
-          <small>US-59 / I-69</small>
-          <b>3RD WARD · 5TH WARD</b>
-        </span>
-      </div>
-      <div className="lw-fwy-lamps">
-        {Array.from({ length: 10 }, (_, i) => (
-          <i key={i} style={{ left: `${5 + i * 10}%`, "--i": i } as CSSProperties} />
-        ))}
-      </div>
-      <div className="lw-fwy-deck is-upper" />
-      <div className="lw-fwy-deck is-lower" />
-      <div className="lw-traffic is-freeway" ref={traffic} />
-    </div>
-  );
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => (host.current ? mountFreeway(host.current) : undefined), []);
+  return <div className="lw-freeway" ref={host} />;
 }
 
 export function Backdrop() {

@@ -31,24 +31,12 @@
 @keyframes lg-mq-ember{0%{opacity:0;transform:translate3d(0,0,0)}12%{opacity:.95}80%{opacity:.55}100%{opacity:0;transform:translate3d(22px,-48vh,0)}}
 .legends-world .mq-traffic{inset:0;pointer-events:none}
 
-/* ---- Directional Houston Freeway Cars, Light Streaks & Candy-Painted SLABs ---- */
-.legends-world .lg-car{position:absolute;left:0;top:0;width:16px;height:4px;margin:-2px 0 0 -8px;border-radius:999px;will-change:transform}
-.legends-world .lg-car:before,.legends-world .lg-car:after{content:'';position:absolute;top:50%;border-radius:999px;pointer-events:none}
-/* Tail-light cars: bright ruby core with a long motion-blur red streak trailing behind (-X). */
-.legends-world .lg-car.is-tail{background:linear-gradient(90deg,#ff2a2a,#ff7b7b);box-shadow:0 0 8px 3px rgba(255,38,38,.85)}
-.legends-world .lg-car.is-tail:before{right:60%;width:24px;height:3px;margin-top:-1.5px;background:linear-gradient(90deg,transparent,rgba(255,38,38,.75))}
-/* Headlight cars: warm Xenon white core with a forward headlight cone (+X) and soft wake. */
-.legends-world .lg-car.is-head{background:linear-gradient(90deg,#ffd89a,#fffdf5);box-shadow:0 0 9px 3px rgba(255,240,200,.9)}
-.legends-world .lg-car.is-head:before{right:55%;width:18px;height:2.5px;margin-top:-1.25px;background:linear-gradient(90deg,transparent,rgba(255,230,175,.65))}
-.legends-world .lg-car.is-head:after{left:80%;width:26px;height:8px;margin-top:-4px;background:linear-gradient(90deg,rgba(255,248,220,.7),transparent);clip-path:polygon(0 35%,100% 0,100% 100%,0 65%)}
-/* Candy-painted Houston SLAB cruisers: longer body, neon underglow (--slab) and swanga wheel glint. */
-.legends-world .lg-car.is-slab{width:22px;height:5px;margin:-2.5px 0 0 -11px;background:linear-gradient(90deg,#fff3c4,var(--slab,#c084fc) 55%,#fff);box-shadow:0 0 10px 4px var(--slab,#c084fc),0 0 20px 6px color-mix(in srgb,var(--slab,#c084fc) 55%,transparent)}
-.legends-world .lg-car.is-slab:before{right:55%;width:34px;height:4px;margin-top:-2px;background:linear-gradient(90deg,transparent,var(--slab,#c084fc))}
-.legends-world .lg-car.is-slab:after{left:85%;width:30px;height:9px;margin-top:-4.5px;background:linear-gradient(90deg,rgba(255,248,220,.8),transparent);clip-path:polygon(0 32%,100% 0,100% 100%,0 68%)}
-/* On hits, car light streaks stretch into high-speed neon ribbons. */
-.legends-world[data-lg-stage="celebrating"] .lg-car.is-tail:before{width:42px}
-.legends-world[data-lg-stage="celebrating"] .lg-car.is-head:after{width:40px}
-.legends-world[data-lg-stage="celebrating"] .lg-car.is-slab:before{width:54px}
+/* ---- Distant skyline traffic: tiny running lights in the traced lanes (traffic.ts sets --lg-car from the host width) ---- */
+.legends-world .lg-car{position:absolute;left:0;top:0;width:var(--lg-car,2.4px);height:calc(var(--lg-car,2.4px) * .5);margin:calc(var(--lg-car,2.4px) * -.25) 0 0 calc(var(--lg-car,2.4px) * -.5);border-radius:999px;opacity:.82;will-change:transform}
+/* The nose points along +X; traffic.ts mirrors leftbound cars, so the lit end always leads or trails correctly. */
+.legends-world .lg-car.is-tail{background:linear-gradient(90deg,#ff3b36 0 45%,rgba(40,16,30,.55) 45%);box-shadow:0 0 calc(var(--lg-car,2.4px) * .7) rgba(255,52,44,.5)}
+.legends-world .lg-car.is-head{background:linear-gradient(90deg,rgba(40,24,40,.5) 55%,#fff1d0 55%);box-shadow:0 0 calc(var(--lg-car,2.4px) * .7) rgba(255,236,190,.45)}
+.legends-world .lg-car.is-slab{width:calc(var(--lg-car,2.4px) * 1.3);background:linear-gradient(90deg,#ff4a44 0 18%,var(--slab,#c084fc) 18% 82%,#fff1d0 82%);box-shadow:0 0 calc(var(--lg-car,2.4px) * .8) color-mix(in srgb,var(--slab,#c084fc) 45%,transparent)}
 
 /* A light sweep across the chrome title, masked to its chrome and diamonds. */
 .legends-world .mq-title-sheen{overflow:hidden;pointer-events:none;-webkit-mask:var(--title-mask) center/100% 100% no-repeat;mask:var(--title-mask) center/100% 100% no-repeat}
@@ -203,7 +191,7 @@
 /* ===================================================================================================================
    The living Houston night behind the game (Backdrop.tsx). Sticky full-viewport backdrop with:
    - Left & right downtown Houston skylines + freeway ramps
-   - Full-span I-45 / 610 Loop elevated freeway interchange with overhead highway signs, streetlamps & streaming SLABs
+   - Full-span elevated freeway drawn on canvas by freeway.ts: decks, overhead signs, mast lamps and cars
    - 28-bar Houston skyline LED equalizer
    - 6 downtown sky searchlights, patrolling night chopper & plane
    - Hit-specific world spectacles (713 Bonus sky beacon, Double Wild purple wave, Multiplier bass shockwaves, Unity/Sweep gold pillar)
@@ -238,26 +226,10 @@
 .legends-world .lw-windows{position:absolute;inset:0 0 36% 0;background:radial-gradient(closest-side,rgba(255,214,120,.65),rgba(192,132,252,.25) 60%,transparent);opacity:.22;animation:lg-win-pulse 6s ease-in-out infinite alternate;transition:opacity .35s}
 @keyframes lg-win-pulse{from{opacity:.16}to{opacity:.34}}
 .legends-world .lw-traffic{position:absolute;inset:0;pointer-events:none;z-index:2}
-.legends-world .ch-sky .lg-car{width:9px;height:2.5px;margin:-1.25px 0 0 -4.5px}
-.legends-world .ch-sky .lg-car:before{width:12px}
-.legends-world .ch-sky .lg-car:after{width:14px;height:5px;margin-top:-2.5px}
 
-/* ---- Full-Span Elevated Houston Freeway Interchange (I-45 / 610 Loop / US-59) ---- */
-.legends-world .lw-freeway{left:-4%;right:-4%;bottom:6%;height:26%;z-index:2;pointer-events:none}
-.legends-world .lw-fwy-deck{position:absolute;left:0;right:0;height:14px;border-top:2px solid rgba(255,210,120,.55);border-bottom:1px solid rgba(190,100,255,.45);background:linear-gradient(180deg,rgba(36,20,58,.78),rgba(12,7,22,.88));box-shadow:0 0 18px rgba(255,180,70,.28),0 8px 20px rgba(0,0,0,.75)}
-.legends-world .lw-fwy-deck.is-upper{top:35%;transform:perspective(600px) rotateX(12deg)}
-.legends-world .lw-fwy-deck.is-lower{top:61%;transform:perspective(600px) rotateX(12deg)}
-.legends-world .lw-fwy-deck:after{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:repeating-linear-gradient(90deg,rgba(255,235,180,.55) 0 18px,transparent 18px 38px)}
-/* Warm sodium-vapor streetlamps along the Houston overpass */
-.legends-world .lw-fwy-lamps{position:absolute;inset:0}
-.legends-world .lw-fwy-lamps i{position:absolute;top:24%;width:2px;height:13%;background:linear-gradient(180deg,#ffd76a,rgba(255,215,106,.2));box-shadow:0 -2px 10px 3px rgba(255,195,85,.75)}
-.legends-world .lw-fwy-lamps i:before{content:'';position:absolute;left:-14px;top:-6px;width:30px;height:12px;border-radius:50%;background:radial-gradient(closest-side,#fff8e0,rgba(255,190,70,.65) 55%,transparent);animation:lg-lamp-flicker 4s ease-in-out calc(var(--i,0) * -.4s) infinite alternate}
-@keyframes lg-lamp-flicker{from{opacity:.75;transform:scale(.92)}to{opacity:1;transform:scale(1.12)}}
-/* Overhead green & gold Texas highway gantry signs */
-.legends-world .lw-fwy-signs{position:absolute;left:6%;right:6%;top:4%;display:flex;justify-content:space-between;align-items:center;pointer-events:none}
-.legends-world .lw-fwy-sign{display:inline-flex;flex-direction:column;align-items:center;padding:4px 11px;border-radius:6px;background:linear-gradient(180deg,rgba(6,78,59,.88),rgba(4,47,36,.94));border:1.5px solid rgba(255,225,150,.72);box-shadow:0 0 0 1px rgba(0,0,0,.7),0 0 16px rgba(16,185,129,.35),0 6px 14px rgba(0,0,0,.6);color:#ecfdf5;font-family:var(--lg-display);letter-spacing:.12em;text-transform:uppercase;transform:perspective(400px) rotateX(6deg);transition:transform .35s,box-shadow .35s,border-color .35s}
-.legends-world .lw-fwy-sign small{font-size:8px;color:#fcd34d;letter-spacing:.18em}
-.legends-world .lw-fwy-sign b{font-size:10px;font-weight:400;color:#fff}
+/* ---- Elevated Houston freeway: two canvases drawn by freeway.ts (static decks and signs, then live cars) ---- */
+.legends-world .lw-freeway{left:0;right:0;bottom:0;height:clamp(180px,31lvh,370px);z-index:3;pointer-events:none;overflow:hidden}
+.legends-world .lw-freeway>canvas{position:absolute;inset:0;width:100%;height:100%}
 
 /* Concentric subwoofer bass shockwave rings centered behind the cabinet */
 .legends-world .lw-shockwaves{left:50%;top:48%;width:0;height:0;z-index:2;pointer-events:none}
@@ -321,7 +293,6 @@
 .legends-world[data-lg-stage="celebrating"] .lw-windows{opacity:.88;animation:none}
 .legends-world[data-lg-stage="celebrating"] .lw-equalizer{opacity:.9;height:42%}
 .legends-world[data-lg-stage="celebrating"] .lw-equalizer i{background:linear-gradient(180deg,#fff,var(--hit-color,#ffd76a) 35%,#c084fc 75%,rgba(120,40,200,.25));box-shadow:0 0 16px var(--hit-color,#ffd76a)}
-.legends-world[data-lg-stage="celebrating"] .lw-fwy-sign{border-color:#ffd76a;box-shadow:0 0 22px rgba(255,215,106,.65),0 6px 14px rgba(0,0,0,.6);transform:perspective(400px) rotateX(6deg) scale(1.05)}
 .legends-world[data-lg-stage="celebrating"] .lw-fw.is-l1 i{animation:lg-fw 1.4s cubic-bezier(.15,.7,.3,1) var(--d) both}
 .legends-world[data-lg-stage="celebrating"] .lw-fw.is-l1:before{animation:lg-fw-core .9s ease-out var(--d) both}
 .legends-world:is([data-lg-level="2"],[data-lg-level="3"]) .lw-fw.is-l2:before{animation:lg-fw-core .9s ease-out var(--d) both}
@@ -409,27 +380,19 @@
   .legends-world .cab-chain{margin-bottom:8px}
   .legends-world .cab-burst i{width:6px;height:6px;margin:-3px}
   .legends-world .lw-city{height:64%;opacity:.75}
-  .legends-world .lw-fwy-sign.is-left,.legends-world .lw-fwy-sign.is-right{display:none}
-  .legends-world .lw-fwy-signs{justify-content:center}
   .legends-world .lw-beam.is-2,.legends-world .lw-beam.is-3,.legends-world .lw-beam.is-4,.legends-world .lw-beam.is-5,.legends-world .lw-embers i:nth-child(n+8),.legends-world .lw-smoke i:nth-child(n+4){display:none}
   .legends-world .lw-beam{width:14vw}
   .legends-world .lw-fw{--reach:56px}
-  .legends-world .lg-car{width:10px;height:3px;margin:-1.5px 0 0 -5px}
   /* On a phone the cabinet covers almost all of the backdrop, so its hidden moving parts are switched off. */
   .legends-world .lg-world :is(.lw-traffic,.lw-equalizer,.lw-shockwaves,.lw-lightning,.lw-crown-pillar,.lw-sky-beacon){display:none}
-  .legends-world .lw-fwy-lamps i:before{animation:none}
-  /* No streak stretch on hits: it repaints every car at once. */
-  .legends-world[data-lg-stage="celebrating"] .lg-car.is-tail:before{width:24px}
-  .legends-world[data-lg-stage="celebrating"] .lg-car.is-head:after{width:26px}
-  .legends-world[data-lg-stage="celebrating"] .lg-car.is-slab:before{width:34px}
 }
 
 /* ---- Reduced motion (OS setting or the in-game switch): stillness; the lighting states stay as plain fades ---- */
 @media(prefers-reduced-motion:reduce){
-  .legends-world :is(.mq-dusk,.mq-smoke i,.mq-embers i,.mq-title-sheen b,.mq-ribbon,.mq-crown,.mq-sparks i,.mq-frame-sheen b,.mq-neon,.cab-underglow,.cab-sheen,.cab-neon,.cab-corner,.cab-burst i,.mq-crown-glow,.spin-button:before,.ch-ribbon,.ch-crown,.cab-smoke i,.lw-glow,.lw-beam,.lw-smoke i,.lw-equalizer i,.lw-windows,.lw-fwy-lamps i:before){animation:none!important}
+  .legends-world :is(.mq-dusk,.mq-smoke i,.mq-embers i,.mq-title-sheen b,.mq-ribbon,.mq-crown,.mq-sparks i,.mq-frame-sheen b,.mq-neon,.cab-underglow,.cab-sheen,.cab-neon,.cab-corner,.cab-burst i,.mq-crown-glow,.spin-button:before,.ch-ribbon,.ch-crown,.cab-smoke i,.lw-glow,.lw-beam,.lw-smoke i,.lw-equalizer i,.lw-windows){animation:none!important}
   .legends-world :is(.lg-car,.mq-embers,.mq-sparks,.cab-burst,.lw-plane,.lw-chopper,.lw-embers,.lw-fireworks,.lw-shockwaves,.lw-lightning){display:none}
 }
-.legends-world.reduce-motion :is(.mq-dusk,.mq-smoke i,.mq-embers i,.mq-title-sheen b,.mq-ribbon,.mq-crown,.mq-sparks i,.mq-frame-sheen b,.mq-neon,.cab-underglow,.cab-sheen,.cab-neon,.cab-corner,.cab-burst i,.mq-crown-glow,.spin-button:before,.ch-ribbon,.ch-crown,.cab-smoke i,.lw-glow,.lw-beam,.lw-smoke i,.lw-equalizer i,.lw-windows,.lw-fwy-lamps i:before){animation:none!important}
+.legends-world.reduce-motion :is(.mq-dusk,.mq-smoke i,.mq-embers i,.mq-title-sheen b,.mq-ribbon,.mq-crown,.mq-sparks i,.mq-frame-sheen b,.mq-neon,.cab-underglow,.cab-sheen,.cab-neon,.cab-corner,.cab-burst i,.mq-crown-glow,.spin-button:before,.ch-ribbon,.ch-crown,.cab-smoke i,.lw-glow,.lw-beam,.lw-smoke i,.lw-equalizer i,.lw-windows){animation:none!important}
 .legends-world.reduce-motion :is(.lg-car,.mq-embers,.mq-sparks,.cab-burst,.lw-plane,.lw-chopper,.lw-embers,.lw-fireworks,.lw-shockwaves,.lw-lightning){display:none}
 
 /* Supreme Legendary: a Legend on every reel. No line is drawn for it; each of its six Legends wears a crown. */
