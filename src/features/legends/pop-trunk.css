@@ -29,27 +29,22 @@
 /* The stage keeps one size for the whole scene; the 3D car frames itself inside it. */
 .pt-stage{position:relative;flex:1 1 0;align-self:stretch;min-height:0;width:100%}
 .pt-fit{position:absolute;inset:0;z-index:1;container-type:size;pointer-events:none}
-/* The subs hit area follows the car: 15% of the stage below centre (less when the stage is narrower than the
-   car's frame), plus the stage's own --pt-sink, which lowers the car to the street on tall screens. */
-.pt-show button.pt-subs{--u:min(42.64cqh,35.91cqw);position:absolute;left:50%;top:calc(50% + min(15cqh,12.605cqw) + var(--pt-sink,0%));width:calc(var(--u)*1.5);height:calc(var(--u)*.52);min-height:44px;padding:0;transform:translate(-50%,-50%);background:none;border:0;border-radius:12px;pointer-events:auto;outline-offset:0}
+/* The subs hit area follows the car: the Fleetwood rig publishes where its speakers are on the stage. */
+.pt-show button.pt-subs{position:absolute;left:50%;top:var(--fw-center,62%);width:var(--fw-span,40%);height:var(--fw-height,20%);min-height:44px;padding:0;transform:translate(-50%,-50%);background:none;border:0;border-radius:12px;pointer-events:auto;outline-offset:0}
 .pt-show button.pt-subs:hover:not(:focus-visible){outline:0}
 .pt-show button.pt-subs:disabled{pointer-events:none;cursor:default}
-.pt-show .pt-flat button.pt-subs{--u:min(100cqw,166.7cqh);top:calc(50cqh + var(--u)*.064);width:calc(var(--u)*.6);height:calc(var(--u)*.17)}
-/* The stage's lower edge fades out so the car's ground shadow never ends in a hard line. */
-.pt-stage>canvas{-webkit-mask-image:linear-gradient(#000 90%,transparent);mask-image:linear-gradient(#000 90%,transparent)}
-/* Illustrated car, only when the 3D car cannot run. */
-.pt-car{position:absolute;inset:0;transform-origin:50% 92%;animation:pt-roll 2.05s cubic-bezier(.23,.83,.44,1) both}
-.pt-car>svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 20px 16px #07050999)}
-.pt-lid,.pt-closed{transform-origin:600px 306px}
-.pt-lid{animation:pt-hinge .7s 2.74s ease-out both}
-.pt-closed{animation:pt-unlatch .3s 2.5s ease-in both}
-.pt-ready .pt-closed{display:none}
-.pt-stop{animation:pt-brakes .45s 1.9s both}
-.pt-bass{transform-box:fill-box;transform-origin:center}
-.pt-thump .pt-bass{animation:pt-hit .34s cubic-bezier(.2,.8,.3,1)}
-.pt-thump .pt-car>svg{animation:pt-bounce .34s ease-out}
-.pt-late .pt-car,.pt-late .pt-lid,.pt-late .pt-stop{animation:none}
-.pt-late .pt-closed{display:none}
+/* Still Fleetwood, only when the 3D stage cannot run: the open-trunk plate at the stage's final framing, tires
+   on the same street line, with two speaker pulses over the woofers. --s is one plate pixel. */
+.pt-flat .pt-fit{--s:min(calc(100cqh/1118),calc(100cqw/1620));--fw-center:calc(94cqh - 398*var(--s));--fw-span:calc(701*var(--s));--fw-height:calc(256*var(--s))}
+.pt-car{position:absolute;left:50%;top:calc(94cqh - 1015*var(--s));width:calc(1536*var(--s));height:calc(1024*var(--s));margin-left:calc(-768*var(--s));transform-origin:50% 99%;animation:pt-roll .9s cubic-bezier(.23,.83,.44,1) both;filter:drop-shadow(0 calc(10*var(--s)) calc(14*var(--s)) #050308e6)}
+.pt-car>img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pt-car>i{position:absolute;left:36.13%;top:60.25%;width:13.3%;aspect-ratio:1;margin:-6.65% 0 0 -6.65%;border-radius:50%;background:radial-gradient(closest-side,#fff3dc59 0 22%,#d9a2521f 46%,#fff3dc47 74%,transparent 78%);opacity:0}
+.pt-car>i+i{left:63.61%}
+.pt-thump .pt-car>i{animation:pt-hit .34s cubic-bezier(.2,.8,.3,1)}
+.pt-thump .pt-car>img{animation:pt-bounce .34s ease-out}
+.pt-late .pt-car{animation:none}
+/* The stage's lower edge fades out below the tires so the car's ground shadow never ends in a hard line. */
+.pt-stage>canvas{-webkit-mask-image:linear-gradient(#000 95.5%,transparent);mask-image:linear-gradient(#000 95.5%,transparent)}
 .pt-host{flex:none;display:flex;align-items:center;justify-content:center;gap:12px;text-align:left;padding:4px 14px 4px 6px;background:linear-gradient(90deg,#0a0710f2,#160a12e0 80%,transparent);border-left:3px solid #c9a15a;transition:opacity .3s ease}
 .pt-show:not(.pt-ready) .pt-host{opacity:0}
 .pt-host strong{display:block;margin-top:3px;color:#fff6df;font:900 clamp(17px,min(5vw,3.2vh),32px)/1.15 system-ui;letter-spacing:-.03em;white-space:nowrap}
@@ -79,12 +74,8 @@
 .pt-result button.pt-back{color:#26130a;background:linear-gradient(#f6dc9a,#d9a252);border-color:#f6e5b8;box-shadow:0 3px #7a4a2a}
 @media(max-width:750px) and (min-height:501px){.pt-dusk{background:linear-gradient(#0a0710b3 0,#0a071033 calc(var(--pt-top) + 10cqh),#0a071000 calc(var(--pt-top) + 30cqh),#0a071000 calc(var(--pt-top) + 58cqh),#0a071059 calc(var(--pt-top) + 76cqh),#0a0710b8 calc(var(--pt-top) + 90cqh),#0a0710f2 calc(var(--pt-top) + 100cqh),#0a0710 calc(var(--pt-top) + 108cqh)),var(--pt-dusk) 50% calc(var(--pt-top) + 60cqh - 54.7vh)/auto 100vh no-repeat #0a0710}.pt-rack{width:min(94%,360px,46vh);grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 8px}.pt-host{gap:9px}.pt-host span{letter-spacing:.09em}.pt-host strong{font-size:clamp(16px,4.8vw,24px)}}
 @media(max-height:500px){.pt-show{--pt-top:5px}.pt-content{padding-bottom:8px;gap:4px}.pt-portrait{width:38px}.pt-host{padding:0 7px}.pt-host span{display:none}.pt-rack{width:min(96%,118vh);gap:5px}.pt-score small{font-size:9px}.pt-score b{font-size:18px}}
-@keyframes pt-roll{0%{opacity:0;transform:translate(-58%,-13%) scale(.35) rotate(-6deg)}60%{opacity:1;transform:translate(1%,1%) scale(1.035) rotate(1deg)}79%{transform:translateY(2%) scale(1,.95)}93%{transform:translateY(-1%) scale(.995,1.02)}100%{transform:none}}
-@keyframes pt-unlatch{0%{transform:scaleY(1);opacity:1;visibility:visible}99%{transform:scaleY(0);opacity:1;visibility:visible}100%{transform:scaleY(0);opacity:0;visibility:hidden}}
-@keyframes pt-hinge{0%{transform:scaleY(0)}62%{transform:scaleY(1.07)}84%{transform:scaleY(.97)}100%{transform:none}}
-@keyframes pt-brakes{0%{opacity:.22}45%{opacity:1}100%{opacity:.7}}
-@keyframes pt-hit{0%{transform:scale(1.34)}55%{transform:scale(.94)}100%{transform:none}}
-@keyframes pt-bounce{from{transform:translateY(-1.7%)}to{transform:none}}
+@keyframes pt-roll{0%{opacity:0;transform:translateY(3%) scale(.93)}70%{opacity:1;transform:translateY(-.6%) scale(1.01)}100%{transform:none}}
+@keyframes pt-hit{0%{opacity:1;transform:scale(1.2)}55%{opacity:.7;transform:scale(.95)}100%{opacity:0;transform:none}}
+@keyframes pt-bounce{from{transform:translateY(-.9%)}to{transform:none}}
 @keyframes pt-turn{from{transform:rotateX(-84deg)}to{transform:rotateX(0) translateY(-4%)}}
 .pt-still *{animation:none!important;transition:none!important}
-.pt-still .pt-closed{display:none}

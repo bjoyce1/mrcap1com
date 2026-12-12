@@ -1,5 +1,5 @@
 import dusk from '@/assets/southside-dusk.png.asset.json';
-import {slabArt} from './trunk-art';
+import still from './fleetwood-open.png';
 import {playTrunkBeat,trunkBeatQuarter,trunkBeatHits} from './trunk-beat';
 import {trunkSound,introHits,type BassHit} from './trunk-sound';
 import {loadTrunkSong,playTrunkSong,SONG_TITLE} from './trunk-song';
@@ -23,11 +23,14 @@ export function shuffleTapes(rng=Math.random){
  for(let i=5;i>0;i--){const j=Math.floor(rng()*(i+1));[tapes[i],tapes[j]]=[tapes[j],tapes[i]];}
  return tapes;
 }
-// The 3D car is a separate chunk, fetched while the 713 reels spin and again here if that did not happen.
+// The car stage is a separate chunk. It and the three Fleetwood plates are fetched and decoded while the 713
+// reels spin, and again here if that did not happen.
 let stageModule:Promise<typeof import('./slab-stage')>|undefined;
 const loadStage=()=>stageModule??=import('./slab-stage').catch(e=>{stageModule=undefined;throw e});
+let carReady:Promise<{stage:typeof import('./slab-stage');images:HTMLImageElement[]}>|undefined;
+const loadCar=()=>carReady??=loadStage().then(stage=>stage.preloadFleetwood().then(images=>({stage,images}))).catch(e=>{carReady=undefined;throw e});
 export function preloadTrunk(){
- void loadStage().catch(()=>{});
+ void loadCar().catch(()=>{});
  void loadTrunkSong().catch(()=>{}); // the real recording, ready for the trunk drop
  if(typeof Image!=='undefined'){const img=new Image();img.decoding='async';img.src=dusk.url}
 }
@@ -39,7 +42,7 @@ export function mountTrunk(root:HTMLElement,opts:Options){
  shell.style.setProperty('--pt-dusk','url("'+dusk.url+'")');
  const bag=shuffleTapes();
  shell.innerHTML='<div class="pt-content"><div class="pt-header"><div class="pt-score"><small>'+(opts.preview?'PREVIEW • ':'')+'713 BONUS</small><b>+'+opts.bonusXP.toLocaleString()+' XP</b></div><button class="pt-skip" type="button">Skip ››</button></div>'+
- '<div class="pt-stage"><div class="pt-scene"><div class="pt-dusk"></div></div><div class="pt-fit"><button class="pt-subs" type="button" aria-label="Hit the bass" disabled></button></div><p class="pt-now" hidden><i></i><i></i><i></i><small>NOW PLAYING</small><span>'+SONG_TITLE+'</span></p></div>'+
+ '<div class="pt-stage"><div class="pt-scene"><div class="pt-dusk"></div></div><div class="pt-fit"><div class="pt-car" hidden><img src="'+still+'" alt="" draggable="false"><i></i><i></i></div><button class="pt-subs" type="button" aria-label="Hit the bass" disabled></button></div><p class="pt-now" hidden><i></i><i></i><i></i><small>NOW PLAYING</small><span>'+SONG_TITLE+'</span></p></div>'+
  '<div class="pt-host"><div class="pt-portrait"></div><div aria-live="polite"><span>MR. CAP &nbsp; / &nbsp; TAP THE SUBS FOR BASS</span><strong>Find a matching pair</strong></div></div>'+
  '<div class="pt-tray"><div class="pt-rack">'+bag.map((_,i)=>'<button type="button" class="pt-tape" aria-label="Flip tape '+(i+1)+'"><span class="pt-paper">SIDE A &nbsp; • &nbsp; 0'+(i+1)+'</span><span class="pt-hole"><i></i><b></b><i></i></span><small>SPC &nbsp; C–60</small></button>').join('')+'</div>'+
  '<div class="pt-result" hidden><button class="pt-play" type="button">Replay beat</button><button class="pt-back" type="button">Back to reels</button></div></div></div>';
@@ -126,7 +129,7 @@ export function mountTrunk(root:HTMLElement,opts:Options){
  function ready(){
   if(isReady||done)return;isReady=true;lock=false;
   shell.classList.add('pt-ready');subs.disabled=false;pose();
-  // The recording normally started at the drop; this covers reduced motion and the illustrated car.
+  // The recording normally started at the drop; this covers reduced motion and the still Fleetwood.
   if(song==='none'){kit()?.intro();plan(introHits())}else startSong();
  }
  function cue(name:Cue){
@@ -137,20 +140,20 @@ export function mountTrunk(root:HTMLElement,opts:Options){
   if(name==='roll')k.roll();else if(name==='lock')k.brake();else if(name==='latch')k.latch();
   else if(name==='drop')k.thump(1.15);else if(song==='none')k.thump(.9,0,41);
  }
- // Without WebGL the illustrated car stands in, on the same cue times.
+ // Without WebGL the open-trunk Fleetwood plate stands in, on the same cue times, with CSS speaker pulses.
  function fallback(){
   if(done||flat)return;slab=null;flat=true;
   const late=isReady||stage.classList.contains('pt-live');
   stage.classList.remove('pt-live');stage.classList.add('pt-flat');if(late)stage.classList.add('pt-late');
-  const car=document.createElement('div');car.className='pt-car';car.innerHTML=slabArt;stage.append(car);
+  find('car').hidden=false;
   if(reduced||late)ready();
   else for(const [sec,name] of CUES)later(sec*1000,()=>{if(name==='drop'||name==='answer')bump(1);cue(name)});
  }
- loadStage().then(m=>{
+ loadCar().then(({stage:m,images})=>{
   if(done)return;
-  try{slab=m.mountSlab(stage,{reduced,onCue:cue,onFailure:()=>{slab=null;fallback()}});stage.classList.add('pt-live')}
-  catch(error){console.warn('713 trunk: 3D car unavailable, using the illustrated car',error);fallback()}
- },()=>fallback());
+  try{slab=m.mountSlab(stage,{reduced,images,onCue:cue,onFailure:()=>{slab=null;fallback()}});stage.classList.add('pt-live')}
+  catch(error){console.warn('713 trunk: 3D car unavailable, using the still Fleetwood',error);fallback()}
+ },error=>{console.warn('713 trunk: 3D car unavailable, using the still Fleetwood',error);fallback()});
  function clear(){
   if(done)return;done=true;
   songRun++;stopPose();stopMusic();sound?.stop();sound=null;slab?.dispose();slab=null;

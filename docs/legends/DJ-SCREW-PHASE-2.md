@@ -12,7 +12,7 @@ This is the unmerged signature-moves draft only. No backend changes, spin reques
 
 ## 713 Pop the Trunk (phase 2, delivered)
 
-- `trunk-art.ts`, `pop-trunk.ts`, `pop-trunk.css`: owner-supplied scene, applied unchanged.
+- `fleetwood.ts` with its three plates, `slab-stage.ts`, `pop-trunk.ts`, `pop-trunk.css`: the 713 scene; the car rig and plates are owner-supplied.
 - `trunk-show.ts`: `openTrunk` is the single entry for the game and the preview. It mounts the modal on the body, passes the shared audio context only while the sound switch is on, and sends `lg-music-duck` so game.ts lowers and restores the win song and the Screw song.
 - `game.ts`: after HitShow and BigWin, a confirmed bonus of three or more 713s opens the scene once; its completion then starts Screw Time when that also qualifies. A spin counter, account and unmount guards void a late scene. Spin presses are ignored while it is open.
 - `signature-demo.ts` and `signature-fixtures.ts`: the 713 Pop the Trunk button spins the supplied board (one 300 XP bonus) on the temporary reels, then opens the scene with preview on, which stays until Skip, Escape or Back to reels.

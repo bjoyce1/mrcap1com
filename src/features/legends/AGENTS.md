@@ -1,3 +1,3 @@
 # src/features/legends
-- The 713 scene keeps the supplied slab-model.ts and slab-stage.ts as owner source: the stage owns the single portrait fit (--pt-sink), pop-trunk follows it and schedules stage kicks from the same hit lists as the audio; the illustrated car is the WebGL fallback only.
+- The 713 car is the owner-supplied fleetwood.ts rig over three owner PNG plates kept beside it (never regenerated); slab-stage.ts keeps the clock, cues and speaker pulses, the rig owns the camera and publishes --fw-center/--fw-span/--fw-height for the subs button, and the open plate with CSS pulses is the no-WebGL fallback, so one car look serves every path.
 - The 713 scene's music is the existing 30 second Great Day preview excerpt via trunk-song.ts, played as recorded; speaker kicks come from its decoded low end, and the synthesized bar and loops run only when it cannot load, so no second beat competes with the recording.

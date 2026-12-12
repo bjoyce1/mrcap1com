@@ -1,0 +1,181 @@
+// 713 photo-calibrated Fleetwood rig. Use this in the existing scene clock.
+// The cut between focal lengths is at the brake cue. All panel UV coordinates
+// refer to the three matching 1536 x 1024 transparent automotive plates.
+import * as T from 'three';
+import heroURL from './fleetwood-hero.png';
+import openURL from './fleetwood-open.png';
+import closedURL from './fleetwood-closed.png';
+
+export const fleetwoodStill=openURL;
+type Plate=[number,number,number,number];
+const W=1536,H=1024,F=7650;
+const {sin,cos,exp,PI}=Math;
+const ease=(t:number,a:number,b:number)=>T.MathUtils.smoothstep(t,a,b);
+const mix=T.MathUtils.lerp;
+let warming:Promise<HTMLImageElement[]>|undefined;
+export function preloadFleetwood(){
+ return warming??=Promise.all([heroURL,closedURL,openURL].map(url=>{
+  const image=new Image();image.decoding='async';image.src=url;
+  return image.decode().then(()=>image);
+ })).catch(e=>{warming=undefined;throw e});
+}
+const place=(p:T.Object3D,x=0,y=0,z=0)=>{const g=new T.Group();g.position.set(x,y,z);p.add(g);return g};
+function make<TG extends T.BufferGeometry,TM extends T.Material>(p:T.Object3D,g:TG,m:TM,x=0,y=0,z=0){
+ const o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o;
+}
+function paint(tex:T.Texture){return new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,alphaTest:.44,toneMapped:false})}
+function dye(color:string){return new T.MeshBasicMaterial({color,side:T.DoubleSide,toneMapped:false})}
+function surface(p:T.Object3D,material:T.MeshBasicMaterial,rect:Plate,z:number){
+ const [x,y,r,b]=rect;
+ const geo=new T.PlaneGeometry(r-x,b-y);
+ const uv=geo.getAttribute('uv');
+ for(let i=0;i<4;i++)uv.setXY(i,(x+uv.getX(i)*(r-x))/W,1-(b-uv.getY(i)*(b-y))/H);
+ return make(p,geo,material,(x+r-W)/2,(H-y-b)/2,z);
+}
+function oval(p:T.Object3D,c:string,x:number,y:number,z:number,w:number,h:number,alpha:number){
+ const pixels=new Uint8Array(96*96*4);
+ for(let j=0;j<96;j++)for(let i=0;i<96;i++){
+  const a=1-((i-47.5)/47.5)**2-((j-47.5)/47.5)**2,k=(j*96+i)*4;
+  pixels[k]=pixels[k+1]=pixels[k+2]=255;pixels[k+3]=255*Math.max(0,a)**2;
+ }
+ const map=new T.DataTexture(pixels,96,96);map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true;
+ const m=new T.MeshBasicMaterial({color:c,map,transparent:true,opacity:alpha,depthWrite:false,toneMapped:false});
+ return make(p,new T.PlaneGeometry(w,h),m,x-W/2,H/2-y,z);
+}
+function cone(p:T.Object3D,map:T.Texture,cx:number){
+ const cy=617;
+ // Outer rubber stays clamped. Cone wall, dust cap and flexible surround
+ // have separate radii and axial displacement. Use the original fabric grain.
+ const profile=[
+  [0,35,1,0],[19,32,1,1],[43,23,1,5],[51,14,1,9],[53,9,1,10],
+  [59,10,.985,11],[77,15,.92,12],[95,22,.78,10],[99,25,.7,9],
+  [105,33,.5,7],[111,34,.35,5],[117,31,.12,2],[121,24,0,0],[123,16,0,0]
+ ];
+ const n=80,stride=n+1,len=profile.length*stride;
+ const geo=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(len*3),3);
+ const uv=new T.BufferAttribute(new Float32Array(len*2),2),colors=new T.BufferAttribute(new Float32Array(len*3),3);
+ const indices:number[]=[],c:number[]=[],s:number[]=[];
+ for(let i=0;i<=n;i++){c.push(cos(i*2*PI/n));s.push(sin(i*2*PI/n))}
+ profile.forEach(([r],j)=>{
+  for(let i=0;i<=n;i++){
+   const k=j*stride+i;uv.setXY(k,(cx+r*c[i])/W,1-(cy-r*s[i])/H);
+   if(i<n&&j)indices.push(k-stride,k,k+1,k+1,k-stride+1,k-stride);
+  }
+ });
+ pos.setUsage(T.DynamicDrawUsage);colors.setUsage(T.DynamicDrawUsage);
+ geo.setAttribute('position',pos);geo.setAttribute('uv',uv);geo.setAttribute('color',colors);geo.setIndex(indices);
+ const m=paint(map);m.vertexColors=true;
+ const o=make(p,geo,m,cx-W/2,H/2-cy,10);o.frustumCulled=false;
+ return (a:number,v:number)=>{
+  const excursion=Math.min(1.25,Math.max(0,a+.18*v));
+  profile.forEach(([r,z,kick,flex],j)=>{
+   const rad=r+flex*excursion;
+   for(let i=0;i<=n;i++){
+    const k=j*stride+i;
+    pos.setXYZ(k,rad*c[i],Math.max(-121,rad*s[i]),z+kick*(62*excursion+v*8));
+    const spec=(.72+.22*c[i]+.29*s[i])*(j===7||j===4?1.65:.67);
+    const light=1+excursion*kick*spec;
+    colors.setXYZ(k,light,light*.991,light+.11*excursion);
+   }
+  });
+  pos.needsUpdate=colors.needsUpdate=true;
+ };
+}
+
+export function buildFleetwood(scene:T.Scene,camera:T.PerspectiveCamera,host:HTMLElement,images:HTMLImageElement[]){
+ const [hero,closed,open]=images.map(im=>{
+  const map=new T.Texture(im);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.needsUpdate=true;return map;
+ });
+ const lead=place(scene),rear=place(scene);
+ oval(lead,'#08050e',772,705,-11,1880,360,.95);
+ oval(lead,'#06040c',597,831,-3,563,78,.98);
+ oval(lead,'#06040c',140,620,-3,310,53,.94);
+ surface(lead,paint(hero),[0,0,W,H],0);
+ const glint=oval(lead,'#fff5dc',453,691,8,41,39,0);
+ const sun=oval(lead,'#ffb269',295,484,8,220,9,0);
+ // The body plate is a flat picture of a deep car: its cabin has to sit behind the raised lid, whose hinge is 388
+ // back. The plate and its ground shadows are set behind the hinge and enlarged by the same ratio, so they
+ // project exactly where they did and the open lid, sign and struts draw in front of the rear glass.
+ const BACK=400,back=place(rear,0,0,-BACK);back.scale.set((F+BACK)/F,(F+BACK)/F,1);
+ oval(back,'#05030c',768,974,-14,1560,179,.97);
+ for(const x of [300,1236])oval(back,'#05030b',x,1012,-8,520,64,.95);
+ // The matched body and rear glass remain stationary under the lid assembly.
+ surface(back,paint(closed),[0,0,W,H],-4);
+ const rack=surface(rear,paint(open),[307,427,1225,790],1);
+ const inside=place(rear);const left=cone(inside,open,555),right=cone(inside,open,977);
+ const brake=[269,1266].map(x=>{
+  const lens=oval(rear,'#ff4732',x,610,12,68,259,0);
+  const road=oval(back,'#de1a3c',x,1001,-6,211,156,0);
+  lens.material.blending=road.material.blending=T.AdditiveBlending;
+  return {lens,road};
+ });
+ const leds=Array.from({length:13},(_,i)=>make(inside,new T.BoxGeometry(4.3,1,2),dye(i%4===0?'#ff7336':'#ffd37c'),(i-6)*6,-150,9));
+ const hinge=place(rear,0,91,-388);
+ // Outside skin on the vertical return. The quilted interior runs along
+ // the underside of the deck at 90 degrees and pivots into view.
+ const fascia=surface(hinge,paint(closed),[310,414,1226,789],399);
+ fascia.position.y-=91;
+ const deck=surface(hinge,paint(open),[329,9,1207,433],198);
+ deck.rotation.x=PI/2;deck.position.y=-8;
+ const lining=dye('#280e2d'),edge=dye('#662473');
+ make(hinge,new T.BoxGeometry(904,7,399),lining,0,-2,198);
+ make(hinge,new T.BoxGeometry(909,364,6),lining,0,-179,393);
+ make(hinge,new T.BoxGeometry(909,6,8),edge,0,-359,390);
+ const arms=[-1,1].map(s=>{
+   const base=new T.Vector3(s*382,7,8);
+   const arm=make(inside,new T.CylinderGeometry(3.3,4.1,1,14),dye('#e4d7c8'));
+   const sleeve=make(inside,new T.CylinderGeometry(4.7,5.2,1,14),dye('#535066'));
+   return (angle:number)=>{
+     const top=new T.Vector3(s*379,-10,128).applyAxisAngle(new T.Vector3(1,0,0),angle).add(hinge.position);
+     const axis=top.sub(base),length=axis.length();axis.normalize();
+     for(const [o,l] of [[arm,length],[sleeve,length*.42]] as const){
+       o.scale.y=l;o.position.copy(base).addScaledVector(axis,l*.5);
+       o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),axis);
+     }
+   }
+ });
+ const up=new T.Vector3(0,1,0);
+ return (time:number,bass:number,vibe:number,braking:number,reduced:boolean)=>{
+  const t=reduced?8:time;const a=reduced?0:Math.min(1.18,bass);
+  const opening=ease(t,2.67,3.436);
+  const latch=t>3.4&&!reduced ? .028*sin(19*(t-3.4))*exp(-4.5*(t-3.4)):0;
+  const isHero=t<2.068;lead.visible=isHero;rear.visible=!isHero;
+
+  rack.visible=opening>.001;inside.visible=opening>.245;
+  hinge.rotation.x=-PI*.5*(opening+latch)+vibe*.003;
+  // Fade the inlay up as the switch on the hinge closes.
+  deck.material.color.setScalar(.24+.76*ease(t,3.17,3.43)+a*.14);
+  for(const f of arms)f(hinge.rotation.x);
+  for(const {lens,road} of brake){lens.material.opacity=.08+.64*braking+.092*a;road.material.opacity=.05+.26*braking+.071*a}
+  const activity=.5+.5*sin(t*12);
+  if(inside.visible){
+   left(a,vibe);right(a,vibe);
+   leds.forEach((o,i)=>{
+    const h=2+Math.min(62,a*(26+21*(.5+.5*cos(i*1.91+t*8))+14*activity));
+    o.scale.y=h;o.position.y=-160+h/2;
+   });
+  }
+  const aspect=Math.max(.19,camera.aspect);
+  const dolly=ease(t,.095,1.48);
+  const finalH=Math.max(1118,1620/aspect);
+  const wide=Math.max(846,1670/aspect),close=Math.max(462,717/aspect);
+  const height=isHero?mix(close,wide,dolly):finalH*(1+.049*(1-ease(t,2.07,3.35))-.022*a);
+  const px=isHero?mix(-205,0,dolly):0;
+  const floorY=isHero?338:503;
+  const down=(isHero ? .897:.94)-.5-floorY/height;
+  const jolt=reduced?0:vibe*1.8;
+  camera.up.copy(up);camera.position.set(px,0,F);camera.lookAt(px,0,0);
+  camera.fov=2*Math.atan(height/(2*F))*180/PI;camera.near=F-1000;camera.far=F+1300; // a tight depth range: the lid's skin, lining and sign sit only a few units apart
+  camera.updateProjectionMatrix();camera.projectionMatrix.elements[9]+=2*(down+jolt/height);
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  glint.material.opacity=.9*exp(-(((t-.49)/.088)**2));
+  sun.material.opacity=.45*sin(PI*dolly);sun.position.x=mix(-620,-350,dolly);
+
+  rear.position.y=jolt;
+  const center=.5+down+105/height;
+  host.style.setProperty('--pt-sink',((down)*100).toFixed(3)+'%');
+  host.style.setProperty('--fw-center',(center*100).toFixed(3)+'%');
+  host.style.setProperty('--fw-span',((701/height)*host.clientHeight).toFixed(1)+'px');
+  host.style.setProperty('--fw-height',((256/height)*host.clientHeight).toFixed(1)+'px');
+ };
+}
