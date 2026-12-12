@@ -1,178 +1,356 @@
 import { wheelArt } from './wheel-art';
-import { DEMO_WEDGES, landingAngle, pickWedge, prizeLabel, recordDemoPrize, wedgeAtPointer } from './wheel-prizes';
+import { DEMO_WEDGES, pickWedge, prizeLabel, recordDemoPrize, wedgeAtPointer } from './wheel-prizes';
 import { prepareReactions } from './wheel-reactions';
 import type { WheelTicket } from './wheel-rule';
 import type { SynthSound } from './motion';
-import { tally } from './hits';
+import { ARRIVE_SECONDS, ROCK_SECONDS, SPIN_SECONDS, arriveDeg, crossings, easeOutBack, easeOutCubic, flipperDeg, project, rotorDeg, settleRock, spinCamera, spinTurns } from './wheel-motion';
 import './breakthrough-wheel.css';
 
-type Options={ticket:WheelTicket;reduced:boolean;sound:SynthSound;onDone:()=>void;index?:number};
+// The nine layers exported from the promo renderer, used exactly as supplied. Rotor and frame share one square plane.
+const DIR = '/games/spc-legends/wheel/';
+const ART = { rotor: 'spc-rotor', frame: 'spc-frame', hub: 'spc-hub', flipper: 'spc-flipper', night: 'spc-night', lp: 'spc-gold-lp', breakthrough: 'spc-breakthrough', bonus: 'spc-bonus', spin: 'spc-spin-it' } as const;
+type ArtKey = keyof typeof ART;
+const url = (key: ArtKey) => DIR + ART[key] + '.webp';
+const LOGO = '/games/spc-legends/ui/wordmark.webp', PERSPECTIVE = 2.15;
+let artState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle', artReady: Promise<boolean> = Promise.resolve(false);
+const artImages = {} as Record<ArtKey, HTMLImageElement>;
+/** Fetches and decodes the wheel layers off the main path. Never awaited by a spin; a failure falls back to the drawn wheel. */
+export function warmWheelArt() {
+  if (typeof Image === 'undefined' || artState === 'loading' || artState === 'ready') return artReady;
+  artState = 'loading';
+  artReady = Promise.all((Object.keys(ART) as ArtKey[]).map((key) => {
+    const img = artImages[key] = new Image(); img.decoding = 'async'; img.src = url(key);
+    return typeof img.decode === 'function' ? img.decode() : new Promise<void>((ok, no) => { img.onload = () => ok(); img.onerror = () => no(new Error(key)); });
+  })).then(() => { artState = 'ready'; return true; }, () => { artState = 'failed'; return false; });
+  return artReady;
+}
+if (typeof window !== 'undefined' && typeof Image !== 'undefined' && import.meta.env?.MODE !== 'test') window.setTimeout(() => { void warmWheelArt(); }, 3200);
+
+type Options = { ticket: WheelTicket; reduced: boolean; sound: SynthSound; onDone: () => void; index?: number };
+type Phase = 'reaction' | 'arrive' | 'ready' | 'spinning' | 'result';
+type Shard = { img: HTMLImageElement; sx: number; sy: number; sw: number; sh: number; w: number; h: number; poly: number[][]; ox: number; oy: number; x: number; y: number; vx: number; vy: number; z: number; vz: number; rz: number; vrz: number; rx: number; vrx: number; ry: number; vry: number };
+type Spark = { x: number; y: number; vx: number; vy: number; life: number; age: number; r: number };
+type Disc = { x: number; y: number; vx: number; vy: number; r: number; turn: number; vturn: number; flip: number; vflip: number; wait: number };
+// Timeline of the hit, in milliseconds: tracer through the records, cracks, a held breath, then one impact.
+const TRACE_AT = 90, TRACE_MS = 330, CRACK_AT = 430, CRACK_MS = 360, PAUSE_AT = 900, BREAK_AT = 1070;
+const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+const SVG = 'http://www.w3.org/2000/svg';
+
 /** One presentation. Its only reward writer is recordDemoPrize, a separate in-memory demonstration ledger.
  * Account award consumption deliberately stays unimplemented until server economics are commissioned. */
-export function openWheel(root:HTMLElement,board:HTMLElement,options:Options){
-  const {ticket,reduced,sound,onDone}=options;
-  let closed=false,frame=0,clock=0,previous=0,phase:'reaction'|'impact'|'ready'|'spinning'|'result'='reaction';
-  let angle=0,lastPeg=0,spinTime=0,result=false,recover=0;
-  let reactions:Awaited<ReturnType<typeof prepareReactions>>|undefined;
-  const animations:Animation[]=[],original=new Map<HTMLElement,string>();
-  const focus=document.activeElement as HTMLElement|null;
-  const node=document.createElement('div');node.className='bw-stage'+(reduced?' bw-reduced':'');
-  node.setAttribute('role','region');node.setAttribute('aria-label','Breakthrough Bonus Wheel demonstration');
-  const hole=document.createElement('div');hole.className='bw-hole';
-  const veil=document.createElement('div');veil.className='bw-veil';
-  const shards=document.createElement('div');shards.className='bw-fragments';
-  const cracks=document.createElementNS('http://www.w3.org/2000/svg','svg');cracks.classList.add('bw-cracks');cracks.setAttribute('viewBox','0 0 600 300');cracks.setAttribute('preserveAspectRatio','none');
-  cracks.innerHTML='<path d="M300 145 L270 122 L255 130 L220 89 L185 96 L151 50 M220 89 L235 42 L217 9 M270 122 L201 148 L176 139 L125 164 L89 151 L12 174 M300 145 L330 110 L346 114 L371 64 L420 50 L433 15 M371 64 L364 18 M300 145 L365 152 L383 137 L432 160 L470 139 L517 151 L596 110 M432 160 L446 192 L482 211 L469 263 M300 145 L280 180 L296 211 L254 245 L246 294 M280 180 L220 204 L188 189 L135 230 L143 274" fill="none" stroke="#0a040d" stroke-width="4"/><path d="M300 145 L270 122 L255 130 L220 89 L185 96 L151 50 M220 89 L235 42 L217 9 M270 122 L201 148 L176 139 L125 164 L89 151 L12 174 M300 145 L330 110 L346 114 L371 64 L420 50 L433 15 M300 145 L365 152 L383 137 L432 160 L470 139 L517 151 L596 110 M432 160 L446 192 L482 211 L469 263 M300 145 L280 180 L296 211 L254 245 L246 294 M280 180 L220 204 L188 189 L135 230 L143 274" fill="none" stroke="#e8cb9c" stroke-width=".65"/>';
-  const console=document.createElement('div');console.className='bw-console';console.dataset.phase='reaction';
-  console.innerHTML='<h3 class="bw-title"><span class="bw-kicker">SPC LEGENDS · DEMONSTRATION</span>BREAKTHROUGH BONUS</h3><div class="bw-rim"><div class="bw-disc">'+wheelArt()+'</div><span class="bw-prize" aria-hidden="true" hidden></span><span class="bw-pointer"><svg viewBox="0 0 40 70"><path d="M5 5 Q20 -1 35 5 L32 28 L20 65 L8 28 Z" fill="#d5b274" stroke="#332230" stroke-width="2"/><path d="M10 8 L30 8 L27 27 L20 48 L13 27 Z" fill="#f0e9ee"/><circle cx="20" cy="15" r="5" fill="#56355a"/></svg></span><button class="bw-hub" type="button" aria-label="Spin demonstration wheel"></button></div><div class="bw-caption"><span class="bw-message" role="status" aria-live="polite">Pressure building beneath the records...</span><div class="bw-actions"><button type="button" class="bw-spin" disabled>SPIN</button><button type="button" class="bw-skip">Skip wheel</button></div><small class="bw-note">Demo prizes only. Account XP and spins stay unchanged.</small></div>';
-  const pulse=document.createElement('i');pulse.className='bw-pulse';
-  node.append(hole,veil,console,cracks,pulse,shards);board.append(node);board.classList.add('bw-wheel-open');root.classList.add('bw-active');
-  // The wheel owns input. Every part of the cabinet beside the board's own branch is made inert (the regular spin
-  // button, HUD and links cannot be focused, clicked or reached by a hotkey) and that branch is raised, so the wheel
-  // and its shadow paint above the game controls wherever the page is scrolled. The preview panel keeps its Stop.
-  const lifted:HTMLElement[]=[],locked:HTMLElement[]=[];
-  for(let el:HTMLElement|null=board;el&&el!==root;el=el.parentElement){
-    el.classList.add('bw-lift');lifted.push(el);
-    for(const other of Array.from(el.parentElement?.children??[])){
-      if(other===el||!(other instanceof HTMLElement)||other.inert||other.classList.contains('lg-try-moves'))continue;
-      other.inert=true;locked.push(other);
-    }
+export function openWheel(root: HTMLElement, board: HTMLElement, options: Options) {
+  const { ticket, reduced, sound, onDone } = options;
+  void warmWheelArt();
+  const doc = board.ownerDocument, win = doc.defaultView ?? window;
+  let closed = false, frame = 0, phase: Phase = 'reaction', result = false, dressed = false, fallback = false;
+  let t0 = 0, tBreak = 0, tSpin = 0, previous = 0, pegs = 0, lastClick = -1, lastTurns = 0, arrivePeg = 10;
+  let W = 1, H = 1, d = 300, cx = 0, cy = 0, safeTop = 10, ox = 0, oy = 0, dpr = 1;
+  let reactions: Awaited<ReturnType<typeof prepareReactions>> | undefined;
+  const animations: Animation[] = [], timers: number[] = [], original = new Map<HTMLElement, string>();
+  const shards: Shard[] = [], sparks: Spark[] = [], records: Disc[] = [];
+  const focusBack = doc.activeElement instanceof HTMLElement ? doc.activeElement : null;
+  // The chosen wedge is fixed once, before movement, and never rerolled by skip or rapid taps. The prize list is in
+  // the same clockwise order as the painted rotor, so the chosen index is also the wedge that stops under the pointer.
+  const seed = options.index ?? crypto.getRandomValues(new Uint32Array(1))[0], index = pickWedge(seed);
+
+  const stage = doc.createElement('div');
+  stage.className = 'bw-stage' + (reduced ? ' bw-reduced' : ''); stage.dataset.phase = 'reaction'; stage.tabIndex = -1;
+  stage.setAttribute('role', 'dialog'); stage.setAttribute('aria-modal', 'true'); stage.setAttribute('aria-label', 'Breakthrough Bonus Wheel demonstration');
+  stage.innerHTML = '<div class="bw-sky"><i class="bw-night"></i><i class="bw-mist is-a"></i><i class="bw-mist is-b"></i><i class="bw-beam is-a"></i><i class="bw-beam is-b"></i><i class="bw-dust is-a"></i><i class="bw-dust is-b"></i></div>'
+    + '<svg class="bw-cracks" aria-hidden="true"></svg><i class="bw-pulse"></i>'
+    + `<div class="bw-brand" aria-hidden="true"><img src="${LOGO}" alt="" decoding="async"><span>Demo spin</span></div>`
+    + '<h2 class="bw-title"><span class="bw-word is-a"></span><span class="bw-word is-b"></span></h2>'
+    + '<div class="bw-rigbox"><div class="bw-rig"><i class="bw-shadow"></i><i class="bw-rail"></i>' + [4, 3, 2, 1].map((k) => `<i class="bw-barrel" style="--k:${k}"></i>`).join('')
+    + '<div class="bw-rotor"></div><i class="bw-win"></i><div class="bw-fixed"></div>'
+    + '<div class="bw-lamps" aria-hidden="true">' + Array.from({ length: 32 }, (_, k) => { const a = k * 11.25 * Math.PI / 180; return `<i style="left:${(50 + 43.98 * Math.sin(a)).toFixed(3)}%;top:${(50 - 43.98 * Math.cos(a)).toFixed(3)}%;--n:${k}"></i>`; }).join('') + '</div>'
+    + '<button class="bw-hub" type="button" aria-label="Spin the demonstration wheel" disabled></button><span class="bw-flipper" aria-hidden="true"></span></div></div>'
+    + '<canvas class="bw-fx" aria-hidden="true"></canvas>'
+    + '<div class="bw-prize" hidden><b class="bw-amount"></b><span class="bw-kind"></span><small>Demo result</small></div>'
+    + '<div class="bw-go"><i class="bw-chev is-l" aria-hidden="true"><b></b><b></b><b></b></i><button type="button" class="bw-spin" aria-label="Spin it" disabled></button><i class="bw-chev is-r" aria-hidden="true"><b></b><b></b><b></b></i></div>'
+    + '<div class="bw-controls"><span class="bw-message" role="status" aria-live="polite">Pressure building beneath the records.</span>'
+    + '<div class="bw-actions"><button type="button" class="bw-back" hidden>Back to reels</button><button type="button" class="bw-skip">Skip wheel</button></div>'
+    + '<small class="bw-note">Demo prizes only. Account XP and spins stay unchanged.</small></div>';
+  const q = <T extends Element>(s: string) => stage.querySelector<T>(s)!;
+  const rigbox = q<HTMLElement>('.bw-rigbox'), rig = q<HTMLElement>('.bw-rig'), rotor = q<HTMLElement>('.bw-rotor'), fixed = q<HTMLElement>('.bw-fixed'), flipper = q<HTMLElement>('.bw-flipper');
+  const hub = q<HTMLButtonElement>('.bw-hub'), spin = q<HTMLButtonElement>('.bw-spin'), skip = q<HTMLButtonElement>('.bw-skip'), back = q<HTMLButtonElement>('.bw-back');
+  const message = q<HTMLElement>('.bw-message'), prize = q<HTMLElement>('.bw-prize'), cracks = q<SVGSVGElement>('.bw-cracks'), pulse = q<HTMLElement>('.bw-pulse');
+  const fx = q<HTMLCanvasElement>('.bw-fx'), ctx = fx.getContext('2d'), words = Array.from(stage.querySelectorAll<HTMLElement>('.bw-word'));
+  // Above the page on the fullscreen element when there is one, otherwise on body: clear of every transformed parent.
+  (doc.fullscreenElement ?? doc.body).append(stage);
+  board.classList.add('bw-wheel-open'); root.classList.add('bw-active');
+  // The wheel owns input: every part of the cabinet beside the board's own branch is inert underneath the scene.
+  const locked: HTMLElement[] = [];
+  for (let el: HTMLElement | null = board; el && el !== root; el = el.parentElement) for (const other of Array.from(el.parentElement?.children ?? [])) {
+    if (other === el || !(other instanceof HTMLElement) || other.inert) continue;
+    other.inert = true; locked.push(other);
   }
-  const disc=console.querySelector<HTMLElement>('.bw-disc')!,rim=console.querySelector<HTMLElement>('.bw-rim')!,message=console.querySelector<HTMLElement>('.bw-message')!;
-  const prize=console.querySelector<HTMLElement>('.bw-prize')!;
-  const spin=console.querySelector<HTMLButtonElement>('.bw-spin')!,hub=console.querySelector<HTMLButtonElement>('.bw-hub')!,skip=console.querySelector<HTMLButtonElement>('.bw-skip')!,pointer=console.querySelector<HTMLElement>('.bw-pointer')!;
-  hub.disabled=true;
-  // The chosen wedge is fixed once, before movement, and never rerolled by skip or rapid taps.
-  const seed=options.index??crypto.getRandomValues(new Uint32Array(1))[0],index=pickWedge(seed),end=landingAngle(index);
-  function measure(){
-    if(closed)return;
-    const b=board.getBoundingClientRect();
-    let top=12,bottom=innerHeight-12;
-    for(const y of [1,innerHeight-2])for(let el=document.elementFromPoint(innerWidth/2,y);el&&el!==document.body;el=el.parentElement){
-      if(root.contains(el))break;
-      if(['fixed','sticky'].includes(getComputedStyle(el).position)){const r=el.getBoundingClientRect();if(y===1)top=Math.max(top,r.bottom+10);else bottom=Math.min(bottom,r.top-10);break;}
+  const tiles = ticket.hit.cells.map((key) => board.querySelector<HTMLElement>(`.reels [data-cell="${key}"]`)).filter((t): t is HTMLElement => !!t);
+  const later = (ms: number, fn: () => void) => { timers.push(win.setTimeout(() => { if (!closed) fn(); }, ms)); };
+  const run = (el: Element, frames: Keyframe[], opts: KeyframeAnimationOptions) => { if (typeof el.animate !== 'function') return null; const a = el.animate(frames, opts); animations.push(a); a.finished?.catch(() => {}); return a; };
+
+  /** Puts the supplied layers on the rig, or the drawn wheel when any of them could not be decoded. */
+  function dress() {
+    if (dressed) return; dressed = true; fallback = artState !== 'ready';
+    stage.classList.toggle('bw-fallback', fallback);
+    if (fallback) {
+      rotor.innerHTML = wheelArt();
+      flipper.innerHTML = '<svg viewBox="0 0 40 70"><path d="M5 5 Q20 -1 35 5 L32 28 L20 65 L8 28 Z" fill="#d5b274" stroke="#332230" stroke-width="2"/><circle cx="20" cy="15" r="5" fill="#56355a"/></svg>';
+      words[0].textContent = 'BREAKTHROUGH'; words[1].textContent = 'BONUS'; spin.textContent = 'SPIN IT';
+      return;
     }
-    const size=Math.max(150,Math.min(b.width*.97,400,(bottom-top-185)));
-    console.style.setProperty('--bw-size',size+'px');
-    const height=console.getBoundingClientRect().height||size+185;
-    const centre=Math.max(top+height/2,Math.min(bottom-height/2,b.top+b.height/2));
-    console.style.top=(centre-b.top)+'px';
+    const img = (key: ArtKey, alt = '') => `<img src="${url(key)}" alt="${alt}" draggable="false">`;
+    rotor.innerHTML = img('rotor'); fixed.innerHTML = img('frame'); hub.innerHTML = '<i></i>' + img('hub'); flipper.innerHTML = img('flipper');
+    words[0].innerHTML = img('breakthrough', 'Breakthrough') + `<i style="-webkit-mask-image:url(${url('breakthrough')});mask-image:url(${url('breakthrough')})"></i>`;
+    words[1].innerHTML = img('bonus', 'Bonus') + `<i style="-webkit-mask-image:url(${url('bonus')});mask-image:url(${url('bonus')})"></i>`;
+    spin.innerHTML = img('spin'); q<HTMLElement>('.bw-night').style.backgroundImage = `url(${url('night')})`;
   }
-  // The four qualifying records lock in turn, then one pulse runs through them to the point where the board gives.
-  const records=ticket.hit.cells.map(key=>board.querySelector<HTMLElement>(`.reels [data-cell="${key}"]`)).filter((t):t is HTMLElement=>!!t);
-  const LOCK=70,PULSE_AT=records.length*LOCK+110,PULSE_MS=430,CRACK_AT=PULSE_AT+PULSE_MS-40,BREAK_AT=CRACK_AT+900;
-  const lockTimers:number[]=[];
-  function lockRecords(){
-    records.forEach((tile,i)=>{
-      lockTimers.push(window.setTimeout(()=>{if(closed)return;tile.classList.add('latched');sound.strike(i);},i*LOCK));
-      animations.push(tile.animate([{transform:'scale(1)'},{transform:'scale(.93)',offset:.24},{transform:'scale(1.05)',offset:.6},{transform:'scale(1)'}],{duration:320,delay:i*LOCK,easing:'cubic-bezier(.3,.6,.3,1)'}));
+  /** Real viewport measurements size everything: a stacked arrangement, or wheel between two columns on short wide screens. */
+  function layout() {
+    if (closed) return;
+    W = stage.clientWidth || win.innerWidth || 1; H = stage.clientHeight || win.innerHeight || 1;
+    const side = H < 540 && W > H * 1.25; stage.classList.toggle('is-side', side); stage.classList.toggle('is-tall', !side && W / H < .8);
+    const set = (name: string, value: number) => stage.style.setProperty(name, value.toFixed(2) + 'px');
+    let lift = 0, shrink = 1, prizeTop = 0, prizeSize = 0;
+    if (side) {
+      d = Math.max(150, Math.min(H * .8, W * .44)); cx = W / 2; cy = H / 2; safeTop = 10;
+      const col = Math.max(110, (W - d * 1.12) / 2 - 20); set('--bw-col', col); set('--bw-cw', col);
+      shrink = .94; prizeSize = Math.min(col * .4, H * .3);
+    } else {
+      const cw = Math.min(W, H * .6), th = cw * .3 + 14, ch = cw * .2 + 104;
+      d = Math.max(150, Math.min(W * .86, H - th - ch - 8)); cx = W / 2; cy = th + (H - th - ch) / 2; safeTop = 14 + cw * .1;
+      set('--bw-cw', cw); set('--bw-title-top', Math.max(6, cy - d * .55 - cw * .29)); set('--bw-go-top', Math.min(cy + d * .535, H - 112 - cw * .2));
+      shrink = .8; const top = 10 + d * shrink * .56; lift = Math.min(0, top - cy);
+      prizeTop = top + d * shrink * .2; prizeSize = Math.max(44, Math.min(cw * .36, (H - ch - prizeTop) / 1.75)); set('--bw-prize-top', prizeTop);
+    }
+    set('--bw-d', d); set('--bw-cx', cx); set('--bw-cy', cy); set('--bw-lift', lift); set('--bw-prize', prizeSize);
+    stage.style.setProperty('--bw-shrink', String(shrink));
+    dpr = Math.min(1.5, win.devicePixelRatio || 1);
+    const cwPx = Math.round(W * dpr), chPx = Math.round(H * dpr);
+    if (fx.width !== cwPx || fx.height !== chPx) { fx.width = cwPx; fx.height = chPx; }
+  }
+  const pose = (x: number, y: number, rz: number, ry: number, rx: number, scale: number) => { rig.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) rotateZ(${rz.toFixed(3)}deg) rotateY(${ry.toFixed(3)}deg) rotateX(${rx.toFixed(3)}deg) scale(${scale.toFixed(4)})`; };
+  const turn = (deg: number) => { rotor.style.transform = `rotate(${deg.toFixed(3)}deg)`; };
+  function click(now: number, pace: number, gain: number) { lastClick = now; sound.ratchet(pace, gain); }
+
+  // The hit, in place on the real cells: a gold tracer runs the qualifying records, then angular cracks branch from them.
+  function hit() {
+    const b = board.getBoundingClientRect();
+    const points = tiles.map((tile) => { const r = tile.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, s: r.width }; });
+    cracks.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    cracks.style.setProperty('--bw-crack', Math.max(.7, (points[0]?.s ?? 70) / 80).toFixed(2));
+    let n = 0; for (const key of ticket.hit.cells) for (const c of key) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+    const rand = () => { n = (n + 0x6D2B79F5) >>> 0; let t = Math.imul(n ^ (n >>> 15), 1 | n); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const inside = (x: number, y: number) => [Math.max(b.left + 2, Math.min(b.right - 2, x)), Math.max(b.top + 2, Math.min(b.bottom - 2, y))];
+    const paths: string[] = [];
+    const branch = (x: number, y: number, angle: number, steps: number, len: number) => {
+      let path = `M${x.toFixed(1)} ${y.toFixed(1)}`;
+      for (let k = 0; k < steps; k++) {
+        angle += (rand() - .5) * 1.5; [x, y] = inside(x + Math.cos(angle) * len * (.55 + rand() * .7), y + Math.sin(angle) * len * (.55 + rand() * .7));
+        path += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
+        if (k === 1 && steps > 2) branch(x, y, angle + (rand() < .5 ? 1 : -1) * (.7 + rand() * .6), 2, len * .7);
+      }
+      paths.push(path);
+    };
+    points.forEach((p) => { const base = rand() * 6.28; for (let k = 0; k < 3; k++) branch(p.x, p.y, base + k * 2.09 + (rand() - .5) * .5, 3 + (k === 0 ? 1 : 0), p.s * .5); });
+    if (points.length > 1) {
+      const spine = doc.createElementNS(SVG, 'path'); spine.setAttribute('class', 'bw-spine'); spine.setAttribute('pathLength', '1');
+      spine.setAttribute('d', points.map((p, i) => (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' ')); cracks.append(spine);
+      run(spine, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: TRACE_MS, delay: TRACE_AT, fill: 'both', easing: 'cubic-bezier(.4,0,.6,1)' });
+      const lengths = points.map((p, k) => k ? Math.hypot(p.x - points[k - 1].x, p.y - points[k - 1].y) : 0), total = lengths.reduce((a, c) => a + c, 0) || 1; let walked = 0;
+      const frames = points.map((p, k) => { walked += lengths[k]; return { transform: `translate(${p.x}px,${p.y}px) scale(1)`, opacity: 1, offset: walked / total }; });
+      run(pulse, [...frames.slice(0, -1), { ...frames.at(-1)!, transform: frames.at(-1)!.transform.replace('scale(1)', 'scale(2.4)'), opacity: 0 }], { duration: TRACE_MS + 60, delay: TRACE_AT, fill: 'both', easing: 'cubic-bezier(.4,0,.6,1)' });
+    }
+    paths.forEach((path, i) => {
+      for (const kind of ['bw-crack-dark', 'bw-crack']) {
+        const el = doc.createElementNS(SVG, 'path'); el.setAttribute('class', kind); el.setAttribute('d', path); el.setAttribute('pathLength', '1'); cracks.append(el);
+        run(el, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: CRACK_MS, delay: CRACK_AT + (i % 7) * 22, fill: 'both', easing: 'cubic-bezier(.2,.7,.3,1)' });
+      }
     });
-    const b=board.getBoundingClientRect(),points=records.map(tile=>{const r=tile.getBoundingClientRect();return [r.left-b.left+r.width/2,r.top-b.top+r.height/2];});
-    points.push([b.width/2,b.height*145/300]);
-    const lengths=points.map((q,k)=>k?Math.hypot(q[0]-points[k-1][0],q[1]-points[k-1][1]):0),total=lengths.reduce((a,c)=>a+c,0)||1;let walked=0;
-    const frames=points.map((q,k)=>{walked+=lengths[k];return {transform:`translate(${q[0]}px,${q[1]}px) scale(${k===points.length-1?1.7:1})`,opacity:1,offset:walked/total};});
-    animations.push(pulse.animate([...frames.slice(0,-1),{...frames.at(-1)!,opacity:0}],{duration:PULSE_MS,delay:PULSE_AT,fill:'both',easing:'cubic-bezier(.4,0,.6,1)'}));
-  }
-  function close(notify=true){
-    if(closed)return;closed=true;cancelAnimationFrame(frame);
-    animations.forEach(a=>a.cancel());reactions?.destroy();lockTimers.forEach(clearTimeout);records.forEach(tile=>tile.classList.remove('latched'));
-    for(const [tile,visibility] of original)tile.style.visibility=visibility;
-    board.classList.remove('bw-wheel-open');root.classList.remove('bw-active');node.remove();
-    lifted.forEach(el=>el.classList.remove('bw-lift'));locked.forEach(el=>{el.inert=false;});
-    window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure);document.removeEventListener('keydown',key,true);document.removeEventListener('visibilitychange',visibility);
-    if(focus?.isConnected)focus.focus({preventScroll:true});if(notify)onDone();
-  }
-  function resultNow(){
-    if(result||closed)return;result=true;phase='result';angle=end;
-    disc.style.transform=`rotate(${angle}deg)`;console.dataset.phase='result';
-    const selected=wedgeAtPointer(angle),p=DEMO_WEDGES[selected],totals=recordDemoPrize(ticket.spinId,selected);
-    disc.querySelector(`[data-wedge="${selected}"]`)?.classList.add('is-result');
-    message.textContent=`DEMO +${prizeLabel(p)} · Visit demo total: ${totals.xp} XP, ${totals.spins} spins. Nothing credited to your account.`;
-    spin.textContent='Back to reels';spin.disabled=false;hub.disabled=true;skip.hidden=true;
-    // A compact landed-prize punch over the hub: the demo amount rolls up to exactly the wedge under the pointer.
-    prize.hidden=false;prize.textContent='+'+(reduced?p.amount:0)+' '+(p.kind==='xp'?'XP':p.amount===1?'SPIN':'SPINS');
-    if(!reduced){
-      animations.push(prize.animate([{transform:'translate(-50%,-50%) scale(1.5)',opacity:0},{transform:'translate(-50%,-50%) scale(.95)',opacity:1,offset:.55},{transform:'translate(-50%,-50%) scale(1)',opacity:1}],{duration:380,easing:'cubic-bezier(.3,.7,.3,1)'}));
-      const from=performance.now(),unit=p.kind==='xp'?'XP':p.amount===1?'SPIN':'SPINS';
-      const roll=(now:number)=>{if(closed)return;const t=Math.min(1,(now-from)/520);prize.textContent='+'+tally(p.amount,t)+' '+unit;if(t<1)requestAnimationFrame(roll);};
-      requestAnimationFrame(roll);
-    }
-    sound.thump();sound.tone(784,.3,{gain:.018});sound.tone(1175,.42,{gain:.012,delay:.1});
-    spin.focus({preventScroll:true});measure();
-  }
-  function start(){
-    if(closed)return;if(phase==='result'){close();return;}if(phase!=='ready')return;
-    phase='spinning';console.dataset.phase='spinning';spin.disabled=true;hub.disabled=true;spin.textContent='SPINNING';message.textContent='Demo wheel spinning. No account rewards.';skip.textContent='Skip spin';spinTime=0;lastPeg=0;
-    if(reduced)resultNow();
-  }
-  const polygons=['polygon(0 0,100% 0,53% 48%,0 66%)','polygon(100% 0,100% 100%,59% 73%,53% 48%)','polygon(0 66%,53% 48%,59% 73%,100% 100%,0 100%)'];
-  function breakTiles(){
-    const box=board.getBoundingClientRect();
-    board.querySelectorAll<HTMLElement>('.reels [data-cell]').forEach((tile,n)=>{
-      const img=tile.querySelector<HTMLImageElement>(':scope>img');if(!img?.complete||!img.naturalWidth)return;
-      const r=tile.getBoundingClientRect(),dx=r.left+r.width/2-box.left-box.width/2,dy=r.top+r.height/2-box.top-box.height/2;
-      for(let j=0;j<3;j++){
-        const piece=document.createElement('i');piece.className='bw-shard';piece.style.cssText=`left:${r.left-box.left+8}px;top:${r.top-box.top+170}px;width:${r.width}px;height:${r.height}px;background-image:url("${img.currentSrc||img.src}");clip-path:${polygons[j]};`;
-        shards.append(piece);
-        const sx=dx*(.8+j*.25)+(j-1)*r.width*.5,sy=dy*.65-r.height*(.5+j*.25),rx=(n%2?1:-1)*(65+j*38);
-        animations.push(piece.animate([{transform:'translate3d(0,0,0) rotateX(0) rotateY(0)',opacity:1},{transform:`translate3d(${sx*.55}px,${sy}px,${45+j*22}px) rotateX(${rx*.4}deg) rotateY(${n*13}deg)`,opacity:.95,offset:.3},{transform:`translate3d(${sx}px,${sy+210}px,${80+j*35}px) rotateX(${rx}deg) rotateY(${n*27+j*35}deg) rotateZ(${j*27-27}deg)`,opacity:0}],{duration:900+n%3*70,easing:'cubic-bezier(.15,.55,.42,1)',fill:'forwards'}));
-      }
-      original.set(tile,tile.style.visibility);tile.style.visibility='hidden';
+    tiles.forEach((tile, i) => {
+      const at = TRACE_AT + (tiles.length > 1 ? i / (tiles.length - 1) : 0) * TRACE_MS;
+      later(at, () => { tile.classList.add('latched', 'bw-chase'); sound.strike(i); });
+      run(tile, [{ transform: 'scale(1)' }, { transform: 'scale(.93)', offset: .24 }, { transform: 'scale(1.05)', offset: .6 }, { transform: 'scale(1)' }], { duration: 300, delay: at, easing: 'cubic-bezier(.3,.6,.3,1)' });
     });
-    hole.style.opacity='1';cracks.style.opacity='0';message.textContent='The wheel breaks through.';sound.explode();sound.feel([25,15,35]);
-    console.style.opacity='1';veil.style.opacity='1';
-    animations.push(rim.animate([{transform:'translateZ(-330px) rotateX(63deg) rotateY(-27deg) scale(.5)'},{transform:'translateZ(24px) rotateX(-7deg) rotateY(5deg) scale(1.025)',offset:.7},{transform:'translateZ(0) rotateX(0) rotateY(0) scale(1)'}],{duration:850,easing:'cubic-bezier(.16,.7,.23,1)',fill:'both'}));
+    // The held breath: the whole board compresses a touch and everything stops, then one impact.
+    run(board, [{ transform: 'scale(1)' }, { transform: 'scale(.972)' }], { duration: BREAK_AT - PAUSE_AT, delay: PAUSE_AT, fill: 'forwards', easing: 'cubic-bezier(.2,.8,.3,1)' });
   }
-  function ready(){phase='ready';console.dataset.phase='ready';message.textContent='Tap the hub, press SPIN, or swipe the rim.';spin.disabled=false;hub.disabled=false;spin.textContent='SPIN';skip.textContent='Skip wheel';spin.focus({preventScroll:true});measure();}
-  function tick(now:number){
-    if(closed)return;const dt=previous?Math.min(50,now-previous):0;previous=now;
-    if(!document.hidden){
-      clock+=dt;
-      if(!reduced){
-        if(phase==='reaction'){
-          // Lock, pulse, then the faces: raised early and held at full for about a second before the board gives.
-          reactions?.draw(Math.max(0,Math.min(1,(clock-PULSE_AT+150)/420)));
-          cracks.style.opacity=String(Math.max(0,Math.min(1,(clock-CRACK_AT)/420)));
-          if(clock>BREAK_AT){phase='impact';console.dataset.phase='impact';breakTiles();recover=clock;}
-        }else if(phase==='impact'){
-          reactions?.draw(Math.max(0,1-(clock-recover-300)/650));
-          // The rim is already turning as it comes through, and ratchets down into its ready pose.
-          const e=Math.min(1,(clock-recover)/1100),turn=-300*Math.pow(1-e,3);
-          disc.style.transform=`rotate(${turn}deg)`;
-          const notch=Math.floor(turn/22.5);
-          if(notch!==lastPeg){lastPeg=notch;sound.ratchet(1-e,.006);pointer.style.transform=`rotate(${notch%2?-7:2}deg)`;}
-          if(e===1){pointer.style.transform='';disc.style.transform='rotate(0deg)';reactions?.destroy();reactions=undefined;shards.replaceChildren();ready();}
-        }
+  /** Pieces of the tiles that are on screen, cut from their own pictures at their own grid positions. */
+  function shatter() {
+    const b = board.getBoundingClientRect(), mx = b.left + b.width / 2, my = b.top + b.height / 2, u = Math.max(.5, b.width / 620);
+    board.querySelectorAll<HTMLElement>('.reels [data-cell]').forEach((tile) => {
+      const img = tile.querySelector<HTMLImageElement>(':scope>img');
+      original.set(tile, tile.style.visibility); tile.style.visibility = 'hidden';
+      if (!img?.complete || !img.naturalWidth) return;
+      const r = tile.getBoundingClientRect(), nw = img.naturalWidth, nh = img.naturalHeight, cover = Math.max(r.width / nw, r.height / nh), sw = r.width / cover, sh = r.height / cover;
+      const px = .32 + Math.random() * .36, py = .32 + Math.random() * .36, corners = [[0, 0], [1, 0], [1, 1], [0, 1]];
+      for (let k = 0; k < 4; k++) {
+        const a = corners[k], c = corners[(k + 1) % 4], gx = (a[0] + c[0] + px) / 3, gy = (a[1] + c[1] + py) / 3;
+        const x = r.left + gx * r.width, y = r.top + gy * r.height, away = Math.atan2(y - my, x - mx) + (Math.random() - .5) * .7, speed = (850 + Math.random() * 900) * u;
+        shards.push({ img, sx: (nw - sw) / 2, sy: (nh - sh) / 2, sw, sh, w: r.width, h: r.height, poly: [a, c, [px, py]].map((p) => [(p[0] - gx) * r.width, (p[1] - gy) * r.height]), ox: -gx * r.width, oy: -gy * r.height,
+          x, y, vx: Math.cos(away) * speed, vy: Math.sin(away) * speed - 260 * u, z: 0, vz: 1.3 + Math.random() * 1.9, rz: 0, vrz: (Math.random() - .5) * 9, rx: 0, vrx: (Math.random() - .5) * 12, ry: 0, vry: (Math.random() - .5) * 12 });
       }
-      if(phase==='spinning'){
-        spinTime+=dt;const t=Math.min(1,spinTime/6200);
-        // Continuous acceleration for 13%, then a long mechanical coast. Integral of velocity, normalized to 1.
-        const a=.13,travel=t<a?t*t/(2*a):a/2+(1-a)*(1-Math.pow((1-t)/(1-a),4))/4,total=a/2+(1-a)/4;
-        angle=end*Math.min(1,travel/total);disc.style.transform=`rotate(${angle}deg)`;
-        const peg=Math.floor(angle/11.25);
-        if(peg!==lastPeg){const crossed=Math.min(12,peg-lastPeg);const pace=Math.min(1,crossed/6);sound.ratchet(pace,t>.82?.012:.007);lastPeg=peg;pointer.style.transform=`rotate(${peg%2?-9:3}deg)`;}
-        if(t===1){pointer.style.transform='';resultNow();}
+    });
+    for (let k = 0; k < (W < 520 ? 26 : 44); k++) { const a = Math.random() * 6.283, v = (300 + Math.random() * 900) * u; sparks.push({ x: mx, y: my, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 200 * u, life: .5 + Math.random() * .7, age: 0, r: (1 + Math.random() * 1.8) * u }); }
+  }
+  function breakThrough(now: number) {
+    phase = 'arrive'; stage.dataset.phase = 'arrive'; tBreak = now; dress(); layout();
+    const b = board.getBoundingClientRect(); ox = b.left + b.width / 2 - cx; oy = b.top + b.height / 2 - cy;
+    shatter(); cracks.style.opacity = '0'; stage.classList.add('is-through');
+    sound.bass(); message.textContent = 'The wheel breaks through.';
+    later(210, () => words[0].classList.add('is-on')); later(390, () => words[1].classList.add('is-on'));
+    arrive(0);
+  }
+  function arrive(a: number) {
+    const e = clamp01(a / ARRIVE_SECONDS), p = easeOutCubic(e), k = easeOutBack(e);
+    pose(ox * (1 - p), oy * (1 - p) - Math.sin(Math.PI * e) * d * .05, -150 * (1 - k), -26 * (1 - k), 58 * (1 - k), .05 + .95 * k);
+    const deg = arriveDeg(a); turn(deg);
+    const peg = Math.floor(deg / 45 + .5);
+    if (peg !== arrivePeg) { arrivePeg = peg; if (a > 0) click(performance.now(), 1 - e, .006); }
+  }
+  function ready() {
+    phase = 'ready'; stage.dataset.phase = 'ready'; rig.style.transform = ''; turn(0); flipper.style.transform = '';
+    reactions?.destroy(); reactions = undefined; animations.forEach((a) => a.cancel()); animations.length = 0; cracks.replaceChildren();
+    words.forEach((w) => w.classList.add('is-on'));
+    message.textContent = 'Tap the hub, press Spin It, or swipe the rim.'; spin.disabled = false; hub.disabled = false; skip.textContent = 'Skip wheel';
+    spin.focus({ preventScroll: true });
+  }
+  function start() {
+    if (closed || phase !== 'ready') return;
+    phase = 'spinning'; stage.dataset.phase = 'spinning'; spin.disabled = true; hub.disabled = true; hub.classList.add('is-dip'); later(170, () => hub.classList.remove('is-dip'));
+    message.textContent = 'Demo wheel spinning. No account rewards.'; skip.textContent = 'Skip spin'; stage.focus({ preventScroll: true });
+    pegs = 0; lastTurns = 0; tSpin = performance.now(); sound.thump();
+    if (reduced) resultNow();
+  }
+  function spinFrame(now: number, dt: number) {
+    const s = (now - tSpin) / 1000, at = Math.min(s, SPIN_SECONDS), turns = spinTurns(index, at);
+    turn(rotorDeg(index, at) + (s > SPIN_SECONDS ? settleRock(s - SPIN_SECONDS) : 0));
+    // One click and one kick of the pointer per real peg crossing; a frame that spans several (a delayed tab) still clicks once.
+    const n = crossings(index, at);
+    if (n !== pegs) { pegs = n; click(now, clamp01((turns - lastTurns) / Math.max(.001, dt) / 2.4), s > 3.3 ? .012 : .007); }
+    lastTurns = turns;
+    const cam = spinCamera(s), tip = project(cam, 0, -.52, .04, PERSPECTIVE), py = cy + tip.y * d, px = cx + tip.x * d, edge = Math.min(34, W * .08);
+    // Width-aware framing: the push-ins may crop the outer rim, never the pointer.
+    if (py < safeTop) cam.y += (safeTop - py) / d;
+    if (px < edge) cam.x += (edge - px) / d; else if (px > W - edge) cam.x -= (px - (W - edge)) / d;
+    pose(cam.x * d, cam.y * d, cam.rz, cam.ry, cam.rx, cam.scale);
+    if (s >= SPIN_SECONDS + ROCK_SECONDS) resultNow();
+  }
+  function resultNow() {
+    if (result || closed) return; result = true; phase = 'result';
+    const rest = rotorDeg(index, SPIN_SECONDS); turn(rest); rig.style.transform = ''; flipper.style.transform = ''; lastClick = -1;
+    // Read back from the rotor's own resting angle, so the amount shown is the wedge under the pointer.
+    const selected = wedgeAtPointer(rest), p = DEMO_WEDGES[selected], totals = recordDemoPrize(ticket.spinId, selected);
+    rotor.querySelector(`[data-wedge="${selected}"]`)?.classList.add('is-result');
+    q<HTMLElement>('.bw-amount').textContent = '+' + p.amount; q<HTMLElement>('.bw-kind').textContent = p.kind === 'xp' ? 'XP' : p.amount === 1 ? 'SPIN' : 'SPINS';
+    prize.hidden = false; prize.setAttribute('aria-label', 'Demo result: plus ' + prizeLabel(p));
+    message.textContent = `Demo +${prizeLabel(p)}. Visit demo total: ${totals.xp} XP, ${totals.spins} spins. Nothing credited to your account.`;
+    back.hidden = false; skip.hidden = true; spin.disabled = true; hub.disabled = true; stage.dataset.phase = 'result'; layout();
+    sound.thump(); sound.tone(784, .3, { gain: .018 }); sound.tone(1175, .42, { gain: .012, delay: .1 });
+    if (!reduced && !fallback && ctx) later(140, toss);
+    back.focus({ preventScroll: true });
+  }
+  /** Gold records tossed up from behind the amount in tumbling arcs. */
+  function toss() {
+    const u = Math.max(.55, Math.min(W, H) / 780), count = W < 520 ? 12 : 20, fromY = cy + d * .1;
+    for (let k = 0; k < count; k++) { const dir = k % 2 ? 1 : -1; records.push({ x: cx + dir * d * (.05 + Math.random() * .2), y: fromY, vx: dir * (90 + Math.random() * 430) * u, vy: -(620 + Math.random() * 520) * u, r: (26 + Math.random() * 40) * u, turn: Math.random() * 6, vturn: (Math.random() - .5) * 5, flip: Math.random() * 6, vflip: 4 + Math.random() * 7, wait: Math.random() * .4 }); }
+  }
+  function drawFx(now: number, dt: number) {
+    if (!ctx || !(shards.length || sparks.length || records.length)) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, fx.width, fx.height);
+    if (shards.length) {
+      // A quick impulse, a held moment of slow motion, then gravity takes the pieces down past the camera.
+      const a = (now - tBreak) / 1000, slow = a < .13 ? 1 : a < .2 ? 1 - (a - .13) / .07 * .9 : a < .62 ? .1 : a < .84 ? .1 + (a - .62) / .22 * .9 : 1, k = dt * slow, g = 2500 * Math.max(.5, W / 900);
+      for (let i = shards.length - 1; i >= 0; i--) {
+        const s = shards[i]; s.vy += g * k * (a > .2 ? 1 : .2); s.vx *= Math.pow(.2, k); s.x += s.vx * k; s.y += s.vy * k; s.z += s.vz * k; s.rz += s.vrz * k; s.rx += s.vrx * k; s.ry += s.vry * k;
+        const depth = 1 + s.z * .9, x = W / 2 + (s.x - W / 2) * (1 + s.z * .3), y = H / 2 + (s.y - H / 2) * (1 + s.z * .3), alpha = clamp01(1.5 - s.z * .42);
+        if (alpha <= 0 || y - s.h * depth > H || x < -s.w * depth || x > W + s.w * depth) { shards.splice(i, 1); continue; }
+        ctx.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr); ctx.rotate(s.rz); ctx.scale(depth * Math.max(.12, Math.abs(Math.cos(s.ry))), depth * Math.max(.12, Math.abs(Math.cos(s.rx))));
+        ctx.globalAlpha = alpha; ctx.beginPath(); s.poly.forEach((p, n) => n ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+        ctx.save(); ctx.clip(); ctx.drawImage(s.img, s.sx, s.sy, s.sw, s.sh, s.ox, s.oy, s.w, s.h); ctx.restore();
+        ctx.lineWidth = 1.2 / depth; ctx.strokeStyle = 'rgba(255,224,150,.85)'; ctx.stroke();
       }
     }
-    frame=requestAnimationFrame(tick);
+    if (sparks.length) {
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i]; s.age += dt; if (s.age > s.life) { sparks.splice(i, 1); continue; }
+        s.vy += 900 * dt; s.vx *= Math.pow(.3, dt); s.x += s.vx * dt; s.y += s.vy * dt;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1 - s.age / s.life; ctx.fillStyle = '#ffd98a'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    const lp = artImages.lp;
+    if (records.length && lp) {
+      const g = 1500 * Math.max(.55, Math.min(W, H) / 780), top = cy + (parseFloat(stage.style.getPropertyValue('--bw-lift')) || 0) - d * .45;
+      for (let i = records.length - 1; i >= 0; i--) {
+        const r = records[i]; if (r.wait > 0) { r.wait -= dt; continue; }
+        r.vy += g * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.turn += r.vturn * dt; r.flip += r.vflip * dt;
+        if (r.y - r.r > H && r.vy > 0) { records.splice(i, 1); continue; }
+        // The landed wedge under the pointer stays clear: a record crossing it fades out of the way.
+        const near = Math.hypot(r.x - cx, (r.y - (top + d * .14)) * 1.2), clear = clamp01((near - d * .13) / (d * .1));
+        if (clear <= .02) continue;
+        ctx.setTransform(dpr, 0, 0, dpr, r.x * dpr, r.y * dpr); ctx.rotate(r.turn); ctx.scale(Math.max(.1, Math.abs(Math.cos(r.flip))), 1); ctx.globalAlpha = clear;
+        ctx.drawImage(lp, -r.r, -r.r, r.r * 2, r.r * 2);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
-  function key(e:KeyboardEvent){
-    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(phase==='spinning')resultNow();else close();}
+  function tick(now: number) {
+    if (closed) return;
+    const dt = previous ? Math.min(.05, (now - previous) / 1000) : 0; previous = now;
+    if (phase === 'reaction') {
+      const t = now - t0; reactions?.draw(clamp01((t - 120) / 380));
+      if (t >= BREAK_AT) breakThrough(now);
+    } else if (phase === 'arrive') {
+      const a = (now - tBreak) / 1000; reactions?.draw(clamp01(1 - (a - .25) / .5)); arrive(a);
+      if (a >= ARRIVE_SECONDS) ready();
+    } else if (phase === 'spinning') spinFrame(now, dt);
+    if (lastClick >= 0 && phase !== 'result') { const since = (now - lastClick) / 1000; if (since > .5) { lastClick = -1; flipper.style.transform = ''; } else flipper.style.transform = `translateZ(calc(var(--bw-d)*.04)) rotate(${flipperDeg(since).toFixed(2)}deg)`; }
+    drawFx(now, dt);
+    frame = requestAnimationFrame(tick);
+  }
+  function close(notify = true) {
+    if (closed) return; closed = true; cancelAnimationFrame(frame); timers.forEach(clearTimeout);
+    animations.forEach((a) => a.cancel()); reactions?.destroy(); shards.length = sparks.length = records.length = 0;
+    tiles.forEach((tile) => tile.classList.remove('latched', 'bw-chase'));
+    for (const [tile, visibility] of original) tile.style.visibility = visibility;
+    board.classList.remove('bw-wheel-open'); root.classList.remove('bw-active'); locked.forEach((el) => { el.inert = false; });
+    win.removeEventListener('resize', resize); doc.removeEventListener('keydown', key, true); doc.removeEventListener('visibilitychange', visibility);
+    stage.removeEventListener('wheel', hush); stage.removeEventListener('touchmove', hush);
+    // The same board is already back underneath; the night sky lets go of it rather than cutting.
+    if (notify && !reduced) { stage.inert = true; stage.classList.add('is-closing'); win.setTimeout(() => stage.remove(), 320); } else stage.remove();
+    if (focusBack?.isConnected) focusBack.focus({ preventScroll: true });
+    if (notify) onDone();
+  }
+  function key(e: KeyboardEvent) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (phase === 'spinning') resultNow(); else close(); return; }
+    if (e.key === 'Tab') {
+      // Focus stays inside the scene, moving between whichever of its controls are usable right now.
+      const items = Array.from(stage.querySelectorAll<HTMLButtonElement>('button')).filter((b) => !b.disabled && !b.hidden && b.getClientRects().length);
+      e.preventDefault(); e.stopImmediatePropagation(); if (!items.length) { stage.focus({ preventScroll: true }); return; }
+      const at = items.indexOf(doc.activeElement as HTMLButtonElement); items[(at + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus({ preventScroll: true }); return;
+    }
     // Prevent document-level spin shortcuts behind this scene, without swallowing keyboard clicks on its buttons.
-    if((e.key===' '||e.key==='Enter')&&!node.contains(e.target as Node)&&!(e.target as Element|null)?.closest?.('.lg-try-moves')){e.preventDefault();e.stopImmediatePropagation();}
+    if (e.key === ' ' || e.key === 'Enter') { const inButton = (e.target as Element | null)?.closest?.('.bw-stage button'); if (!inButton) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && phase === 'ready') start(); } }
   }
-  function visibility(){previous=0;for(const a of animations){if(a.playState==='finished')continue;if(document.hidden)a.pause();else a.play();}}
-  let touch:{x:number;y:number}|null=null;
-  rim.addEventListener('pointerdown',e=>{touch={x:e.clientX,y:e.clientY};});
-  rim.addEventListener('pointercancel',()=>{touch=null;});
-  rim.addEventListener('pointerup',e=>{if(touch&&Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>35)start();touch=null;});
-  spin.addEventListener('click',start);hub.addEventListener('click',start);
-  skip.addEventListener('click',()=>{if(phase==='spinning')resultNow();else close();});
-  document.addEventListener('keydown',key,true);
-  // Keep the returned cancellation silent, as with the other stage controllers.
-  window.addEventListener('resize',measure);window.addEventListener('scroll',measure,{passive:true});document.addEventListener('visibilitychange',visibility);
-  measure();
-  if(reduced){console.style.opacity='1';veil.style.opacity='1';hole.style.opacity='.94';ready();frame=requestAnimationFrame(tick);}
-  else void prepareReactions(root,board).then(value=>{if(closed){value.destroy();return;}reactions=value;lockRecords();sound.tone(55,1.4,{wave:'sine',gain:.035,delay:PULSE_AT/1000});frame=requestAnimationFrame(tick);}).catch(()=>{if(!closed){console.style.opacity='1';veil.style.opacity='1';ready();frame=requestAnimationFrame(tick);}});
-  return ()=>close(false);
+  const hush = (e: Event) => { e.preventDefault(); };
+  const visibility = () => { previous = 0; };
+  // A resize during the hit lands the wheel in place rather than breaking from stale cell positions.
+  function resize() { layout(); if (phase === 'reaction' || phase === 'arrive') { if (phase === 'reaction') { dress(); stage.classList.add('is-through'); tBreak = performance.now(); } shards.length = 0; ready(); } }
+  let touch: { x: number; y: number } | null = null;
+  rigbox.addEventListener('pointerdown', (e) => { touch = { x: e.clientX, y: e.clientY }; });
+  rigbox.addEventListener('pointercancel', () => { touch = null; });
+  rigbox.addEventListener('pointerup', (e) => { if (touch && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 35) start(); touch = null; });
+  spin.addEventListener('click', start); hub.addEventListener('click', start); back.addEventListener('click', () => close());
+  skip.addEventListener('click', () => { if (phase === 'spinning') resultNow(); else close(); });
+  doc.addEventListener('keydown', key, true); win.addEventListener('resize', resize); doc.addEventListener('visibilitychange', visibility);
+  stage.addEventListener('wheel', hush, { passive: false }); stage.addEventListener('touchmove', hush, { passive: false });
+  layout(); stage.focus({ preventScroll: true });
+  const still = () => { if (closed) return; dress(); layout(); stage.classList.add('is-through'); words.forEach((w) => w.classList.add('is-on')); ready(); frame = requestAnimationFrame(tick); };
+  if (reduced) void Promise.race([artReady, new Promise((done) => win.setTimeout(done, 900))]).then(still);
+  else void prepareReactions(root, board).then((value) => {
+    if (closed) { value.destroy(); return; }
+    reactions = value; t0 = performance.now(); hit(); frame = requestAnimationFrame(tick);
+  }).catch(still);
+  return () => close(false);
 }

@@ -1,3 +1,7 @@
+# Breakthrough Bonus playable promo motion (draft only)
+
+- [x] Rebuilt the Breakthrough Wheel as a full-screen scene from the nine supplied layers with the promo's spin and camera math, on both the natural trigger and Test Wheel. Test Wheel played at 393x852, 320x568, 844x390 and 1440x900 plus reduced motion, keyboard, hub, swipe and skip. The natural trigger shares the code but was not played, since no live spin was used. Not published, draft not accepted.
+
 # K-Rino Legend Sweep social promo
 
 - [x] Render the approved K-Rino Legend Sweep promo with the actual free preview and Houston song. Verified 15 seconds, 1080x1920 H264/AAC and representative frames; audio levels checked by animator. Delivered as a draft since full-speed playback and lyrics remain unreviewed. Game unchanged and unpublished.
