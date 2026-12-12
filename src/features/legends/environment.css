@@ -229,7 +229,15 @@
 
 /* ---- Elevated Houston freeway: two canvases drawn by freeway.ts (static decks and signs, then live cars) ---- */
 .legends-world .lw-freeway{left:0;right:0;bottom:0;height:clamp(180px,31lvh,370px);z-index:3;pointer-events:none;overflow:hidden}
-.legends-world .lw-freeway>canvas{position:absolute;inset:0;width:100%;height:100%}
+.legends-world :is(.lw-freeway,.hero-road)>canvas{position:absolute;inset:0;width:100%;height:100%}
+/* Phones and narrow tablets: the cabinet covers the backdrop road, so one compact through-road (HeroRoad) runs
+   full-bleed in the hero's bottom spacing and fades under the cabinet edge. The covered full road is switched off. */
+.legends-world .hero-road{display:none}
+@media(max-width:1024px){
+  .legends-world .lw-freeway{display:none}
+  .legends-world .hero-road{display:block;position:relative;left:50%;width:100vw;height:104px;margin:4px 0 -32px -50vw;pointer-events:none;overflow:hidden;-webkit-mask:linear-gradient(#000 85%,transparent);mask:linear-gradient(#000 85%,transparent)}
+}
+@media(max-width:620px){.legends-world .hero-road{margin-bottom:-24px}}
 
 /* Concentric subwoofer bass shockwave rings centered behind the cabinet */
 .legends-world .lw-shockwaves{left:50%;top:48%;width:0;height:0;z-index:2;pointer-events:none}

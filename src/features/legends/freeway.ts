@@ -2,7 +2,8 @@ import { road,rateFor,easeRate } from './freeway-path';
 import { deck } from './overpass';
 import { makeModels,animateDeck } from './night-cars';
 
-export function mountFreeway(host:HTMLDivElement){
+// compact: one two-way through-road (the upper deck drawn at twice the host height).
+export function mountFreeway(host:HTMLDivElement,compact=false){
   const world=host.closest<HTMLElement>('.legends-world');
   const os=matchMedia('(prefers-reduced-motion: reduce)');
   const reduced=()=>os.matches||world?.classList.contains('reduce-motion');
@@ -11,7 +12,7 @@ export function mountFreeway(host:HTMLDivElement){
   if(!street||!live)return ()=>{};
   const sprites=makeModels();
   const layers:ReturnType<typeof animateDeck>[]=[];
-  let frame=0,previous=0,elapsed=0,rate=1,shown=true,w=0,h=0,dpr=0;
+  let frame=0,previous=0,elapsed=0,rate=1,shown=true,w=0,h=0,dpr=0,gutter=-1;
   host.append(base,cars);
   const paint=()=>{
     live.clearRect(0,0,w,h);
@@ -42,17 +43,22 @@ export function mountFreeway(host:HTMLDivElement){
   const layout=()=>{
     const width=host.clientWidth,height=host.clientHeight;
     const pixelRatio=Math.min(window.devicePixelRatio||1,width>1800?1.45:2);
-    if(w===width&&h===height&&dpr===pixelRatio)return;
-    w=width;h=height;dpr=pixelRatio;
+    // Clear width beside the cabinet, so side signs are never cut by its edge.
+    const cabinet=compact?null:world?.querySelector('.game-layout');
+    const side=cabinet?Math.max(0,Math.round(cabinet.getBoundingClientRect().left-host.getBoundingClientRect().left)):-1;
+    if(w===width&&h===height&&dpr===pixelRatio&&gutter===side)return;
+    w=width;h=height;dpr=pixelRatio;gutter=side;
     if(!w||!h){sync();return}
     for(const canvas of [base,cars]){
       canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
     }
     for(const c of [street,live]) c.setTransform(base.width/w,0,0,base.height/h,0,0);
     layers.length=0;
-    for(const near of [false,true]){
-      const r=road(w,h,near),{stations}=deck(street,r);
-      layers.push(animateDeck(r,stations,sprites));
+    street.clearRect(0,0,w,h);
+    for(const near of compact?[false]:[false,true]){
+      const r=road(w,compact?2*h:h,near);
+      const {stations}=deck(street,r,{compact,gutter:gutter<0?undefined:gutter});
+      layers.push(animateDeck(r,stations,sprites,compact));
     }
     paint();sync();
   };

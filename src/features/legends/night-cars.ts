@@ -72,16 +72,20 @@ function model(index:number){
 }
 
 export function makeModels(){return models.map((_,i)=>model(i))}
-export function animateDeck(r:Road,lamps:number[],sprites:ReturnType<typeof makeModels>){
+// twoWay: one road carries both directions. The nearer row samples the mirrored
+// distance, and its facing and wheel roll follow that reversed travel.
+export function animateDeck(r:Road,lamps:number[],sprites:ReturnType<typeof makeModels>,twoWay=false){
   const cars=[...fleet(r,r.near?2:0),...fleet(r,r.near?3:1)];
   return (c:Pen,t:number,rate:number)=>{
     for(const car of cars){
-      const d=car.at(t);
+      const back=twoWay&&car.row===1;
+      const d=back?r.length-car.at(t):car.at(t);
+      const direction=back?-car.direction:car.direction;
       const {canvas,axle,tire,slab,end,belt,top}=sprites[car.index];
       const p=axles(r,d,car.row,axle*2);
       if(p.x< -8*p.sx||p.x>r.w+8*p.sx)continue;
-      c.save();c.translate(p.x,p.y);c.rotate(p.angle);c.scale(p.sx*car.direction,p.sy);
-      const phase=(d*car.direction)/tire;
+      c.save();c.translate(p.x,p.y);c.rotate(p.angle);c.scale(p.sx*direction,p.sy);
+      const phase=(d*direction)/tire;
       let lamp=0;
       for(const mast of lamps)lamp=Math.max(lamp,Math.exp(-((d-mast-1.38)**2)/18));
       // Contact and beams follow the tangent of the correct carriageway.

@@ -15,7 +15,7 @@ import { GAME_CONFIG } from "./config";
 import { WinningLines } from './WinningLines';
 import { PaparazziReview, BobbyJSpecialGuest } from './paparazzi/PaparazziReview';
 import { Marquee } from "./Marquee";
-import { Backdrop, Fireworks, HeaderCity } from "./Backdrop";
+import { Backdrop, Fireworks, HeaderCity, HeroRoad } from "./Backdrop";
 import "@fontsource/russo-one/400.css";
 import "@fontsource/alfa-slab-one/400.css";
 import "./legends.css";
@@ -58,6 +58,7 @@ const LegendsGame = memo(function LegendsGame() {
        <Marquee />
        <p className="hero-copy">{ARTISTS.length} legends. {HOUSTON_HOODS.length} H-Town hoods. Six reels. One Houston legacy. Collect your favorites and light up the board in a Houston arcade experience.</p>
        <div className="hero-tags"><span>6 REELS × 3 ROWS</span><span><i className="tiny-star">✦</i> {PAYLINES.length} PAYLINES</span><span>{GAME_CONFIG.welcomeSpins} FREE SPINS TO START</span><span>VIRTUAL XP ONLY</span></div>
+       <HeroRoad />
       </section>
       <section className="lg-container game-layout" data-lg="game" aria-label="SPC Legends game">
        <div className="cab-underglow" aria-hidden="true" />

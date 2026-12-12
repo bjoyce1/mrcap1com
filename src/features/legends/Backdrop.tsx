@@ -60,6 +60,13 @@ function FreewayDeck() {
   return <div className="lw-freeway" ref={host} />;
 }
 
+/** Phones and narrow tablets: one compact through-road at the end of the hero, where the cabinet cannot cover it. */
+export function HeroRoad() {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => (host.current ? mountFreeway(host.current, true) : undefined), []);
+  return <div className="hero-road" ref={host} aria-hidden="true" />;
+}
+
 export function Backdrop() {
   return (
     <div className="lg-world" aria-hidden="true">

@@ -25,15 +25,26 @@ export function light(c:Pen,x:number,y:number,w:number,h:number,color:string){
   c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();
 }
 const signScale=(r:Road)=>Math.min(1.24,Math.max(.76,r.h/295));
-type Sign=[center:number,route:string,dir:string,place:string];
-function signsFor(r:Road):Sign[]{
+export type Sign=[center:number,route:string,dir:string,place:string];
+// compact: the single through-road in the hero, which always carries the centre sign.
+// gutter: clear width in pixels beside the cabinet, when known.
+export type DeckOptions={compact?:boolean;gutter?:number};
+export function signsFor(r:Road,{compact,gutter}:DeckOptions={}):Sign[]{
   if(r.near)return [];
-  const out:Sign[]=[],margin=Math.max(75,Math.min(131,r.w*.082));
-  if(r.w>630){
+  const centre:Sign=[r.w*.5,'610','SOUTH LOOP','Exit 713 · Mixhouse'];
+  if(compact)return [centre];
+  const out:Sign[]=[],reach=74*signScale(r);
+  let margin=Math.max(75,Math.min(131,r.w*.082));
+  // A side sign is shown whole in the gutter beside the cabinet, or not at all.
+  let sides=r.w>630;
+  if(sides&&gutter!==undefined&&margin+reach+6>gutter){
+    if(gutter>=2*reach+12)margin=gutter/2;else sides=false;
+  }
+  if(sides){
     out.push([margin,'45','SOUTH   •   MLK BLVD','South Park']);
     out.push([r.w-margin,'69','US 59   •   NORTH','3rd / 5th Ward']);
   }
-  if(r.w>1110||r.w<=630)out.push([r.w*.5,'610','SOUTH LOOP','Exit 713 · Mixhouse']);
+  if(r.w>1110||r.w<=630)out.push(centre);
   return out;
 }
 function sign(c:Pen,r:Road,center:number,route:string,dir:string,place:string){
@@ -76,7 +87,7 @@ function sign(c:Pen,r:Road,center:number,route:string,dir:string,place:string){
 
 // One static raster per viewport. Every strip shares the same projection
 // as the wheel contact patches. Across distances are foreshortened.
-export function deck(c:Pen,r:Road){
+export function deck(c:Pen,r:Road,options:DeckOptions={}){
   const {w,h,near,unit,length,project}=r;
   const strip=(a:number,b:number,color:Ink,from=0,to=length)=>{
     const n=Math.max(2,Math.ceil((to-from)*unit/12));
@@ -133,7 +144,7 @@ export function deck(c:Pen,r:Road){
   }
   // Mast lamps, with the same stations used for the travelling car highlights.
   const stations:number[]=[];
-  const signs=signsFor(r),reach=74*signScale(r);
+  const signs=signsFor(r,options),reach=74*signScale(r);
   const spacing=Math.max(18,Math.min(30,246/unit));
   for(let i=0;i<Math.ceil(w/(2*spacing*unit))+1;i++){
     for(const side of [-1,1]){

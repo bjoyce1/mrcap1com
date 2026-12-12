@@ -281,3 +281,4 @@
 
 - [x] Restored the non-traffic rules cut from environment.css; at 2097x1103 the cabinet is 988px, reel board 890px, sidebar 312px, no phone overflow.
 - [x] Overhead sign arrows clear of text; upper lamps that would cross a sign or bracket are omitted.
+- [x] At 1024px and narrower one compact two-way road with the 610 sign runs at the end of the hero and the covered full road is off; side signs show whole beside the cabinet or not at all. Checked at 393, 834, 1440 and 2097 with no sideways overflow.
