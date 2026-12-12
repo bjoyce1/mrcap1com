@@ -152,3 +152,25 @@ test('a new win selecting a fading song starts fresh instead of fading out', () 
     player.stopNow();
   } finally { vi.unstubAllGlobals(); vi.useRealTimers(); }
 });
+
+test('reports the real element and song name, and a second player takes over instead of overlapping', () => {
+  const made: Array<{ pause: ReturnType<typeof vi.fn> }> = [];
+  const AudioMock = vi.fn(function () {
+    const instance = { volume: 1, duration: 180, currentTime: 0, paused: false, pause: vi.fn(), play: vi.fn().mockResolvedValue(undefined), addEventListener: vi.fn() };
+    made.push(instance);
+    return instance;
+  });
+  vi.stubGlobal('Audio', AudioMock);
+  try {
+    const heard: Array<[unknown, string]> = [];
+    const game = new WinSoundtrack(() => 0, (el, title) => heard.push([el, title]));
+    const preview = new WinSoundtrack(() => 0);
+    expect(game.play({ ...base, artist: 'mr-cap' }, false)?.title).toBe('Cap International');
+    expect(heard).toEqual([]);
+    game.play({ ...base, artist: 'mr-cap' }, true);
+    expect(heard).toEqual([[made[0], 'Cap International']]);
+    preview.play({ ...base, xp: 250 }, true);
+    expect(made[0].pause).toHaveBeenCalledOnce();
+    expect(made[1].pause).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); }
+});

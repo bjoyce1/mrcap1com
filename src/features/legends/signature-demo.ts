@@ -9,6 +9,8 @@ import { PREVIEW_WINS, previewOutcome, screwPreviewOutcome, trunkPreviewOutcome,
 import { ScrewTime, screwTriggered } from './screw';
 import { openTrunk, preloadTrunk, trunkBonus, trunkOpen } from './trunk-show';
 import { resetCrew, setCrewDemoLineup } from './crew-stage';
+import { cueCrewMusic } from './crew-groove';
+import { WinSoundtrack, winningArtist } from './soundtrack';
 
 // Presentation only. A temporary reel set uses the real cabinet, renderer and
 // hit director. It never requests, saves or consumes a spin, even when signed in.
@@ -68,9 +70,14 @@ export function mountMoveDemo(root: HTMLElement) {
   const group = (start:number) => ARTISTS.slice(start,start+6).map((artist,i)=>[music[i],artist.id,music[(i+3)%6]]);
   const cells = music.map((_,i)=>i+':1');
   let cancel: (()=>void) | undefined;
+  const onTrack = (el:HTMLMediaElement,title:string) => cueCrewMusic(root,el,title);
+  // Preview-only win music: its own player, never the game's, following the game's music switch. Existing songs only.
+  const previewMusic = new WinSoundtrack(undefined,onTrack);
   const stop = () => cancel?.();
   // A preview stopped part way (button, Escape, failure, leaving) returns the crew to rest. A finished one does not.
-  const halt = () => { if (cancel) { cancel(); resetCrew(root); } };
+  // A preview that plays to its end leaves its song running, as a real win does. Stopping it, starting another
+  // preview or a real spin, switching music off or leaving the page ends the song.
+  const halt = () => { previewMusic.stopNow(); if (cancel) { cancel(); resetCrew(root); } };
   const onKey = (e:KeyboardEvent) => { if(e.key==='Escape')halt(); };
   function begin() {
     if (cancel) { halt(); return; }
@@ -78,6 +85,7 @@ export function mountMoveDemo(root: HTMLElement) {
       status.textContent = 'Wait for the current spin to finish';
       return;
     }
+    previewMusic.stopNow();
     const sample = document.createElement('div'), reels = document.createElement('div');
     sample.className = 'reel-board lg-try-board';
     sample.setAttribute('aria-label','Animation demo · no rewards');
@@ -142,7 +150,7 @@ export function mountMoveDemo(root: HTMLElement) {
     // Sound follows the game's own sound switch; a muted game gives a silent preview.
     const sound = new SynthSound();
     sound.setEnabled(root.querySelector('[data-lg="sound"]')?.getAttribute('aria-pressed') === 'true');
-    const big = new BigWin(root, sound), control:ReelControl = {}, screw = new ScrewTime(root);
+    const big = new BigWin(root, sound), control:ReelControl = {}, screw = new ScrewTime(root,onTrack);
     big.el.classList.add('is-preview');
     big.el.querySelector('.bigwin-sub')!.textContent = 'PREVIEW ONLY • NO XP CREDITED • TAP TO CONTINUE';
     let timer = 0, finished = false, closeTrunk: (()=>void) | undefined;
@@ -162,6 +170,7 @@ export function mountMoveDemo(root: HTMLElement) {
       if (trunk) preloadTrunk(); // the 3D car and backdrop load while the reels spin
       const tease = sweepTease(target);
       const anticipate:Tease[] = target.map((_,i)=>tease.reels[i]?'sweep':false);
+      previewMusic.stopNow();
       sound.feel(8); sound.spinStart();
       await animateReels(reels,from,target,{reducedMotion:reduced(),anticipate,teaseColor:tease.artist?SYMBOL_MAP[tease.artist]?.color:'',control,
         onStop:i=>sound.stop(i),
@@ -180,6 +189,8 @@ export function mountMoveDemo(root: HTMLElement) {
         const level = celebrationLevel({xp,wins});
         if (level>1) sound.stinger(level);
         sound.win(major);
+        // The chosen Legend's confirmed preview win gets the same song choice a real win of that size would.
+        if (!fixed && musicOn()) previewMusic.play({supreme:wins.some(w=>w.type==='supreme'),unity:wins.some(w=>w.type==='unity'),sweep,major,bonus:false,xp,artist:winningArtist(wins,target)},true);
         const end = (hold:number) => { if (!finished) timer = window.setTimeout(stop,hold); };
         show.play(wins,{reducedMotion:still,big:major,onStep:w=>{
           lines.focus(w);
@@ -202,6 +213,7 @@ export function mountMoveDemo(root: HTMLElement) {
               if (!screwTriggered(xp)) { end(still?2600:1200); return; }
               // DJ Screw's turntable closes the sweep, as on a real 1,000+ XP win. Skippable; stopping fades its song.
               status.textContent = name+' · '+label+' · DJ Screw Screw Time · Preview, no XP credited';
+              previewMusic.stopNow(); // the turntable's song takes over
               screw.play({music:musicOn(),reducedMotion:still,xp,preview:true,interactive:dj,onEnd:()=>end(still?600:1200)});
             });
         }});
@@ -214,7 +226,8 @@ export function mountMoveDemo(root: HTMLElement) {
   function playScrew() {
     if (cancel) { halt(); return; }
     if (gameBusy()) { status.textContent = 'Wait for the current spin to finish'; return; }
-    const screw = new ScrewTime(root);
+    previewMusic.stopNow();
+    const screw = new ScrewTime(root,onTrack);
     cancel = () => { screw.stop(); cancel = undefined; idle(); };
     screwButton.textContent = 'Stop';
     status.textContent = 'DJ Screw · Screw Time · Preview only, no XP';
@@ -228,11 +241,16 @@ export function mountMoveDemo(root: HTMLElement) {
   winButton.addEventListener('click',selectedWin);
   screwSpin.addEventListener('click',djWin);
   trunkButton.addEventListener('click',trunkWin);
-  const blockSpin = (e:Event) => { if(cancel){e.preventDefault();e.stopImmediatePropagation();} };
+  const blockSpin = (e:Event) => { if(cancel){e.preventDefault();e.stopImmediatePropagation();} else previewMusic.fadeOut(); };
+  const musicButton = root.querySelector<HTMLElement>('[data-lg="music"]');
+  // Runs after the game's own handler, so the switch already shows the new choice.
+  const onMusicSwitch = () => { if (!musicOn()) previewMusic.stopNow(); };
+  musicButton?.addEventListener('click',onMusicSwitch);
   spin.addEventListener('click',blockSpin,true);
   document.addEventListener('keydown',onKey);
   return () => {
     halt();button.removeEventListener('click',begin);screwButton.removeEventListener('click',playScrew);winButton.removeEventListener('click',selectedWin);screwSpin.removeEventListener('click',djWin);trunkButton.removeEventListener('click',trunkWin);spin.removeEventListener('click',blockSpin,true);
+    musicButton?.removeEventListener('click',onMusicSwitch);
     document.removeEventListener('keydown',onKey);bar.remove();
   };
 }

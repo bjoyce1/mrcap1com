@@ -102,7 +102,10 @@ export class WinSoundtrack {
   private fade = 0;
   private rotations: Record<string, number> = {};
   private currentUrl: string | null = null;
-  constructor(private random: () => number = Math.random) {}
+  /** The instance whose song is audible, so the game and a preview never play over each other. */
+  private static live: WinSoundtrack | null = null;
+  /** onTrack reports the element and song name each time a song starts. It observes only; playback is unchanged. */
+  constructor(private random: () => number = Math.random, private onTrack?: (el: HTMLMediaElement, title: string) => void) {}
 
   play(k: WinKind, enabled: boolean): WinSong | null {
     if (!winSongTier(k.xp)) return null;
@@ -119,6 +122,7 @@ export class WinSoundtrack {
     // Inspecting the same artist's line should not repeatedly restart the same song.
     if (this.el && !this.el.paused && this.currentUrl === songUrl(s) && !this.fade) return s;
     this.stopNow();
+    if (WinSoundtrack.live !== this) { WinSoundtrack.live?.stopNow(); WinSoundtrack.live = this; }
     const el = new Audio(songUrl(s));
     el.volume = 0.7;
     el.addEventListener("loadedmetadata", () => {
@@ -126,6 +130,7 @@ export class WinSoundtrack {
     }, { once: true });
     this.el = el;
     this.currentUrl = songUrl(s);
+    try { this.onTrack?.(el, s.title); } catch { /* a listener never interrupts the music */ }
     void el.play().catch(() => { /* blocked by user gesture policy or offline */ });
     return s;
   }

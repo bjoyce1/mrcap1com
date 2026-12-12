@@ -9,6 +9,7 @@ import {renderBoard,animateReels,animateCounter,SynthSound,PaylineOverlay,HitSho
 import {BigWin} from './bigwin';
 import {playSignature} from './signature-player';
 import {mountCrew,resetCrew} from './crew-stage';
+import {cueCrewMusic} from './crew-groove';
 import {isArtist} from './hits';
 import {preloadLayers,layersReady} from './layers';
 import {buildMarquee,attractMode,watchOffscreen} from './cabinet';
@@ -39,13 +40,15 @@ export function mountLegendsGame(root:HTMLElement){
 const $=(id:string):any=>root.querySelector(`[data-lg="${id}"]`);
 const respectsReduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 const audio=new SynthSound(),paylines=new PaylineOverlay($('board')),hits=new HitShow($('board')),reelControl:ReelControl={};
-const soundtrack=new WinSoundtrack(),bigWin=new BigWin(root,audio),removeMarquee=buildMarquee(root.querySelector('.machine-shell') as HTMLElement);
+// The crew stage reads the beat from whichever song element is really playing. It observes; it never plays audio.
+const onTrack=(el:HTMLMediaElement,title:string)=>cueCrewMusic(root,el,title);
+const soundtrack=new WinSoundtrack(undefined,onTrack),bigWin=new BigWin(root,audio),removeMarquee=buildMarquee(root.querySelector('.machine-shell') as HTMLElement);
 const impacts=new ImpactEffects($('board'));
 // A.C. Chill's Legacy Blessing show; the blessing itself arrives in the spin outcome.
 const guardian=new ACChillGuardianController($('board'),audio);
 if(guardianOnGuestReels())guardian.preload();
 // DJ Screw's Screw Time: presentation only, read from the finished outcome.
-const screw=new ScrewTime(root);screw.preload();let screwMet=false;
+const screw=new ScrewTime(root,onTrack);screw.preload();let screwMet=false;
 // 713 Pop the Trunk: opens once on a confirmed 713 bonus, after the win shows. showRun voids a late scene after a new spin.
 let closeTrunk:(()=>void)|null=null,showRun=0;
 // The memorial card unlocks once a player has been blessed; the last blessing can be replayed (no XP).

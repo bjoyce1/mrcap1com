@@ -2,6 +2,7 @@ import { ARTISTS } from './config';
 import { layersFor } from './layers';
 import { signatureRenderer, SIGNATURES } from './signatures';
 import { casts, winningVoice, bringForward, type CrewWin } from './crew-choice';
+import { mountGroove, answerDelay } from './crew-groove';
 import './crew-stage.css';
 
 type ArtistSlot = {
@@ -55,6 +56,8 @@ export function mountCrew(root:HTMLElement){
     return {seat,pose,picture,id:'',stop:()=>{}};
   });
   const caption=add(host,'crew-caption');
+  // Beat groove over the six seats. Its occasional accent reuses the jointed gesture; it never sees a board.
+  const groove=mountGroove(host,canMove,(i,ms)=>gesture(slots[i],ms));
   const load=(id:string)=>{
     let img=pictures.get(id);
     if(!img){
@@ -151,6 +154,7 @@ export function mountCrew(root:HTMLElement){
     clearTimeout(rest);clearTimeout(feature);
     host!.classList.remove('on-mix','on-hit','on-solo');
     caption.textContent='';
+    groove.clear();
     for(const slot of slots){
       slot.stop();slot.effect?.cancel();
       slot.seat.classList.remove('solo','landed');
@@ -162,8 +166,8 @@ export function mountCrew(root:HTMLElement){
     rotation=window.setTimeout(()=>{
       if(!canMove()||spinning)return;
       solo++;
+      // The groove supplies the idle accents now; this timer only rotates the two casts.
       if(solo%3===0&&!lineup){for(const s of slots)s.stop();assemble(1-group,true)}
-      else gesture(slots[(solo*5+3)%6],1450);
       idle();
     },4700);
   }
@@ -193,14 +197,19 @@ export function mountCrew(root:HTMLElement){
       host!.classList.remove('on-mix');host!.classList.add('on-hit');
       host!.classList.toggle('on-solo',index>=0);
       caption.textContent=lead?names.get(lead)??'':'';
+      // One call and response per confirmed show, after the winner is chosen. Group wins have no lead.
+      if(index>=0)groove.hit(index);
       slots.forEach((s,i)=>{
         s.stop();s.seat.classList.remove('landed');
         s.seat.classList.toggle('solo',i===index);
         if(i===index){
           place(s,cast[i]);bump(s,'solo');gesture(s,1690,52);
+        }else if(index<0){
+          bump(s,'answer',80+Math.abs(2.5-i)*72);
+          gesture(s,1180,i*84);
         }else{
-          bump(s,'answer',80+Math.abs((index<0?2.5:index)-i)*72);
-          if(index<0)gesture(s,1180,i*84);
+          // Artist win: the groove leans and bounces these five inward, so no extra bump; each answers in turn.
+          gesture(s,1200,answerDelay(Math.abs(index-i)));
         }
       });
       feature=window.setTimeout(()=>{clean();idle()},2210);
@@ -223,6 +232,7 @@ export function mountCrew(root:HTMLElement){
       clearTimeout(rotation);
       for(const s of slots){s.stop();s.effect?.cancel()}
     }else if(!spinning)idle();
+    groove.sync();
   }
   const io=new IntersectionObserver(([e])=>{visible=e.isIntersecting;attention()});
   io.observe(host);
@@ -236,7 +246,7 @@ export function mountCrew(root:HTMLElement){
   document.addEventListener('visibilitychange',attention);
   idle();
   return ()=>{
-    disposed=true;serial++;stages.delete(root);clean();clearTimeout(rotation);
+    disposed=true;serial++;stages.delete(root);clean();groove.destroy();clearTimeout(rotation);
     io.disconnect();change.disconnect();motion.removeEventListener('change',attention);
     document.removeEventListener('visibilitychange',attention);
     host.replaceChildren();pictures.clear();

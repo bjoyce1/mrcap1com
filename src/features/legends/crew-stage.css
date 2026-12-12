@@ -74,7 +74,7 @@
 }
 .legends-world .crew-seat.landed .crew-foot,.legends-world .crew-seat.solo .crew-foot{opacity:1}
 .legends-world .crew-seat.landed:before,.legends-world .on-hit .crew-seat:before{opacity:.53}
-.legends-world .on-solo .crew-seat:not(.solo){filter:brightness(.65) saturate(.76)}
+.legends-world .on-solo .crew-seat:not(.solo){filter:brightness(.8) saturate(.88)}
 .legends-world .lg-crew .crew-seat.solo{z-index:6}
 .legends-world .crew-seat.solo:before{opacity:.86}
 .legends-world .crew-caption:not(:empty){

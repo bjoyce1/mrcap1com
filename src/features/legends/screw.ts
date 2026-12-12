@@ -40,7 +40,7 @@ export class ScrewTime{
   private fadeTimer=0;
   private chopTimers:number[]=[];
   private originalRates=new Map<Animation,number>();
-  constructor(private root:HTMLElement){}
+  constructor(private root:HTMLElement,private onTrack?:(el:HTMLMediaElement,title:string)=>void){}
   preload(){const i=new Image();i.src=SCREW_ART;}
   /** Starts the song only, following the music switch. The returned ticket is void after the next stop(). */
   cue({music}:{music:boolean}):number{this.stop();if(music)this.startSong();return this.run;}
@@ -92,7 +92,7 @@ export class ScrewTime{
     const el=new Audio(SCREW_SONG.url);el.preload='auto';
     el.playbackRate=SCREW_PLAYBACK_RATE;
     el.addEventListener('loadedmetadata',()=>{if(this.el===el&&Number.isFinite(el.duration))el.currentTime=Math.min(SCREW_CUE_SECONDS,Math.max(0,el.duration-1));},{once:true});
-    this.el=el;void el.play().catch(()=>{});
+    this.el=el;try{this.onTrack?.(el,SCREW_SONG.title);}catch{/* a listener never interrupts the song */}void el.play().catch(()=>{});
   }
   /** Still card for reduced motion: above the reels with the total on an artist win, otherwise centered. */
   private showOverlay(artistXP?:number,preview=false){
