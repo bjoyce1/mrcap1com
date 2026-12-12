@@ -24,3 +24,24 @@ describe('713 trunk speaker kicks', () => {
     expect(hits.some(h => Math.round((h.delay - .04) / .105) % 4 !== 0)).toBe(true);
   });
 });
+
+import { bassHits } from './trunk-song';
+describe('713 trunk song speakers', () => {
+  it('finds the kicks of a recording and ignores steady bass and treble', () => {
+    const rate = 22050, data = new Float32Array(rate * 4), kicks = [.5, 1.25, 2, 3.1];
+    for (let i = 0; i < data.length; i++) {
+      const t = i / rate;
+      data[i] = .08 * Math.sin(2 * Math.PI * 55 * t) + .3 * Math.sin(2 * Math.PI * 3000 * t); // drone and hats
+      for (const k of kicks) if (t >= k && t < k + .25) data[i] += .8 * Math.exp(-14 * (t - k)) * Math.sin(2 * Math.PI * 60 * (t - k));
+    }
+    const hits = bassHits([data], rate);
+    expect(hits).toHaveLength(kicks.length);
+    hits.forEach((h, i) => { expect(Math.abs(h.delay - kicks[i])).toBeLessThan(.04); expect(h.power).toBeGreaterThan(.6); expect(h.power).toBeLessThanOrEqual(1.15); });
+    expect(bassHits([new Float32Array(rate)], rate)).toEqual([]);
+  });
+  it('never reads past the 30 second preview', () => {
+    const rate = 8000, data = new Float32Array(rate * 33);
+    for (const k of [10, 29, 31, 32]) for (let i = 0; i < rate * .2; i++) data[k * rate + i] = .9 * Math.exp(-14 * i / rate) * Math.sin(2 * Math.PI * 60 * i / rate);
+    expect(bassHits([data], rate).map(h => Math.round(h.delay))).toEqual([10, 29]);
+  });
+});

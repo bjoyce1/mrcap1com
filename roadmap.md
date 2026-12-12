@@ -269,4 +269,5 @@
 
 - [x] Rebuild 713 Pop the Trunk around the supplied 3D car and dusk backdrop, with cue sounds, an intro bar, speaker kicks tied to bass hits, tappable subs and a flat fallback.
 - [x] Apply the supplied final-fit diff, tie the subs hit area to the stage sink, place the portrait horizon by stage height, and make the latch sound mechanical. Checked with the 713 preview button only; sound and full-speed motion await owner review.
-- [ ] 713 soundtrack: play the existing Today Was a Great Day Slowed & Chopped preview from the trunk drop, drive the cones from its real low end, add a Now Playing credit, drop the synthesized intro bar and loops, and stop the scroll shift on tape clicks.
+- [x] 713 soundtrack: the existing Today Was a Great Day Slowed & Chopped preview plays from the trunk drop at normal speed, the cones follow its real low end, a Now Playing credit shows while it plays, the synthesized bar and loops remain only as a fallback, and tape clicks no longer shift the scene. Checked with the 713 preview button only; not reviewed by ear.
+- [ ] Apply the supplied Coachwork car body to slab-model.ts and check normals and gaps from the side, rear and open.

@@ -2,6 +2,7 @@ import dusk from '@/assets/southside-dusk.png.asset.json';
 import {slabArt} from './trunk-art';
 import {playTrunkBeat,trunkBeatQuarter,trunkBeatHits} from './trunk-beat';
 import {trunkSound,introHits,type BassHit} from './trunk-sound';
+import {loadTrunkSong,playTrunkSong,SONG_TITLE} from './trunk-song';
 import {playSignature} from './signature-player';
 import {layersFor} from './layers';
 import './pop-trunk.css';
@@ -27,6 +28,7 @@ let stageModule:Promise<typeof import('./slab-stage')>|undefined;
 const loadStage=()=>stageModule??=import('./slab-stage').catch(e=>{stageModule=undefined;throw e});
 export function preloadTrunk(){
  void loadStage().catch(()=>{});
+ void loadTrunkSong().catch(()=>{}); // the real recording, ready for the trunk drop
  if(typeof Image!=='undefined'){const img=new Image();img.decoding='async';img.src=dusk.url}
 }
 export function mountTrunk(root:HTMLElement,opts:Options){
@@ -37,14 +39,14 @@ export function mountTrunk(root:HTMLElement,opts:Options){
  shell.style.setProperty('--pt-dusk','url("'+dusk.url+'")');
  const bag=shuffleTapes();
  shell.innerHTML='<div class="pt-content"><div class="pt-header"><div class="pt-score"><small>'+(opts.preview?'PREVIEW • ':'')+'713 BONUS</small><b>+'+opts.bonusXP.toLocaleString()+' XP</b></div><button class="pt-skip" type="button">Skip ››</button></div>'+
- '<div class="pt-stage"><div class="pt-scene"><div class="pt-dusk"></div></div><div class="pt-fit"><button class="pt-subs" type="button" aria-label="Hit the bass" disabled></button></div></div>'+
+ '<div class="pt-stage"><div class="pt-scene"><div class="pt-dusk"></div></div><div class="pt-fit"><button class="pt-subs" type="button" aria-label="Hit the bass" disabled></button></div><p class="pt-now" hidden><i></i><i></i><i></i><small>NOW PLAYING</small><span>'+SONG_TITLE+'</span></p></div>'+
  '<div class="pt-host"><div class="pt-portrait"></div><div aria-live="polite"><span>MR. CAP &nbsp; / &nbsp; TAP THE SUBS FOR BASS</span><strong>Find a matching pair</strong></div></div>'+
  '<div class="pt-tray"><div class="pt-rack">'+bag.map((_,i)=>'<button type="button" class="pt-tape" aria-label="Flip tape '+(i+1)+'"><span class="pt-paper">SIDE A &nbsp; • &nbsp; 0'+(i+1)+'</span><span class="pt-hole"><i></i><b></b><i></i></span><small>SPC &nbsp; C–60</small></button>').join('')+'</div>'+
  '<div class="pt-result" hidden><button class="pt-play" type="button">Replay beat</button><button class="pt-back" type="button">Back to reels</button></div></div></div>';
  const find=(s:string)=>shell.querySelector<HTMLElement>('.pt-'+s)!;
  const tapes=Array.from(shell.querySelectorAll<HTMLButtonElement>('.pt-tape'));
  const skip=find('skip'),host=find('portrait'),say=find('host').querySelector('strong')!;
- const stage=find('stage'),subs=find('subs') as HTMLButtonElement;
+ const stage=find('stage'),subs=find('subs') as HTMLButtonElement,now=find('now');
  const avatar=layersFor('mr-cap');
  if(avatar){const img=new Image();img.src=avatar.rest;img.alt='Mr. CAP';host.append(img);}
  const focused=document.activeElement;
@@ -55,7 +57,10 @@ export function mountTrunk(root:HTMLElement,opts:Options){
  const later=(ms:number,fn:()=>void)=>{const id=window.setTimeout(()=>{timers.delete(id);if(!done)fn()},ms);timers.add(id)};
  let done=false,lock=true,isReady=false,flat=false,first=-1,matched=-1,beatTimer=0,planTimer=0,lastTap=0;
  let slab:Slab|null=null,sound:ReturnType<typeof trunkSound>|null=null;
- let stopPose:()=>void=()=>{},stopBeat:()=>void=()=>{};
+ let stopPose:()=>void=()=>{},stopBeat:()=>void=()=>{},stopSong:()=>void=()=>{};
+ // The recording: 'wait' until it starts, 'on' while it plays, 'off' once the excerpt has ended, 'none' when it
+ // could not be loaded, which brings back the synthesized bar and loops.
+ let song:'wait'|'on'|'off'|'none'='wait',wanted=false,songRun=0,songTimer=0;
  // Sound follows the game's switch: with it off there is no context and the scene stays silent.
  function kit(){
   const ctx=opts.context();if(done||!ctx||ctx.state==='closed')return null;
@@ -86,7 +91,30 @@ export function mountTrunk(root:HTMLElement,opts:Options){
   planTimer=window.setInterval(tick,45);tick();
  }
  function pose(){stopPose();if(!reduced&&avatar)stopPose=playSignature(host,'mr-cap',{duration:880,tile:true})}
- function stopMusic(){cancelPlan();clearTimeout(beatTimer);stopBeat();stopBeat=()=>{};sound?.cut()}
+ function stopMusic(){cancelPlan();clearTimeout(beatTimer);clearTimeout(songTimer);stopBeat();stopBeat=()=>{};stopSong();stopSong=()=>{};now.hidden=true;sound?.cut()}
+ // Plays the excerpt from its start, as recorded. The speakers follow its own kicks and bass notes, so nothing
+ // synthesized runs under it. A slow download or a context still waiting for a gesture simply starts it later.
+ function startSong(again=false){
+  if(done||(wanted&&!again))return;wanted=true;
+  const run=++songRun,ended=()=>{if(run!==songRun||done)return;song='off';now.hidden=true;cancelPlan()};
+  loadTrunkSong().then(track=>{
+   const go=()=>{
+    if(done||run!==songRun)return;
+    stopMusic();
+    const k=kit();let lead=0;
+    if(k){try{const p=playTrunkSong(k.ctx as AudioContext,track,ended);stopSong=p.stop;lead=p.lead;now.hidden=false}catch{/* silent, the speakers still move */}}
+    if(now.hidden)songTimer=window.setTimeout(ended,track.seconds*1000);
+    song='on';plan(track.hits.map(h=>({delay:h.delay+lead,power:h.power})));
+   };
+   const ctx=opts.context();
+   if(ctx&&ctx.state==='suspended')ctx.resume().then(go,()=>{});else go();
+  },error=>{
+   if(done||run!==songRun)return;
+   console.warn('713 trunk: the song could not be loaded, using the synthesized beat',error);
+   song='none';
+   if(matched>=0)beat();else if(isReady){kit()?.intro();plan(introHits())}
+  });
+ }
  function beat(){
   if(matched<0||done)return;stopMusic();
   const k=kit();
@@ -98,15 +126,16 @@ export function mountTrunk(root:HTMLElement,opts:Options){
  function ready(){
   if(isReady||done)return;isReady=true;lock=false;
   shell.classList.add('pt-ready');subs.disabled=false;pose();
-  // A short bar so the speakers pound before a tape is picked.
-  kit()?.intro();plan(introHits());
+  // The recording normally started at the drop; this covers reduced motion and the illustrated car.
+  if(song==='none'){kit()?.intro();plan(introHits())}else startSong();
  }
  function cue(name:Cue){
   if(done)return;
   if(name==='ready'){ready();return}
+  if(name==='drop')startSong(); // the recording comes in with the opening hit
   const k=kit();if(!k)return;
   if(name==='roll')k.roll();else if(name==='lock')k.brake();else if(name==='latch')k.latch();
-  else if(name==='drop')k.thump(1.15);else k.thump(.9,0,41);
+  else if(name==='drop')k.thump(1.15);else if(song==='none')k.thump(.9,0,41);
  }
  // Without WebGL the illustrated car stands in, on the same cue times.
  function fallback(){
@@ -124,7 +153,7 @@ export function mountTrunk(root:HTMLElement,opts:Options){
  },()=>fallback());
  function clear(){
   if(done)return;done=true;
-  stopPose();stopMusic();sound?.stop();sound=null;slab?.dispose();slab=null;
+  songRun++;stopPose();stopMusic();sound?.stop();sound=null;slab?.dispose();slab=null;
   timers.forEach(id=>clearTimeout(id));timers.clear();
   shell.close();shell.remove();
   if(focused instanceof HTMLElement&&focused.isConnected)focused.focus({preventScroll:true});
@@ -132,7 +161,9 @@ export function mountTrunk(root:HTMLElement,opts:Options){
  function finish(){if(done)return;clear();opts.onDone()}
  shell.oncancel=e=>{e.preventDefault();finish()};
  shell.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();finish()}};
- skip.onclick=finish;find('back').onclick=finish;find('play').onclick=beat;
+ skip.onclick=finish;find('back').onclick=finish;
+ // Replay restarts the actual recording from the top of the excerpt.
+ find('play').onclick=()=>{if(song==='none')beat();else{startSong(true);pose()}};
  // The subs are a button after the reveal: each press is one bass hit, heard and seen together.
  subs.onclick=()=>{
   const now=performance.now();if(!isReady||done||now-lastTap<110)return;lastTap=now;
@@ -148,8 +179,9 @@ export function mountTrunk(root:HTMLElement,opts:Options){
  tapes.forEach((t,i)=>t.onclick=()=>{
   if(lock||i===first||done)return;
   face(i,true);
-  // Each choice lands one bass note in that tape's key, and the speakers move with it.
-  const k=kit();k?.tick();k?.thump(.85,.04,roots[bag[i]]);bump(.9,.04+(k?lag():0));
+  // A soft click per tape. Only without the recording does a choice also land a bass note.
+  const k=kit();k?.tick();
+  if(song==='none'){k?.thump(.85,.04,roots[bag[i]]);bump(.9,.04+(k?lag():0))}
   if(first<0){first=i;say.textContent='Match '+cuts[bag[i]];return}
   lock=true;
   if(bag[first]!==bag[i]){
@@ -158,7 +190,7 @@ export function mountTrunk(root:HTMLElement,opts:Options){
   }
   matched=bag[i];say.textContent=cuts[matched]+' • Matched!';
   for(const el of tapes)if(!el.classList.contains('pt-up'))el.classList.add('pt-out');
-  later(330,beat);
+  later(330,()=>{if(song==='none')beat();else pose()}); // the recording plays on through a match
   later(1050,()=>{
     find('rack').classList.add('pt-gone');find('result').hidden=false;
     skip.textContent='Done';find('back').focus({preventScroll:true});
