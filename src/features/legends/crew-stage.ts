@@ -114,7 +114,7 @@ export function mountCrew(root:HTMLElement){
             last=now;
             try{
               rig.render(Math.max(.001,Math.min(.999,(now-t0)/ms)));
-              if(!fig.parentNode){slot.pose.append(fig);slot.pose.classList.add('acting')}
+              if(fig.parentNode!==slot.pose){slot.pose.append(fig);slot.pose.classList.add('acting')}
             }catch{end();return}
           }
           frame=requestAnimationFrame(render);
