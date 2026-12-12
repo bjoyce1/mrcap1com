@@ -44,6 +44,7 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
   const doc = board.ownerDocument, win = doc.defaultView ?? window;
   let closed = false, frame = 0, phase: Phase = 'reaction', result = false, dressed = false, fallback = false;
   let t0 = 0, tBreak = 0, tSpin = 0, previous = 0, pegs = 0, lastClick = -1, lastTurns = 0, arrivePeg = 10;
+  const plates: { canvas: HTMLCanvasElement; key: ArtKey; span: number }[] = [];
   let W = 1, H = 1, d = 300, cx = 0, cy = 0, safeTop = 10, ox = 0, oy = 0, dpr = 1;
   let reactions: Awaited<ReturnType<typeof prepareReactions>> | undefined;
   const animations: Animation[] = [], timers: number[] = [], original = new Map<HTMLElement, string>();
@@ -99,10 +100,30 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
       return;
     }
     const img = (key: ArtKey, alt = '') => `<img src="${url(key)}" alt="${alt}" draggable="false">`;
-    rotor.innerHTML = img('rotor'); fixed.innerHTML = img('frame'); hub.innerHTML = '<i></i>' + img('hub'); flipper.innerHTML = img('flipper');
+    // The moving layers are painted once into canvases from the decoded art, so a camera move never waits on an image
+    // decode or a fresh raster: the picture is already a finished bitmap. An <img> stands in if a canvas cannot be made.
+    const plate = (host: HTMLElement, key: ArtKey, span: number, before = '') => {
+      const canvas = doc.createElement('canvas');
+      if (!canvas.getContext('2d')) { host.innerHTML = before + img(key); return; }
+      host.innerHTML = before; host.append(canvas); plates.push({ canvas, key, span });
+    };
+    plate(rotor, 'rotor', 1); plate(fixed, 'frame', 1); plate(hub, 'hub', 1 / 3, '<i></i>'); plate(flipper, 'flipper', .2084);
+    plate(q<HTMLElement>('.bw-night'), 'night', 0); paintPlates();
     words[0].innerHTML = img('breakthrough', 'Breakthrough') + `<i style="-webkit-mask-image:url(${url('breakthrough')});mask-image:url(${url('breakthrough')})"></i>`;
     words[1].innerHTML = img('bonus', 'Bonus') + `<i style="-webkit-mask-image:url(${url('bonus')});mask-image:url(${url('bonus')})"></i>`;
-    spin.innerHTML = img('spin'); q<HTMLElement>('.bw-night').style.backgroundImage = `url(${url('night')})`;
+    spin.innerHTML = img('spin'); if (!plates.some((p) => p.key === 'night')) q<HTMLElement>('.bw-night').style.backgroundImage = `url(${url('night')})`;
+  }
+  /** Draws each art canvas at the size the closest camera needs, and again only when the screen grows past it. */
+  function paintPlates() {
+    const ratio = Math.min(2, win.devicePixelRatio || 1);
+    for (const p of plates) {
+      const art = artImages[p.key], nw = art?.naturalWidth, nh = art?.naturalHeight; if (!nw || !nh) continue;
+      const k = p.span ? Math.min(1, d * p.span * ratio * 1.3 / Math.max(nw, nh)) : 1, w = Math.max(1, Math.round(nw * k)), h = Math.max(1, Math.round(nh * k));
+      if (p.canvas.width >= w * .9 && p.canvas.height >= h * .9 && p.canvas.dataset.done) continue;
+      p.canvas.width = w; p.canvas.height = h;
+      const c = p.canvas.getContext('2d'); if (!c) continue;
+      c.imageSmoothingQuality = 'high'; c.drawImage(art, 0, 0, w, h); p.canvas.dataset.done = '1';
+    }
   }
   /** Real viewport measurements size everything: a stacked arrangement, or wheel between two columns on short wide screens. */
   function layout() {
@@ -129,6 +150,7 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
     dpr = Math.min(1.5, win.devicePixelRatio || 1);
     const cwPx = Math.round(W * dpr), chPx = Math.round(H * dpr);
     if (fx.width !== cwPx || fx.height !== chPx) { fx.width = cwPx; fx.height = chPx; }
+    paintPlates();
   }
   const pose = (x: number, y: number, rz: number, ry: number, rx: number, scale: number) => { rig.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) rotateZ(${rz.toFixed(3)}deg) rotateY(${ry.toFixed(3)}deg) rotateX(${rx.toFixed(3)}deg) scale(${scale.toFixed(4)})`; };
   const turn = (deg: number) => { rotor.style.transform = `rotate(${deg.toFixed(3)}deg)`; };
