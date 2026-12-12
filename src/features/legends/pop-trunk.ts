@@ -27,8 +27,8 @@ export function shuffleTapes(rng=Math.random){
 let stageModule:Promise<typeof import('./slab-stage')>|undefined;
 // The one cue timeline (showTimes) arrives with the stage chunk, so the 3D car, the sounds and the still fallback
 // all run on the same seconds.
-let times:Times|undefined;
-const loadStage=()=>stageModule??=import('./slab-stage').then(m=>{times=m.showTimes;return m}).catch(e=>{stageModule=undefined;throw e});
+let times:Times|undefined,drive:{brake:number;rest:number;end:number}|undefined;
+const loadStage=()=>stageModule??=import('./slab-stage').then(m=>{times=m.showTimes;drive=m.driveTimes;return m}).catch(e=>{stageModule=undefined;throw e});
 let carReady:Promise<{stage:typeof import('./slab-stage');images:HTMLImageElement[]}>|undefined;
 const loadCar=()=>carReady??=loadStage().then(stage=>stage.preloadFleetwood().then(images=>({stage,images}))).catch(e=>{carReady=undefined;throw e});
 export function preloadTrunk(){
@@ -44,7 +44,7 @@ export function mountTrunk(root:HTMLElement,opts:Options){
  shell.style.setProperty('--pt-dusk','url("'+dusk.url+'")');
  const bag=shuffleTapes();
  shell.innerHTML='<div class="pt-content"><div class="pt-header"><div class="pt-score"><small>'+(opts.preview?'PREVIEW • ':'')+'713 BONUS</small><b>+'+opts.bonusXP.toLocaleString()+' XP</b></div><button class="pt-skip" type="button">Skip ››</button></div>'+
- '<div class="pt-stage"><div class="pt-scene"><div class="pt-dusk"></div></div><div class="pt-fit"><div class="pt-car" hidden><img src="'+still+'" alt="" draggable="false"><i></i><i></i></div><button class="pt-subs" type="button" aria-label="Hit the bass" disabled></button></div><p class="pt-now" hidden><i></i><i></i><i></i><small>NOW PLAYING</small><span>'+SONG_TITLE+'</span></p></div>'+
+ '<div class="pt-stage"><div class="pt-scene"><div class="pt-dusk"></div><div class="pt-curb"><i></i></div></div><div class="pt-fit"><div class="pt-car" hidden><img src="'+still+'" alt="" draggable="false"><i></i><i></i></div><button class="pt-subs" type="button" aria-label="Hit the bass" disabled></button></div><p class="pt-now" hidden><i></i><i></i><i></i><small>NOW PLAYING</small><span>'+SONG_TITLE+'</span></p></div>'+
  '<div class="pt-host"><div class="pt-portrait"></div><div aria-live="polite"><span>MR. CAP &nbsp; / &nbsp; TAP THE SUBS FOR BASS</span><strong>Find a matching pair</strong></div></div>'+
  '<div class="pt-tray"><div class="pt-rack">'+bag.map((_,i)=>'<button type="button" class="pt-tape" aria-label="Flip tape '+(i+1)+'"><span class="pt-paper">SIDE A &nbsp; • &nbsp; 0'+(i+1)+'</span><span class="pt-hole"><i></i><b></b><i></i></span><small>SPC &nbsp; C–60</small></button>').join('')+'</div>'+
  '<div class="pt-result" hidden><button class="pt-play" type="button">Replay beat</button><button class="pt-back" type="button">Back to reels</button></div></div></div>';
@@ -139,7 +139,10 @@ export function mountTrunk(root:HTMLElement,opts:Options){
   if(name==='ready'){ready();return}
   if(name==='drop')startSong(); // the recording comes in with the opening hit
   const k=kit();if(!k)return;
-  if(name==='roll')k.roll(times?.lock);else if(name==='lock')k.brake();else if(name==='latch')k.latch(times&&times.drop-times.latch);
+  // With the 3D car the roll follows the drive-in: brakes on, standstill, then idle until the latch. The still
+  // Fleetwood has no drive, so its roll settles at the lock cue. The stop is part of the roll: no second brake.
+  if(name==='roll'){const lock=times?.lock??2.34;k.roll(slab&&drive?drive:{brake:lock*.35,rest:lock,end:lock+.5})}
+  else if(name==='lock')return;else if(name==='latch')k.latch(times&&times.drop-times.latch);
   else if(name==='drop')k.thump(1.15);else if(song==='none')k.thump(.9,0,41);
  }
  // Without WebGL the open-trunk Fleetwood plate stands in, on the same cue times, with CSS speaker pulses.

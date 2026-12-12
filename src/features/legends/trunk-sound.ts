@@ -1,4 +1,4 @@
-// Original Web Audio for the 713 trunk reveal: the car's approach, brake, latch, the 808 drop and a short
+// Original Web Audio for the 713 trunk reveal: the drive-in, its stop, the latch, the 808 drop and a short
 // intro bar. Presentation only. Everything is synthesized on the context it is given and leaves through one
 // limited bus, so stacked hits never clip.
 import { noise } from './trunk-beat';
@@ -31,8 +31,7 @@ export function trunkSound(ctx: BaseAudioContext) {
   const bed = keep(ctx.createGain()); bed.connect(bus);
   const rumble = filter('lowpass', 300, .6, bed), growl = filter('lowpass', 170, .7, bed);
   const tin = filter('highpass', 7400), clap = filter('bandpass', 1250, 1.1), trimRattle = filter('bandpass', 2700, 3.5);
-  const squeal = filter('bandpass', 3000, 2);
-  const clack = filter('bandpass', 2900, 1.8), motor = filter('bandpass', 520, 1.4);
+  const clack = filter('bandpass', 2300, 2.4), thud = filter('lowpass', 620, .8), motor = filter('bandpass', 640, 2.2);
 
   const shape = (points: [number, number][]) => {
     const g = ctx.createGain();
@@ -73,42 +72,47 @@ export function trunkSound(ctx: BaseAudioContext) {
   }
   return {
     ctx, out: bus as AudioNode, thump,
-    /** Soft approach: tire and engine rumble that swells as the car rolls in. */
-    roll(until = 2.06) {
-      const t = ctx.currentTime, k = until / 2.06;
+    /** Approach: a soft V8 and road hush that fall with the car's speed from `brake` to a standstill at `rest`,
+     *  a subdued stop as the springs take the weight, then a low idle that fades by `end`. No tire chirp. */
+    roll({ brake, rest, end }: { brake: number; rest: number; end: number }) {
+      const t = ctx.currentTime, b = t + brake, r = t + rest, e = t + Math.max(end, rest + .3);
       bed.gain.cancelScheduledValues(t); bed.gain.setValueAtTime(1, t);
-      hiss(rumble, t, .2, until + .44, 1, true);
-      const g = shape([[t, 0], [t + 1.5 * k, .2], [t + until, .1], [t + until + .44, 0]]); g.connect(growl);
-      run(tone('sawtooth', 39, 30, until, t), g, t, t + until + .46);
+      // Road hush: tire noise that dies with the speed.
+      const road = shape([[t, 0], [t + .35, .15], [b, .13], [r, 0]]); road.connect(rumble);
+      const hush = ctx.createBufferSource(); hush.buffer = noise(ctx); hush.loop = true;
+      run(hush, road, t, r + .02, .07);
+      // V8: two slightly detuned low voices with an uneven firing pulse, easing down to idle.
+      const engine = shape([[t, 0], [t + .4, .2], [b, .17], [r, .11], [e, 0]]); engine.connect(growl);
+      const pulse = ctx.createGain(); pulse.gain.value = .72; pulse.connect(engine);
+      const lope = tone('sine', 21, 9.5, rest, t), depth = ctx.createGain(); depth.gain.value = .28;
+      depth.connect(pulse.gain); run(lope, depth, t, e + .02);
+      for (const cents of [0, 14]) {
+        const o = tone('sawtooth', 68, 68, 0, t);
+        o.detune.value = cents;
+        o.frequency.setValueAtTime(68, b); o.frequency.exponentialRampToValueAtTime(34, r);
+        run(o, pulse, t, e + .02);
+      }
+      // Stop: the body settles on its springs, low and short.
+      run(tone('sine', 84, 47, .16, r), env(r, .13, .24, bus, .012), r, r + .26);
     },
-    /** Brake: a short squeak and the body settling on its springs. */
-    brake() {
-      const t = ctx.currentTime;
-      run(tone('sine', 1260, 1010, .24, t), env(t, .028, .26, bus, .03), t, t + .28);
-      hiss(squeal, t, .03, .2, 5);
-      run(tone('sine', 96, 54, .15, t + .05), env(t + .05, .2, .2, bus, .006), t + .05, t + .27);
-    },
-    /** Latch: a quick metal clack, a second spring letting go, then the powered lid motor for as long as the lid
-     *  rises (`lift` seconds from clack to drop) and a soft knock as it meets its end stop, so the 808 lands in a
-     *  short hush. */
+    /** Latch: a muted metal clack you can almost feel, a second lighter catch, then a short lid motor and a soft
+     *  knock as the lid meets its end stop (`lift` seconds from clack to drop), so the 808 lands in a hush. */
     latch(lift = .75) {
       const t = ctx.currentTime;
       bed.gain.cancelScheduledValues(t); bed.gain.setTargetAtTime(0, t, .03);
-      // Clack: a hard, bright strike of metal on metal.
-      hiss(clack, t, .5, .022, 7);
-      ([[1870, .11, .05], [3140, .08, .035], [4480, .04, .025]] as const).forEach(([f, v, sec]) => run(tone('square', f, f * .985, sec, t), env(t, v, sec, bus, .0008), t, t + sec + .01));
-      run(tone('sine', 170, 82, .06, t), env(t, .3, .08, bus, .0015), t, t + .1);
-      // Second spring: a smaller strike and a short falling twang.
-      const s = t + .09;
-      hiss(clack, s, .3, .016, 11);
-      run(tone('triangle', 640, 410, .13, s), env(s, .11, .2, bus, .002), s, s + .22);
-      run(tone('sine', 1285, 830, .13, s), env(s, .05, .15, bus, .002), s, s + .17);
-      // Powered lift: a small motor winding up while the lid rises.
-      const m = t + .17, e = t + Math.max(.64, lift - .1), whir = shape([[m, 0], [m + .05, .2], [e - .13, .16], [e, 0]]);
-      whir.connect(motor);
-      run(tone('sawtooth', 62, 138, e - m - .05, m), whir, m, e + .02);
-      run(tone('sine', 310, 660, e - m - .05, m), env(m, .06, e - m - .03, bus, .05), m, e + .01);
-      if (lift > .9) run(tone('sine', 150, 72, .04, e + .03), env(e + .03, .15, .06, bus, .002), e + .03, e + .1);
+      // Clack: a short band of noise and a low knock, no pitched ring.
+      hiss(clack, t, .34, .02, 7);
+      hiss(thud, t, .5, .045, 9);
+      run(tone('sine', 150, 78, .05, t), env(t, .3, .075, bus, .0015), t, t + .09);
+      hiss(clack, t + .075, .15, .014, 11);
+      hiss(thud, t + .075, .22, .03, 13);
+      // Lift: a small motor heard as filtered noise over a low hum, steady in pitch.
+      const m = t + .15, e = m + Math.min(.5, Math.max(.3, lift - .45));
+      const whir = shape([[m, 0], [m + .06, .17], [e - .12, .14], [e, 0]]); whir.connect(motor);
+      const air = ctx.createBufferSource(); air.buffer = noise(ctx); air.loop = true;
+      run(air, whir, m, e + .02, .21);
+      run(tone('triangle', 92, 104, e - m, m), env(m, .05, e - m, bus, .06), m, e + .01);
+      if (lift > .9) { const k = t + lift - .09; hiss(thud, k, .26, .04, 17); run(tone('sine', 120, 66, .04, k), env(k, .13, .06, bus, .002), k, k + .08); }
     },
     /** A flip sound for a tape. */
     tick() {

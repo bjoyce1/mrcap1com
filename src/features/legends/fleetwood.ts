@@ -6,6 +6,7 @@ import heroURL from './fleetwood-hero.png';
 import openURL from './fleetwood-open.png';
 import closedURL from './fleetwood-closed.png';
 import {fleetwoodMotion,installFleetwoodLights} from './fleetwood-motion';
+import {preloadApproach} from './fleetwood-drive';
 
 export const fleetwoodStill=openURL;
 type Plate=[number,number,number,number];
@@ -14,10 +15,11 @@ const {sin,cos,exp,PI}=Math;
 const mix=T.MathUtils.lerp;
 let warming:Promise<HTMLImageElement[]>|undefined;
 export function preloadFleetwood(){
- return warming??=Promise.all([heroURL,closedURL,openURL].map(url=>{
+ // Hero, closed and open plates, then the side plate for the drive-in: all four are decoded before a mount.
+ return warming??=Promise.all([...[heroURL,closedURL,openURL].map(url=>{
   const image=new Image();image.decoding='async';image.src=url;
   return image.decode().then(()=>image);
- })).catch(e=>{warming=undefined;throw e});
+ }),preloadApproach()]).catch(e=>{warming=undefined;throw e});
 }
 const place=(p:T.Object3D,x=0,y=0,z=0)=>{const g=new T.Group();g.position.set(x,y,z);p.add(g);return g};
 function make<TG extends T.BufferGeometry,TM extends T.Material>(p:T.Object3D,g:TG,m:TM,x=0,y=0,z=0){
@@ -82,8 +84,8 @@ function cone(p:T.Object3D,map:T.Texture,cx:number){
  };
 }
 
-export function buildFleetwood(scene:T.Scene,camera:T.PerspectiveCamera,host:HTMLElement,images:HTMLImageElement[]){
- const [hero,closed,open]=images.map(im=>{
+export function buildFleetwood(scene:T.Object3D,camera:T.PerspectiveCamera,host:HTMLElement,images:HTMLImageElement[]){
+ const [hero,closed,open]=images.slice(0,3).map(im=>{
   const map=new T.Texture(im);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.needsUpdate=true;return map;
  });
  const lead=place(scene),rear=place(scene);
@@ -172,5 +174,6 @@ export function buildFleetwood(scene:T.Scene,camera:T.PerspectiveCamera,host:HTM
   host.style.setProperty('--fw-center',(center*100).toFixed(3)+'%');
   host.style.setProperty('--fw-span',((701/height)*host.clientHeight).toFixed(1)+'px');
   host.style.setProperty('--fw-height',((256/height)*host.clientHeight).toFixed(1)+'px');
+  return m;
  };
 }

@@ -16,8 +16,13 @@
 .pt-now i:nth-child(2){animation-delay:-.35s}.pt-now i:nth-child(3){animation-delay:-.6s;margin-right:0}
 @keyframes pt-eq{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
 @media(max-height:500px){.pt-now{left:10px;bottom:3px;transform:none;font-size:10px}.pt-now small{display:none}}
-.pt-scene{position:absolute;inset:0;z-index:-1;container-type:size;pointer-events:none}
-.pt-dusk{position:absolute;left:0;right:0;top:calc(-1*var(--pt-top));height:100vh;height:100dvh;pointer-events:none;background:linear-gradient(#0a0710b3 0%,#0a071033 14%,#0a071000 34%,#0a071040 60%,#0a0710bf 78%,#0a0710f0 100%),var(--pt-dusk) center/cover no-repeat #0a0710;transform:translate3d(calc(var(--pt-pan,0)*-2%),0,0) scale(1.06)}
+.pt-scene{position:absolute;inset:0;z-index:-1;container-type:size;pointer-events:none;--pt-veil:linear-gradient(#0a0710b3 0%,#0a071033 14%,#0a071000 34%,#0a071040 60%,#0a0710bf 78%,#0a0710f0 100%)}
+.pt-dusk{position:absolute;left:0;right:0;top:calc(-1*var(--pt-top));height:100vh;height:100dvh;pointer-events:none;background:var(--pt-veil),var(--pt-dusk) center/cover no-repeat #0a0710;transform:translate3d(calc(var(--pt-pan,0)*-2%),0,0) scale(1.06)}
+/* The parked 3/4 shot looks down from higher up, so it gets its own framing of the same Houston picture: the stage
+   moves it by transform only so the curb sits behind the far tire, under the same fixed gradient. Off in every other shot. */
+.pt-curb{position:absolute;left:0;right:0;top:calc(-1*var(--pt-top));height:100vh;height:100dvh;overflow:hidden;pointer-events:none;background:#0a0710;opacity:var(--fw-hero,0)}
+.pt-curb>i{position:absolute;left:0;top:0;height:var(--fw-bh,100%);aspect-ratio:1672/941;background:var(--pt-dusk) 0 0/100% 100% no-repeat;transform-origin:0 0;transform:translate3d(var(--fw-bx,0px),var(--fw-by,0px),0) scale(var(--fw-bk,1));will-change:transform}
+.pt-curb::after{content:"";position:absolute;inset:0;background:var(--pt-veil)}
 .pt-content{display:flex;flex-direction:column;align-items:center;position:absolute;inset:0;padding:var(--pt-top) 0 max(14px,env(safe-area-inset-bottom));gap:clamp(6px,1.2vh,14px)}
 .pt-header{display:flex;align-items:flex-start;justify-content:space-between;position:absolute;z-index:3;top:var(--pt-top);left:0;right:0;margin:auto;width:min(94%,1180px);pointer-events:none}
 .pt-header>*{pointer-events:auto}
@@ -76,7 +81,7 @@
 .pt-show .pt-out{opacity:.34;transform:translateY(6px)}
 .pt-result{display:flex;align-items:center;justify-content:center;gap:10px}
 .pt-result button.pt-back{color:#26130a;background:linear-gradient(#f6dc9a,#d9a252);border-color:#f6e5b8;box-shadow:0 3px #7a4a2a}
-@media(max-width:750px) and (min-height:501px){.pt-dusk{background:linear-gradient(#0a0710b3 0,#0a071033 calc(var(--pt-top) + 10cqh),#0a071000 calc(var(--pt-top) + 30cqh),#0a071000 calc(var(--pt-top) + 58cqh),#0a071059 calc(var(--pt-top) + 76cqh),#0a0710b8 calc(var(--pt-top) + 90cqh),#0a0710f2 calc(var(--pt-top) + 100cqh),#0a0710 calc(var(--pt-top) + 108cqh)),var(--pt-dusk) 50% calc(var(--pt-top) + 60cqh - 54.7vh)/auto 100vh no-repeat #0a0710}.pt-rack{width:min(94%,360px,46vh);grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 8px}.pt-host{gap:9px}.pt-host span{letter-spacing:.09em}.pt-host strong{font-size:clamp(16px,4.8vw,24px)}}
+@media(max-width:750px) and (min-height:501px){.pt-scene{--pt-veil:linear-gradient(#0a0710b3 0,#0a071033 calc(var(--pt-top) + 10cqh),#0a071000 calc(var(--pt-top) + 30cqh),#0a071000 calc(var(--pt-top) + 58cqh),#0a071059 calc(var(--pt-top) + 76cqh),#0a0710b8 calc(var(--pt-top) + 90cqh),#0a0710f2 calc(var(--pt-top) + 100cqh),#0a0710 calc(var(--pt-top) + 108cqh))}.pt-dusk{background:var(--pt-veil),var(--pt-dusk) 50% calc(var(--pt-top) + 60cqh - 54.7vh)/auto 100vh no-repeat #0a0710}.pt-rack{width:min(94%,360px,46vh);grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 8px}.pt-host{gap:9px}.pt-host span{letter-spacing:.09em}.pt-host strong{font-size:clamp(16px,4.8vw,24px)}}
 @media(max-height:500px){.pt-show{--pt-top:5px}.pt-content{padding-bottom:8px;gap:4px}.pt-portrait{width:38px}.pt-host{padding:0 7px}.pt-host span{display:none}.pt-rack{width:min(96%,118vh);gap:5px}.pt-score small{font-size:9px}.pt-score b{font-size:18px}}
 @keyframes pt-roll{0%{opacity:0;transform:translateY(3%) scale(.93)}70%{opacity:1;transform:translateY(-.6%) scale(1.01)}100%{transform:none}}
 @keyframes pt-hit{0%{opacity:1;transform:scale(1.2)}55%{opacity:.7;transform:scale(.95)}100%{opacity:0;transform:none}}

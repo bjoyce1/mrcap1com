@@ -274,3 +274,5 @@
 - [x] Replace the 713 car with the supplied purple Fleetwood rig and plates (stage, subs alignment, still fallback); checked with the 713 preview button only.
 - [x] Fleetwood motion pass: supplied fleetwood-motion.ts wired into the rig, one showTimes timeline for cues, sounds and fallback, cold-start guard, staggered arrival.
 - [x] 713 renderer only: keep the drawing buffer, skip unchanged setSize, re-render the current pose on real resizes.
+- [x] 713 drive-in: supplied fleetwood-drive.ts and side plate before the parked shots on one clock, cues shifted once, softer roll and latch sounds.
+- [x] 713 hero shot: reframe the dusk backdrop so the curb sits behind the far tire during the parked 3/4, reset at the rear cut.
