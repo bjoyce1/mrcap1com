@@ -74,12 +74,12 @@ export function trunkSound(ctx: BaseAudioContext) {
   return {
     ctx, out: bus as AudioNode, thump,
     /** Soft approach: tire and engine rumble that swells as the car rolls in. */
-    roll() {
-      const t = ctx.currentTime;
+    roll(until = 2.06) {
+      const t = ctx.currentTime, k = until / 2.06;
       bed.gain.cancelScheduledValues(t); bed.gain.setValueAtTime(1, t);
-      hiss(rumble, t, .2, 2.5, 1, true);
-      const g = shape([[t, 0], [t + 1.5, .2], [t + 2.05, .1], [t + 2.5, 0]]); g.connect(growl);
-      run(tone('sawtooth', 39, 30, 2.1, t), g, t, t + 2.52);
+      hiss(rumble, t, .2, until + .44, 1, true);
+      const g = shape([[t, 0], [t + 1.5 * k, .2], [t + until, .1], [t + until + .44, 0]]); g.connect(growl);
+      run(tone('sawtooth', 39, 30, until, t), g, t, t + until + .46);
     },
     /** Brake: a short squeak and the body settling on its springs. */
     brake() {
@@ -88,9 +88,10 @@ export function trunkSound(ctx: BaseAudioContext) {
       hiss(squeal, t, .03, .2, 5);
       run(tone('sine', 96, 54, .15, t + .05), env(t + .05, .2, .2, bus, .006), t + .05, t + .27);
     },
-    /** Latch: a quick metal clack, a second spring letting go, then the powered lid motor for a moment, all
-     *  finished just before the drop so the 808 lands in a short hush. */
-    latch() {
+    /** Latch: a quick metal clack, a second spring letting go, then the powered lid motor for as long as the lid
+     *  rises (`lift` seconds from clack to drop) and a soft knock as it meets its end stop, so the 808 lands in a
+     *  short hush. */
+    latch(lift = .75) {
       const t = ctx.currentTime;
       bed.gain.cancelScheduledValues(t); bed.gain.setTargetAtTime(0, t, .03);
       // Clack: a hard, bright strike of metal on metal.
@@ -103,10 +104,11 @@ export function trunkSound(ctx: BaseAudioContext) {
       run(tone('triangle', 640, 410, .13, s), env(s, .11, .2, bus, .002), s, s + .22);
       run(tone('sine', 1285, 830, .13, s), env(s, .05, .15, bus, .002), s, s + .17);
       // Powered lift: a small motor winding up while the lid rises.
-      const m = t + .17, whir = shape([[m, 0], [m + .05, .2], [m + .34, .16], [m + .47, 0]]);
+      const m = t + .17, e = t + Math.max(.64, lift - .1), whir = shape([[m, 0], [m + .05, .2], [e - .13, .16], [e, 0]]);
       whir.connect(motor);
-      run(tone('sawtooth', 62, 138, .42, m), whir, m, m + .49);
-      run(tone('sine', 310, 660, .42, m), env(m, .06, .44, bus, .05), m, m + .48);
+      run(tone('sawtooth', 62, 138, e - m - .05, m), whir, m, e + .02);
+      run(tone('sine', 310, 660, e - m - .05, m), env(m, .06, e - m - .03, bus, .05), m, e + .01);
+      if (lift > .9) run(tone('sine', 150, 72, .04, e + .03), env(e + .03, .15, .06, bus, .002), e + .03, e + .1);
     },
     /** A flip sound for a tape. */
     tick() {

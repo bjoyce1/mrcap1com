@@ -5,12 +5,12 @@ import * as T from 'three';
 import heroURL from './fleetwood-hero.png';
 import openURL from './fleetwood-open.png';
 import closedURL from './fleetwood-closed.png';
+import {fleetwoodMotion,installFleetwoodLights} from './fleetwood-motion';
 
 export const fleetwoodStill=openURL;
 type Plate=[number,number,number,number];
 const W=1536,H=1024,F=7650;
 const {sin,cos,exp,PI}=Math;
-const ease=(t:number,a:number,b:number)=>T.MathUtils.smoothstep(t,a,b);
 const mix=T.MathUtils.lerp;
 let warming:Promise<HTMLImageElement[]>|undefined;
 export function preloadFleetwood(){
@@ -103,24 +103,27 @@ export function buildFleetwood(scene:T.Scene,camera:T.PerspectiveCamera,host:HTM
  surface(back,paint(closed),[0,0,W,H],-4);
  const rack=surface(rear,paint(open),[307,427,1225,790],1);
  const inside=place(rear);const left=cone(inside,open,555),right=cone(inside,open,977);
- const brake=[269,1266].map(x=>{
-  const lens=oval(rear,'#ff4732',x,610,12,68,259,0);
+ // The lenses themselves are lit on the plate by the motion shader; only their soft reflection on the street is added here.
+ const roads=[269,1266].map(x=>{
   const road=oval(back,'#de1a3c',x,1001,-6,211,156,0);
-  lens.material.blending=road.material.blending=T.AdditiveBlending;
-  return {lens,road};
+  road.material.blending=T.AdditiveBlending;
+  return road;
  });
  const leds=Array.from({length:13},(_,i)=>make(inside,new T.BoxGeometry(4.3,1,2),dye(i%4===0?'#ff7336':'#ffd37c'),(i-6)*6,-150,9));
  const hinge=place(rear,0,91,-388);
  // Outside skin on the vertical return. The quilted interior runs along
  // the underside of the deck at 90 degrees and pivots into view.
- const fascia=surface(hinge,paint(closed),[310,414,1226,789],399);
+ // The outer skin and its backing hang from the lid's rear edge as one lip. Flat boxes behind a curved lid show as
+ // a rectangular matte once it is open, so nothing backs the quilted deck (it is painted on both faces) and the
+ // lip folds away as it turns edge-on: the open plate already carries the lid's own drawn edge.
+ const lip=place(hinge);
+ const fascia=surface(lip,paint(closed),[310,414,1226,789],399);
  fascia.position.y-=91;
  const deck=surface(hinge,paint(open),[329,9,1207,433],198);
  deck.rotation.x=PI/2;deck.position.y=-8;
  const lining=dye('#280e2d'),edge=dye('#662473');
- make(hinge,new T.BoxGeometry(904,7,399),lining,0,-2,198);
- make(hinge,new T.BoxGeometry(909,364,6),lining,0,-179,393);
- make(hinge,new T.BoxGeometry(909,6,8),edge,0,-359,390);
+ make(lip,new T.BoxGeometry(909,364,6),lining,0,-179,393);
+ make(lip,new T.BoxGeometry(909,6,8),edge,0,-359,390);
  const arms=[-1,1].map(s=>{
    const base=new T.Vector3(s*382,7,8);
    const arm=make(inside,new T.CylinderGeometry(3.3,4.1,1,14),dye('#e4d7c8'));
@@ -135,35 +138,27 @@ export function buildFleetwood(scene:T.Scene,camera:T.PerspectiveCamera,host:HTM
    }
  });
  const up=new T.Vector3(0,1,0);
- return (time:number,bass:number,vibe:number,braking:number,reduced:boolean)=>{
-  const t=reduced?8:time;const a=reduced?0:Math.min(1.18,bass);
-  const opening=ease(t,2.67,3.436);
-  const latch=t>3.4&&!reduced ? .028*sin(19*(t-3.4))*exp(-4.5*(t-3.4)):0;
-  const isHero=t<2.068;lead.visible=isHero;rear.visible=!isHero;
+ // One set of lights per rig, installed before the first render. All timing below comes from fleetwoodMotion.
+ const light=installFleetwoodLights(scene,hero,closed,open);
+ return (time:number,bass:number,vibe:number,reduced:boolean)=>{
+  const m=fleetwoodMotion(time,bass,vibe,Math.max(.19,camera.aspect),reduced);
+  const {t,hit:a,opening,latch,isHero,height,dolly,px,jolt,down}=m;
+  light(m);
+  lead.visible=isHero;rear.visible=!isHero;
 
   rack.visible=opening>.001;inside.visible=opening>.245;
   hinge.rotation.x=-PI*.5*(opening+latch)+vibe*.003;
-  // Fade the inlay up as the switch on the hinge closes.
-  deck.material.color.setScalar(.24+.76*ease(t,3.17,3.43)+a*.14);
   for(const f of arms)f(hinge.rotation.x);
-  for(const {lens,road} of brake){lens.material.opacity=.08+.64*braking+.092*a;road.material.opacity=.05+.26*braking+.071*a}
+  const fold=1-T.MathUtils.smoothstep(opening,.7,.985);lip.visible=fold>.012;lip.scale.y=Math.max(.012,fold);
+  for(const road of roads)road.material.opacity=.04+.2*m.brake+.06*a;
   const activity=.5+.5*sin(t*12);
   if(inside.visible){
    left(a,vibe);right(a,vibe);
    leds.forEach((o,i)=>{
-    const h=2+Math.min(62,a*(26+21*(.5+.5*cos(i*1.91+t*8))+14*activity));
+    const h=2+m.gold*Math.min(62,a*(26+21*(.5+.5*cos(i*1.91+t*8))+14*activity));
     o.scale.y=h;o.position.y=-160+h/2;
    });
   }
-  const aspect=Math.max(.19,camera.aspect);
-  const dolly=ease(t,.095,1.48);
-  const finalH=Math.max(1118,1620/aspect);
-  const wide=Math.max(846,1670/aspect),close=Math.max(462,717/aspect);
-  const height=isHero?mix(close,wide,dolly):finalH*(1+.049*(1-ease(t,2.07,3.35))-.022*a);
-  const px=isHero?mix(-205,0,dolly):0;
-  const floorY=isHero?338:503;
-  const down=(isHero ? .897:.94)-.5-floorY/height;
-  const jolt=reduced?0:vibe*1.8;
   camera.up.copy(up);camera.position.set(px,0,F);camera.lookAt(px,0,0);
   camera.fov=2*Math.atan(height/(2*F))*180/PI;camera.near=F-1000;camera.far=F+1300; // a tight depth range: the lid's skin, lining and sign sit only a few units apart
   camera.updateProjectionMatrix();camera.projectionMatrix.elements[9]+=2*(down+jolt/height);

@@ -272,3 +272,5 @@
 - [x] 713 soundtrack: the existing Today Was a Great Day Slowed & Chopped preview plays from the trunk drop at normal speed, the cones follow its real low end, a Now Playing credit shows while it plays, the synthesized bar and loops remain only as a fallback, and tape clicks no longer shift the scene. Checked with the 713 preview button only; not reviewed by ear.
 - [x] Apply the supplied Coachwork car body to slab-model.ts; normals face outward, and the curved panels are painted on both faces so the open trunk no longer shows through the body. Checked with the 713 preview button only.
 - [x] Replace the 713 car with the supplied purple Fleetwood rig and plates (stage, subs alignment, still fallback); checked with the 713 preview button only.
+- [x] Fleetwood motion pass: supplied fleetwood-motion.ts wired into the rig, one showTimes timeline for cues, sounds and fallback, cold-start guard, staggered arrival.
+- [x] 713 renderer only: keep the drawing buffer, skip unchanged setSize, re-render the current pose on real resizes.

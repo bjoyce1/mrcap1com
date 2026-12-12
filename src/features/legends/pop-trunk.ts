@@ -12,12 +12,11 @@ type Options = {
   context:()=>AudioContext|null; onDone:()=>void;
 };
 type Cue='roll'|'lock'|'latch'|'drop'|'answer'|'ready';
+type Times=Record<Cue,number>;
 type Slab={kick:(power?:number,delay?:number)=>void;dispose:()=>void};
 const cuts=['South Park','Third Ward','Fifth Ward'];
 const papers=['#f0c56a','#d5dbe0','#d98a93']; // gold, chrome, oxblood rose
 const roots=[55,65.406,48.999];
-// The same beats the 3D stage runs on, used to time the flat fallback car.
-const CUES:[number,Cue][]=[[0,'roll'],[2.06,'lock'],[2.66,'latch'],[3.41,'drop'],[3.89,'answer'],[4.38,'ready']];
 export function shuffleTapes(rng=Math.random){
  const tapes=[0,1,2,0,1,2];
  for(let i=5;i>0;i--){const j=Math.floor(rng()*(i+1));[tapes[i],tapes[j]]=[tapes[j],tapes[i]];}
@@ -26,7 +25,10 @@ export function shuffleTapes(rng=Math.random){
 // The car stage is a separate chunk. It and the three Fleetwood plates are fetched and decoded while the 713
 // reels spin, and again here if that did not happen.
 let stageModule:Promise<typeof import('./slab-stage')>|undefined;
-const loadStage=()=>stageModule??=import('./slab-stage').catch(e=>{stageModule=undefined;throw e});
+// The one cue timeline (showTimes) arrives with the stage chunk, so the 3D car, the sounds and the still fallback
+// all run on the same seconds.
+let times:Times|undefined;
+const loadStage=()=>stageModule??=import('./slab-stage').then(m=>{times=m.showTimes;return m}).catch(e=>{stageModule=undefined;throw e});
 let carReady:Promise<{stage:typeof import('./slab-stage');images:HTMLImageElement[]}>|undefined;
 const loadCar=()=>carReady??=loadStage().then(stage=>stage.preloadFleetwood().then(images=>({stage,images}))).catch(e=>{carReady=undefined;throw e});
 export function preloadTrunk(){
@@ -128,7 +130,7 @@ export function mountTrunk(root:HTMLElement,opts:Options){
  }
  function ready(){
   if(isReady||done)return;isReady=true;lock=false;
-  shell.classList.add('pt-ready');subs.disabled=false;pose();
+  shell.classList.add('pt-ready','pt-arrive');later(900,()=>shell.classList.remove('pt-arrive'));subs.disabled=false;pose();
   // The recording normally started at the drop; this covers reduced motion and the still Fleetwood.
   if(song==='none'){kit()?.intro();plan(introHits())}else startSong();
  }
@@ -137,7 +139,7 @@ export function mountTrunk(root:HTMLElement,opts:Options){
   if(name==='ready'){ready();return}
   if(name==='drop')startSong(); // the recording comes in with the opening hit
   const k=kit();if(!k)return;
-  if(name==='roll')k.roll();else if(name==='lock')k.brake();else if(name==='latch')k.latch();
+  if(name==='roll')k.roll(times?.lock);else if(name==='lock')k.brake();else if(name==='latch')k.latch(times&&times.drop-times.latch);
   else if(name==='drop')k.thump(1.15);else if(song==='none')k.thump(.9,0,41);
  }
  // Without WebGL the open-trunk Fleetwood plate stands in, on the same cue times, with CSS speaker pulses.
@@ -146,8 +148,8 @@ export function mountTrunk(root:HTMLElement,opts:Options){
   const late=isReady||stage.classList.contains('pt-live');
   stage.classList.remove('pt-live');stage.classList.add('pt-flat');if(late)stage.classList.add('pt-late');
   find('car').hidden=false;
-  if(reduced||late)ready();
-  else for(const [sec,name] of CUES)later(sec*1000,()=>{if(name==='drop'||name==='answer')bump(1);cue(name)});
+  if(reduced||late||!times)ready();
+  else for(const [name,sec] of Object.entries(times) as [Cue,number][])later(sec*1000,()=>{if(name==='drop'||name==='answer')bump(1);cue(name)});
  }
  loadCar().then(({stage:m,images})=>{
   if(done)return;
