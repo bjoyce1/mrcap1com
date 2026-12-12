@@ -36,4 +36,4 @@
 .legends-world .bigwin.is-preview .bigwin-sub{color:#ffe096}
 .legends-world .reel-board.lg-try-board{position:absolute;inset:0;z-index:15;background:#10091b}
 .legends-world [data-lg=board]:has(>.lg-try-board)>:not(.lg-try-board){visibility:hidden}
-@media(max-width:520px){.legends-world .lg-try-moves :is(button,a){flex:1 1 100%;text-align:center}}
+@media(max-width:520px){.legends-world .lg-try-moves :is(button,a){flex:1 1 100%;text-align:center}.legends-world .lg-try-moves p [role=status]{flex:1 1 100%;min-height:2.7em}}

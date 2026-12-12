@@ -56,12 +56,15 @@ export function mountMoveDemo(root: HTMLElement) {
   };
   // Bring the preview bar, its status and the reels into view together, below the site header. On a short screen the
   // controls and the winning middle row come first.
-  function frame() {
+  // With a control to keep reachable (Texas Vinyl), a short screen puts the whole board on the bottom edge instead, so
+  // the crew, all three rows and that control stay between the bars.
+  function frame(keep?:HTMLElement) {
     const gap = 12, top = covered(1,'top')+gap, bottom = innerHeight-covered(innerHeight-2,'bottom')-gap;
     const from = bar.getBoundingClientRect().top, reels = board.getBoundingClientRect();
     const rowEnd = reels.top+reels.height*2/3;
     const room = bottom-top;
     const move = reels.bottom-from <= room ? from-(top+(room-(reels.bottom-from))/2)
+      : keep && reels.bottom-keep.getBoundingClientRect().top <= room ? reels.bottom-bottom
       : rowEnd-from <= room ? from-top
       : rowEnd-bottom;
     if (Math.abs(move) >= 2) window.scrollBy({top:move,behavior:reduced()?'instant':'smooth'});
@@ -164,7 +167,7 @@ export function mountMoveDemo(root: HTMLElement) {
     };
     winButton.textContent = 'Stop';if(dj)screwSpin.textContent='Stop DJ Screw spin';if(trunk)trunkButton.textContent='Stop 713 trunk';if(vinyl)vinylButton.textContent='Stop Texas Vinyl';
     status.textContent = name+' · '+label+' · Spinning';
-    frame();
+    frame(vinyl ? vinylButton : undefined);
     const run = async () => {
       if (!reduced()) preloadLayers(trunk ? ['mr-cap'] : fixed ? [] : [artist]);
       if (trunk) preloadTrunk(); // the 3D car and backdrop load while the reels spin
