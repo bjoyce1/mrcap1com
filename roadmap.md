@@ -3,7 +3,8 @@
 # Vinyl player publication
 
 - [x] Extend the playback-driven vinyl effect to the shared press player and discography; playback, rotation, pause and phone layout pass on all three pages, and 32 SEO tests pass.
-- [ ] Publish the owner-approved vinyl change and check the live players.
+- [x] Request publication of the owner-approved vinyl change to mrcap1.com.
+- [ ] Confirm live vinyl playback. Blocker: deployment still served the earlier player during the post-publication check; preview playback passes.
 
 # Monitoring findings verification
 
