@@ -11,6 +11,8 @@
 /* ---- Marquee: the hero artwork as layers. Percent boxes come from marquee.json. ---- */
 .legends-world .hero{padding:28px 0 26px}
 .legends-world .hero-kicker{margin-bottom:14px}
+/* The skyline photo sits behind the hero, so its small copy carries a tight shadow instead of a dark film on the city. */
+.legends-world :is(.hero-kicker,.hero-copy){text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 5px rgba(0,0,0,.8)}
 .legends-world .mq{position:relative;width:min(1080px,100%);aspect-ratio:1920/1185;margin:0 auto}
 .legends-world .mq>*{position:absolute}
 .legends-world .mq-scene{inset:0;width:100%;height:100%;display:block;border-radius:4.2%/6.8%;box-shadow:0 26px 50px rgba(0,0,0,.6),0 0 40px rgba(170,70,255,.25)}
@@ -213,14 +215,19 @@
 .legends-world .lw-sky-beacon b{grid-area:1/1;padding:6px 22px;border-radius:999px;font:400 clamp(12px,1.5vw,20px)/1.1 var(--lg-display);letter-spacing:.26em;color:#fff8e6;background:linear-gradient(180deg,rgba(36,16,60,.82),rgba(14,6,26,.9));border:2px solid #ffd76a;box-shadow:0 0 24px rgba(255,205,100,.75),0 0 60px rgba(192,132,252,.55),inset 0 0 14px rgba(255,215,106,.35);text-shadow:0 0 12px #ffd76a,0 2px 0 #2a1402;opacity:0;transform:translateY(-14px) scale(.82);transition:opacity .32s ease,transform .42s var(--lg-spring);white-space:nowrap}
 
 /* Downtown Houston skyline LED equalizer across the horizon */
-.legends-world .lw-equalizer{left:2%;right:2%;bottom:16%;height:32%;display:flex;align-items:flex-end;justify-content:space-between;gap:clamp(4px,.5vw,10px);opacity:.38;transition:opacity .35s,height .35s}
+.legends-world .lw-equalizer{left:2%;right:2%;bottom:16%;height:32%;display:flex;align-items:flex-end;justify-content:space-between;gap:clamp(4px,.5vw,10px);opacity:.24;transition:opacity .35s,height .35s}
 .legends-world .lw-equalizer i{flex:1;height:var(--h,45%);border-radius:4px 4px 0 0;background:linear-gradient(180deg,#fff3c4,#ffd76a 25%,#c084fc 68%,rgba(120,40,200,.15));box-shadow:0 0 10px rgba(192,132,252,.45);transform-origin:50% 100%;animation:lg-eq-wave 1.8s ease-in-out infinite alternate;animation-delay:calc(var(--i) * -.11s)}
 @keyframes lg-eq-wave{0%{transform:scaleY(.28)}50%{transform:scaleY(.72)}100%{transform:scaleY(1.05)}}
 
-/* Left and right Houston city skylines */
+/* One continuous Houston skyline across the whole sky. The photo is taller than its window and lifted (--sky-lift),
+   so the lit downtown towers sit behind the hero logo; it covers without stretching and only fades out at the bottom. */
+.legends-world .lw-skyline{left:0;right:0;top:0;height:72%;overflow:hidden;z-index:0;--sky-lift:52%;-webkit-mask:linear-gradient(#000 76%,transparent);mask:linear-gradient(#000 76%,transparent)}
+.legends-world .lw-skyline img{position:absolute;left:0;top:calc(var(--sky-lift) * -1);width:100%;height:var(--sky-zoom,165%);max-width:none;object-fit:cover;object-position:50% 50%}
+/* The old side pictures keep only their road bands, where the skyline traffic runs; their towers are masked away
+   so no second skyline shows beside the photo. */
 .legends-world .lw-city{bottom:0;height:86%;aspect-ratio:282/560;max-width:48vw;z-index:1}
-.legends-world .lw-city.is-left{left:0;-webkit-mask:linear-gradient(90deg,#000 68%,transparent),linear-gradient(transparent,#000 18%);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,#000 68%,transparent),linear-gradient(transparent,#000 18%);mask-composite:intersect}
-.legends-world .lw-city.is-right{right:0;-webkit-mask:linear-gradient(270deg,#000 68%,transparent),linear-gradient(transparent,#000 18%);-webkit-mask-composite:source-in;mask:linear-gradient(270deg,#000 68%,transparent),linear-gradient(transparent,#000 18%);mask-composite:intersect}
+.legends-world .lw-city.is-left{left:0;-webkit-mask:linear-gradient(90deg,#000 55%,transparent),linear-gradient(transparent 59%,#000 64%);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,#000 55%,transparent),linear-gradient(transparent 59%,#000 64%);mask-composite:intersect}
+.legends-world .lw-city.is-right{right:0;-webkit-mask:linear-gradient(270deg,#000 55%,transparent),linear-gradient(transparent 52%,#000 62%);-webkit-mask-composite:source-in;mask:linear-gradient(270deg,#000 55%,transparent),linear-gradient(transparent 52%,#000 62%);mask-composite:intersect}
 .legends-world :is(.lw-city,.ch-sky)>img{position:absolute;inset:0;width:100%;height:100%;display:block}
 /* The skyline's windows: a warm light that shimmers gently at rest and flares on hits. */
 .legends-world .lw-windows{position:absolute;inset:0 0 36% 0;background:radial-gradient(closest-side,rgba(255,214,120,.65),rgba(192,132,252,.25) 60%,transparent);opacity:.22;animation:lg-win-pulse 6s ease-in-out infinite alternate;transition:opacity .35s}
@@ -244,7 +251,7 @@
 .legends-world .lw-shockwaves i{position:absolute;left:-26vmin;top:-26vmin;width:52vmin;height:52vmin;border-radius:50%;border:3px solid var(--hit-color,#ffd76a);box-shadow:0 0 26px var(--hit-color,#ffd76a),inset 0 0 26px var(--hit-color,#ffd76a);opacity:0;pointer-events:none}
 
 /* Searchlights from the city, sweeping continuously across the Houston night sky. */
-.legends-world .lw-beam{bottom:-6%;width:7.5vw;max-width:120px;height:122vh;transform-origin:50% 100%;background:linear-gradient(0deg,rgba(255,236,190,.62),rgba(192,132,252,.22) 55%,transparent);clip-path:polygon(42% 100%,58% 100%,100% 0,0 0);opacity:.52;animation:lg-beam 10s ease-in-out infinite alternate;transition:opacity .35s,background .35s}
+.legends-world .lw-beam{bottom:-6%;width:7.5vw;max-width:120px;height:122vh;transform-origin:50% 100%;background:linear-gradient(0deg,rgba(255,236,190,.62),rgba(192,132,252,.22) 55%,transparent);clip-path:polygon(42% 100%,58% 100%,100% 0,0 0);-webkit-mask:linear-gradient(90deg,transparent,#000 50%,transparent);mask:linear-gradient(90deg,transparent,#000 50%,transparent);opacity:.2;animation:lg-beam 10s ease-in-out infinite alternate;transition:opacity .35s,background .35s}
 .legends-world .lw-beam.is-1{left:6%;--from:-26deg;--to:10deg}
 .legends-world .lw-beam.is-2{left:18%;--from:12deg;--to:-20deg;animation-duration:13s;animation-delay:-5s}
 .legends-world .lw-beam.is-3{left:31%;--from:-14deg;--to:16deg;animation-duration:11s;animation-delay:-2s}
@@ -387,7 +394,8 @@
   .legends-world .cab-corner.is-bl,.legends-world .cab-corner.is-br{bottom:5px}
   .legends-world .cab-chain{margin-bottom:8px}
   .legends-world .cab-burst i{width:6px;height:6px;margin:-3px}
-  .legends-world .lw-city{height:64%;opacity:.75}
+  .legends-world .lw-city{display:none}
+  .legends-world .lw-skyline{height:74%;--sky-lift:42%;--sky-zoom:140%}
   .legends-world .lw-beam.is-2,.legends-world .lw-beam.is-3,.legends-world .lw-beam.is-4,.legends-world .lw-beam.is-5,.legends-world .lw-embers i:nth-child(n+8),.legends-world .lw-smoke i:nth-child(n+4){display:none}
   .legends-world .lw-beam{width:14vw}
   .legends-world .lw-fw{--reach:56px}

@@ -3,7 +3,7 @@ import { useTraffic } from "./Marquee";
 import { mountFreeway } from "./freeway";
 import { CITY_LANES } from "./traffic";
 
-// The living Houston night behind the game: the city, the elevated freeway drawn by freeway.ts (decks, signs, lamps and
+// The living Houston night behind the game: one full-bleed Houston skyline photo, the side roads, the elevated freeway drawn by freeway.ts (decks, signs, lamps and
 // cars on one projection), distant running lights in the skyline lanes, rolling purple Mixhouse smoke, skyline equalizer bars, searchlights,
 // a night chopper and fireworks. It stays in view while the page scrolls, and reacts to both the spin state and the
 // specific hit type (data-lg-stage / data-lg-level / data-lg-hit on .legends-world, set by stage.ts). Decoration only.
@@ -71,6 +71,9 @@ export function Backdrop() {
   return (
     <div className="lg-world" aria-hidden="true">
       <div className="lw-view">
+        <div className="lw-skyline">
+          <img src="/images/covers/opt/houston-dusk-1600.webp" alt="" width={1600} height={1067} decoding="async" />
+        </div>
         <span className="lw-glow" />
         <span className="lw-lightning" />
         <span className="lw-crown-pillar" />
