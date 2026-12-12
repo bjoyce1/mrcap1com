@@ -23,10 +23,16 @@
 .legends-world.reduce-motion .lg-signature{display:none}
 @media(prefers-reduced-motion:reduce){.legends-world .lg-signature{display:none}}
 
-.legends-world .lg-try-moves{position:relative;z-index:3;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;padding:10px 4px;margin:0 auto 12px;color:#eed9af;font:600 13px/1.35 system-ui;text-align:center}
-.legends-world .lg-try-moves span{margin-right:auto}
-.legends-world .lg-try-moves :is(button,a){border-radius:8px;border:1px solid #96713c;font:600 13px/1.4 system-ui;padding:10px;background:#20172b;color:#ffdf98}
-.legends-world .lg-try-moves button{background:linear-gradient(#ffeab1,#efbd63);color:#251300}
+.legends-world .lg-try-moves{position:relative;z-index:3;display:flex;align-items:flex-end;justify-content:center;flex-wrap:wrap;gap:8px;padding:10px 4px;margin:0 auto 12px;color:#eed9af;font:600 13px/1.35 system-ui;text-align:left}
+.legends-world .lg-try-moves p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;width:100%;min-height:22px;margin:0;padding:0;font:inherit;color:inherit}
+.legends-world .lg-try-moves strong{padding:3px 9px;border:1px solid #96713c;border-radius:999px;background:#17101f;color:#ffe096;font:700 11px/1.4 system-ui;letter-spacing:.08em;text-transform:uppercase}
+.legends-world .lg-try-moves div{display:grid;gap:3px;flex:1 1 150px;min-width:0}
+.legends-world .lg-try-moves label{font:700 11px/1.3 system-ui;letter-spacing:.08em;text-transform:uppercase;color:#cdb98f}
+.legends-world .lg-try-moves :is(button,a,select){min-height:42px;border-radius:8px;border:1px solid #96713c;font:600 13px/1.4 system-ui;padding:10px;background:#20172b;color:#ffdf98;text-decoration:none;cursor:pointer}
+.legends-world .lg-try-moves select{width:100%;letter-spacing:0;text-transform:none}
+.legends-world .lg-try-moves [data-try=win]{flex:1 1 170px;background:linear-gradient(#ffeab1,#efbd63);color:#251300;font-weight:700}
+.legends-world .lg-try-moves :is(button,a,select):focus-visible{outline:3px solid #fff;outline-offset:2px}
+.legends-world .bigwin.is-preview .bigwin-sub{color:#ffe096}
 .legends-world .reel-board.lg-try-board{position:absolute;inset:0;z-index:15;background:#10091b}
 .legends-world [data-lg=board]:has(>.lg-try-board)>:not(.lg-try-board){visibility:hidden}
-@media(max-width:760px){.legends-world .lg-try-moves span{width:100%;margin-right:0}}
+@media(max-width:520px){.legends-world .lg-try-moves :is(button,a){flex:1 1 100%;text-align:center}}

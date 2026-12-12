@@ -1,6 +1,11 @@
-import { ARTISTS } from './config';
+import { ARTISTS, SYMBOL_MAP } from './config';
 import { preloadLayers, layersReady } from './layers';
-import { animateReels, HitShow, renderBoard, type ReelControl } from './motion';
+import { animateReels, HitShow, PaylineOverlay, renderBoard, symbolUrl, SynthSound, type ReelControl, type Tease } from './motion';
+import { BigWin } from './bigwin';
+import { ImpactEffects } from './impact-effects';
+import { sweepTease, tiersFor } from './fx';
+import { celebrationLevel } from './stage';
+import { PREVIEW_WINS, previewOutcome, type PreviewWin } from './signature-fixtures';
 
 // Presentation only. A temporary reel set uses the real cabinet, renderer and
 // hit director. It never requests, saves or consumes a spin, even when signed in.
@@ -15,9 +20,20 @@ export function mountMoveDemo(root: HTMLElement) {
   const spin = root.querySelector<HTMLElement>('[data-lg="spin"]')!;
   const bar = document.createElement('div');
   bar.className = 'lg-try-moves';
-  bar.innerHTML = '<span role="status">Animation preview · No spins used</span><button type="button">Test all 12</button><a href="/legends?signatures=1">Individual moves</a>';
+  const option = (value:string, label:string) => '<option value="'+value+'">'+label+'</option>';
+  bar.innerHTML = '<p><strong>Preview only · No spins used</strong><span role="status"></span></p>'+
+    '<div><label for="lg-try-artist">Legend</label><select id="lg-try-artist" data-try="artist">'+ARTISTS.map(a=>option(a.id,a.name)).join('')+'</select></div>'+
+    '<div><label for="lg-try-kind">Win type</label><select id="lg-try-kind" data-try="kind">'+PREVIEW_WINS.map(w=>option(w.id,w.label)).join('')+'</select></div>'+
+    '<button type="button" data-try="win">Play winning spin</button>'+
+    '<button type="button" data-try="all">Test all 12</button><a href="/legends?signatures=1">Individual moves</a>';
   root.querySelector('.cabinet-inset')!.before(bar);
-  const button = bar.querySelector('button')!, status = bar.querySelector('span')!;
+  const pick = <T extends HTMLElement>(name:string) => bar.querySelector<T>('[data-try="'+name+'"]')!;
+  const button = pick<HTMLButtonElement>('all'), winButton = pick<HTMLButtonElement>('win'), status = bar.querySelector('span')!;
+  const artistSelect = pick<HTMLSelectElement>('artist'), kindSelect = pick<HTMLSelectElement>('kind');
+  const idle = () => { button.textContent = 'Test all 12'; winButton.textContent = 'Play winning spin'; status.textContent = ''; };
+  // A real spin or its celebration always comes first; a preview never starts over one.
+  const gameBusy = () => root.classList.contains('lg-spinning') || !!board.querySelector('.hit-pop') || !!root.querySelector('.bigwin.is-open');
+  const reduced = () => root.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const music = ['mic','mixer','headphones','tape','vinyl','speakers'];
   const group = (start:number) => ARTISTS.slice(start,start+6).map((artist,i)=>[music[i],artist.id,music[(i+3)%6]]);
   const cells = music.map((_,i)=>i+':1');
@@ -26,7 +42,7 @@ export function mountMoveDemo(root: HTMLElement) {
   const onKey = (e:KeyboardEvent) => { if(e.key==='Escape')stop(); };
   function begin() {
     if (cancel) { stop(); return; }
-    if (root.classList.contains('lg-spinning') || board.querySelector('.hit-pop')) {
+    if (gameBusy()) {
       status.textContent = 'Wait for the current spin to finish';
       return;
     }
@@ -36,10 +52,9 @@ export function mountMoveDemo(root: HTMLElement) {
     reels.className = 'reels';sample.append(reels);board.append(sample);
     const show = new HitShow(sample), control:ReelControl = {};
     let timer = 0, finished = false;
-    const reduced = () => root.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
     cancel = () => {
       finished = true; clearTimeout(timer); control.skip?.(); show.clear(); sample.remove();
-      cancel = undefined; button.textContent = 'Test all 12'; status.textContent = 'Animation preview · No spins used';
+      cancel = undefined; idle();
     };
     button.textContent = 'Stop demo';
     board.scrollIntoView({block:'center',behavior:reduced()?'instant':'smooth'});
@@ -67,11 +82,90 @@ export function mountMoveDemo(root: HTMLElement) {
     };
     void run(0).catch(stop);
   }
+  // One complete winning spin for the chosen Legend, on a temporary reel set with the game's own renderers, sound
+  // and win shows. The board is a local fixture scored by evaluateBoard: no spin is requested, used or saved, and
+  // the real reels, result panel, XP and balances underneath are never touched.
+  function playWin() {
+    if (cancel) { stop(); return; }
+    if (gameBusy()) { status.textContent = 'Wait for the current spin to finish'; return; }
+    const artist = artistSelect.value, kind = kindSelect.value as PreviewWin;
+    const name = SYMBOL_MAP[artist]?.name ?? artist, label = PREVIEW_WINS.find(w=>w.id===kind)?.label ?? '';
+    const { board:target, wins, xp, hitCells } = previewOutcome(artist, kind);
+    // Start from the symbols the player can see right now.
+    const prior = Array.from({length:6},()=>[] as string[]);
+    root.querySelectorAll<HTMLElement>('[data-lg="reels"] [data-cell]').forEach(tile=>{
+      const [col,row] = (tile.dataset.cell ?? '').split(':').map(Number);
+      if (prior[col] && tile.dataset.symbol) prior[col][row] = tile.dataset.symbol;
+    });
+    const from = prior.every(col=>col.length===3 && col.every(Boolean)) ? prior : group(6);
+    const sample = document.createElement('div'), reels = document.createElement('div');
+    sample.className = 'reel-board lg-try-board';
+    sample.setAttribute('aria-label','Winning spin preview · no rewards');
+    reels.className = 'reels';sample.append(reels);board.append(sample);
+    const lines = new PaylineOverlay(sample), show = new HitShow(sample), impacts = new ImpactEffects(sample);
+    // Sound follows the game's own sound switch; a muted game gives a silent preview.
+    const sound = new SynthSound();
+    sound.setEnabled(root.querySelector('[data-lg="sound"]')?.getAttribute('aria-pressed') === 'true');
+    const big = new BigWin(root, sound), control:ReelControl = {};
+    big.el.classList.add('is-preview');
+    big.el.querySelector('.bigwin-sub')!.textContent = 'PREVIEW ONLY • NO XP CREDITED • TAP TO CONTINUE';
+    let timer = 0, finished = false;
+    const skip = () => control.skip?.();
+    sample.addEventListener('click',skip);
+    cancel = () => {
+      finished = true; clearTimeout(timer); control.skip?.();
+      show.clear(); lines.clear(); lines.resize.disconnect(); impacts.destroy(); big.destroy(); sound.destroy();
+      sample.removeEventListener('click',skip); sample.remove();
+      cancel = undefined; idle();
+    };
+    winButton.textContent = 'Stop';
+    status.textContent = name+' · '+label+' · Spinning';
+    board.scrollIntoView({block:'center',behavior:reduced()?'instant':'smooth'});
+    const run = async () => {
+      if (!reduced()) preloadLayers([artist]);
+      const tease = sweepTease(target);
+      const anticipate:Tease[] = target.map((_,i)=>tease.reels[i]?'sweep':false);
+      sound.feel(8); sound.spinStart();
+      await animateReels(reels,from,target,{reducedMotion:reduced(),anticipate,teaseColor:tease.artist?SYMBOL_MAP[tease.artist]?.color:'',control,
+        onStop:i=>sound.stop(i),
+        onAnticipate:()=>{sound.tease();if(!finished)status.textContent = name+' has landed on every reel so far';}});
+      if (finished) return;
+      renderBoard(reels,target,hitCells);
+      wins.find(w=>w.type==='supreme')?.cells.forEach((cell:string)=>reels.querySelector('[data-cell="'+cell+'"]')?.classList.add('is-supreme'));
+      const deadline = performance.now()+3800;
+      const reveal = () => {
+        if (finished) return;
+        // Give the Legend's artwork a moment to finish loading, so the signature move plays instead of the flat pop.
+        if (!reduced() && !layersReady(artist) && performance.now()<deadline) { timer = window.setTimeout(reveal,70); return; }
+        const sweep = wins.some(w=>w.type==='sweep'), major = sweep || tiersFor(xp).length>0, still = reduced();
+        status.textContent = name+' · '+label+' · '+xp.toLocaleString()+' preview XP, not credited';
+        lines.show(wins,{reducedMotion:still,autoCycle:false});
+        const level = celebrationLevel({xp,wins});
+        if (level>1) sound.stinger(level);
+        sound.win(major);
+        const end = (hold:number) => { if (!finished) timer = window.setTimeout(stop,hold); };
+        show.play(wins,{reducedMotion:still,big:major,onStep:w=>{
+          lines.focus(w);
+          if (w.type==='sweep' || (w.type==='line' && (w.count??0)>=5)) { impacts.burst(w.cells,still); sound.explode(); }
+        },onDone:()=>{
+          if (finished) return;
+          lines.cycle();
+          if (!sweep) { end(still?2600:1800); return; }
+          // The real Big Win show: count-up, coins and the Legend in person, marked as a preview.
+          void big.play({xp,kicker:'PREVIEW • LEGEND SWEEP • '+name,art:symbolUrl(artist),layers:layersReady(artist),artist,reducedMotion:still})
+            .then(()=>end(still?2600:1200));
+        }});
+      };
+      reveal();
+    };
+    void run().catch(stop);
+  }
   button.addEventListener('click',begin);
+  winButton.addEventListener('click',playWin);
   spin.addEventListener('click',stop,true);
   document.addEventListener('keydown',onKey);
   return () => {
-    stop();button.removeEventListener('click',begin);spin.removeEventListener('click',stop,true);
+    stop();button.removeEventListener('click',begin);winButton.removeEventListener('click',playWin);spin.removeEventListener('click',stop,true);
     document.removeEventListener('keydown',onKey);bar.remove();
   };
 }

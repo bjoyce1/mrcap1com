@@ -1,0 +1,23 @@
+import { ARTISTS } from './config';
+import { evaluateBoard } from './engine';
+
+// Local boards for the preview-only winning spins. They are scored by the same pure evaluateBoard as real spins,
+// but nothing here is ever sent, saved or credited.
+export type PreviewWin = 'line' | 'sweep';
+export const PREVIEW_WINS: readonly { id: PreviewWin; label: string }[] = Object.freeze([
+  { id: 'line', label: 'Line win' },
+  { id: 'sweep', label: 'Legend Sweep' },
+]);
+// Six different music symbols along the top, the same six shifted along the bottom: no row, zigzag or stack matches.
+const FILLERS = ['mic', 'mixer', 'headphones', 'tape', 'vinyl', 'speakers'];
+
+/** The chosen Legend across the middle: on the first five reels for a line win, on all six for a Legend Sweep. */
+export function previewBoard(artist: string, kind: PreviewWin): string[][] {
+  if (!ARTISTS.some(a => a.id === artist)) throw new TypeError('Unknown Legend');
+  return FILLERS.map((top, reel) => [top, kind === 'line' && reel === 5 ? 'houston' : artist, FILLERS[(reel + 3) % 6]]);
+}
+
+export function previewOutcome(artist: string, kind: PreviewWin) {
+  const board = previewBoard(artist, kind);
+  return { board, ...evaluateBoard(board) };
+}
