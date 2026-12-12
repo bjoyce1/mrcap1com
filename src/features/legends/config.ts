@@ -62,7 +62,7 @@ export const SYMBOL_LORE: Record<string, {role: string; hood: string; bio: strin
   'mic': {role:'Studio Artifact · 25–750 XP',hood:'713 Vocal Booth',bio:'24K gold condenser microphone forged for late-night Southside vocal sessions.'},
   'mixer': {role:'Studio Artifact · 25–750 XP',hood:'713 Mixhouse Console',bio:'Analog mixing console with glowing VU meters dialed in for heavy Houston trunk knock.'},
   'headphones': {role:'Studio Artifact · 25–750 XP',hood:'Booth Monitors',bio:'Custom gold-crowned studio monitor headphones built for precision beat crafting.'},
-  'vinyl': {role:'Studio Artifact · 25–750 XP',hood:'Texas 12-Inch Press',bio:'Heavyweight gold-and-obsidian vinyl record with a lone-star center label.'},
+  'vinyl': {role:'Studio Artifact · 25–750 XP',hood:'Texas 12-Inch Press',bio:'Heavyweight gold-and-obsidian vinyl record with the South Park Coalition logo on its silver center label.'},
   'tape': {role:'Studio Artifact · 25–750 XP',hood:'H-Town Trunk Tape',bio:'Transparent purple-and-gold street cassette mixtape straight out the trunk.'},
   'houston': {role:'Studio Artifact · 25–750 XP',hood:'Downtown 713',bio:'Downtown Houston skyline bathed in purple sunset neon and golden highway lights.'},
   'legend': {role:'Studio Artifact · 25–750 XP',hood:'Coalition Royalty',bio:'Diamond-encrusted 24K gold championship crown honoring Houston’s lyrical pioneers.'},

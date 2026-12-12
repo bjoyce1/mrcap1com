@@ -33,3 +33,10 @@ export function screwPreviewOutcome() {
   const board = FILLERS.map((_,i) => ['houston','vinyl', ['mic','mixer','headphones','tape','speakers','south-park'][i]]);
   return { board, ...evaluateBoard(board) };
 }
+
+/** Texas Vinyl on the first four reels of the middle row, plus one lone Texas Vinyl on the last reel that wins nothing. */
+export const VINYL_CONTROL_CELL = '5:0';
+export function vinylPreviewOutcome() {
+  const board = [['mic','vinyl','tape'],['mixer','vinyl','headphones'],['headphones','vinyl','speakers'],['tape','vinyl','mic'],['speakers','houston','mixer'],['vinyl','south-park','headphones']];
+  return { board, ...evaluateBoard(board) };
+}

@@ -1,0 +1,8 @@
+/* Texas Vinyl win spin. Only .tv-rot ever moves; everything else is the artwork standing still. */
+.legends-world .tv-spin{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;border-radius:inherit}
+.legends-world .tv-stage{position:absolute;left:0;top:0;width:1024px;height:1024px;transform-origin:0 0}
+.legends-world .symbol-tile .tv-stage img{position:absolute;max-width:none;object-fit:fill;user-select:none;pointer-events:none}
+.legends-world .symbol-tile .tv-stage .tv-over{left:0;top:0;width:1024px;height:1024px}
+.legends-world .tv-plane{position:absolute;left:0;top:0;transform-origin:0 0}
+.legends-world .tv-rot{position:absolute;inset:0;transform-origin:50% 50%;will-change:transform}
+.legends-world .tv-grooves{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-linecap:round;opacity:0}

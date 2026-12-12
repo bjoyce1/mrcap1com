@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { symbolUrl } from "@/features/legends/motion";
 import { ARTISTS, GAME_CONFIG, PAYLINES } from "@/features/legends/config";
 import manifest from "@/features/legends/layers.json";
 import {
@@ -35,6 +36,8 @@ describe("homepage SPC Legends showcase", () => {
       // Replaced portraits are hosted assets named in the layer manifest; every other card is a game file.
       const hosted = (manifest as Record<string, { rest?: string }>)[id]?.rest;
       if (hosted) expect(cardFor(id), `missing artwork for ${id}`).toBe(hosted);
+      // Texas Vinyl shows the same South Park Coalition record as the game's reels.
+      else if (id === "vinyl") expect(cardFor(id)).toBe(symbolUrl("vinyl"));
       else expect(cardFor(id), `missing artwork for ${id}`).toMatch(/^\/games\/spc-legends\//);
     }
   });

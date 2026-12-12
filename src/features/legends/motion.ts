@@ -11,8 +11,10 @@ import murderOnePortrait from '@/assets/legends/murder-one-portrait.webp.asset.j
 import rapperKPortrait from '@/assets/legends/rapper-k-portrait.webp.asset.json';
 import psk13Portrait from '@/assets/legends/psk-13-portrait.webp.asset.json';
 import komodoDbxPortrait from '@/assets/legends/komodo-dbx-portrait.webp.asset.json';
-// Legends whose approved artwork was replaced: every card, book entry and preview reads the same hosted portrait.
-const PORTRAITS:Record<string,string>={'k-rino':kRinoPortrait.url,'murder-one':murderOnePortrait.url,'rapper-k':rapperKPortrait.url,'psk-13':psk13Portrait.url,'komodo-dbx':komodoDbxPortrait.url};
+import { VINYL_ART } from './vinyl-art';
+import { prepareVinylSpin, preloadVinylSpin, type VinylSpin } from './vinyl-spin';
+// Symbols whose approved artwork was replaced: every card, reel strip, book entry and preview reads the same hosted image.
+const PORTRAITS:Record<string,string>={'k-rino':kRinoPortrait.url,'murder-one':murderOnePortrait.url,'rapper-k':rapperKPortrait.url,'psk-13':psk13Portrait.url,'komodo-dbx':komodoDbxPortrait.url,vinyl:VINYL_ART.rest};
 /** Set by animateReels while reels move; calling skip() lands every reel at its final stop. */
 export type ReelControl={skip?:(()=>void)|null};
 /** The parts of an engine win the overlay draws. */
@@ -210,7 +212,7 @@ export class HitShow {
   private generation=0;
   private stopPortraits:(()=>void)[]=[];
   constructor(board:HTMLElement){
-    this.board=board;this.layer=document.createElement('div');this.layer.className='hit-layer';this.layer.setAttribute('aria-hidden','true');board.append(this.layer);
+    this.board=board;this.layer=document.createElement('div');this.layer.className='hit-layer';this.layer.setAttribute('aria-hidden','true');board.append(this.layer);preloadVinylSpin();
   }
   clear(){
     this.generation++;
@@ -244,7 +246,7 @@ export class HitShow {
     this.stopPortraits.splice(0).forEach(stop=>stop());
     this.layer.replaceChildren();this.board.querySelectorAll('.popping').forEach(el=>el.classList.remove('popping'));
     const box=this.board.getBoundingClientRect();
-    const prepared:{pop:HTMLDivElement;tile:HTMLElement;delay:number;id:string;textures:LayerTextures|null}[]=[];
+    const prepared:{pop:HTMLDivElement;tile:HTMLElement;delay:number;id:string;textures:LayerTextures|null;vinyl:VinylSpin|null}[]=[];
     for(const cell of step.cells){
       const tile=this.board.querySelector<HTMLElement>(`.reels [data-cell="${cell.key}"]`);if(!tile)continue;
       const r=tile.getBoundingClientRect(),id=tile.dataset.symbol||'';
@@ -263,7 +265,9 @@ export class HitShow {
         spark.className='hit-spark';spark.style.setProperty('--dx',`${Math.cos(a)*dist*r.width}px`);spark.style.setProperty('--dy',`${Math.sin(a)*dist*r.height}px`);
         pop.append(spark);
       }
-      prepared.push({pop,tile,delay:cell.delay,id,textures});
+      // A winning Texas Vinyl turns its record. The still pieces go in now, so they decode with the tile's own image.
+      const vinyl=id==='vinyl'?prepareVinylSpin(pop.firstElementChild as HTMLElement):null;
+      prepared.push({pop,tile,delay:cell.delay,id,textures,vinyl});
     }
     // Flat pops hold new image elements, which may not be paint-ready yet. Each one waits on its own, for a bounded
     // time, and a tile that is not ready simply stays settled on the reel: one slow image never drops the whole step.
@@ -276,10 +280,10 @@ export class HitShow {
       // A new spin, next win or unmount must not resurrect an obsolete celebration.
       if(generation!==this.generation)return;
     }
-    for(const {pop,tile,delay,id,textures} of prepared){
+    for(const {pop,tile,delay,id,textures,vinyl} of prepared){
       if(skipped.has(pop))continue;
       this.layer.append(pop);
-      if(!textures){tile.classList.add('popping');continue;}
+      if(!textures){tile.classList.add('popping');if(vinyl)this.stopPortraits.push(vinyl.start(delay));continue;}
       const host=pop.firstElementChild as HTMLElement;
       if(tile.classList.contains('is-supreme'))host.classList.add('signature-crown');
       // Every cell gets its own canvas and clock, even when one Legend fills several cells.

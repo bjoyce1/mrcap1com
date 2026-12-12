@@ -2,6 +2,7 @@ import { ARTISTS } from './config';
 import { layersFor } from './layers';
 import { SIGNATURES, signatureRenderer } from './signatures';
 import { decodePortrait, HERO_GESTURE_MS, TILE_GESTURE_MS } from './signature-player';
+import { symbolUrl } from './motion';
 import './signature-review.css';
 
 type Portrait = ReturnType<typeof signatureRenderer>;
@@ -117,7 +118,7 @@ export function mountSignatureReview(host:HTMLElement) {
         for(let row=0;row<3;row++)for(let col=0;col<6;col++){
           if(row===1){const slot=document.createElement('span');slot.className='sp-mini';slot.append(active[col].canvas,active[col].relief);board.append(slot);continue}
           const img=new Image();img.alt='';
-          img.src='/games/spc-legends/symbols/'+['mic','mixer','headphones','tape','vinyl','speakers'][(col+(row===2?3:0))%6]+'.webp';
+          img.src=symbolUrl(['mic','mixer','headphones','tape','vinyl','speakers'][(col+(row===2?3:0))%6]);
           board.append(img)
         }
       }else stage.append(active[0].canvas,active[0].relief);

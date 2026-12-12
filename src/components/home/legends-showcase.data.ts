@@ -1,5 +1,6 @@
 import { ARTISTS, GAME_CONFIG, PAYLINES } from "@/features/legends/config";
 import { layersFor } from "@/features/legends/layers";
+import { VINYL_ART } from "@/features/legends/vinyl-art";
 
 /**
  * Shared figures and artwork for the homepage SPC Legends showcase. Kept apart from the component
@@ -11,7 +12,7 @@ import { layersFor } from "@/features/legends/layers";
  * portrait, otherwise the flat reel tile. Presentation only, never the game's own reel output.
  */
 export const cardFor = (id: string) =>
-  layersFor(id)?.rest ?? `/games/spc-legends/symbols/${id}.webp`;
+  layersFor(id)?.rest ?? (id === "vinyl" ? VINYL_ART.rest : `/games/spc-legends/symbols/${id}.webp`);
 
 /** Three reels of a six reel board, with a matched middle row so the win line reads at a glance. */
 export const BOARD: string[][] = [
