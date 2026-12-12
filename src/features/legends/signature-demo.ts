@@ -34,6 +34,29 @@ export function mountMoveDemo(root: HTMLElement) {
   // A real spin or its celebration always comes first; a preview never starts over one.
   const gameBusy = () => root.classList.contains('lg-spinning') || !!board.querySelector('.hit-pop') || !!root.querySelector('.bigwin.is-open');
   const reduced = () => root.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // How far a fixed or sticky strip (site header, phone bottom bar) reaches into the screen at this edge, as measured now.
+  const covered = (y:number, edge:'top'|'bottom') => {
+    for (let el = document.elementFromPoint(innerWidth/2,y); el && el !== document.body; el = el.parentElement) {
+      if (root.contains(el)) return 0;
+      const position = getComputedStyle(el).position;
+      if (position !== 'fixed' && position !== 'sticky') continue;
+      const r = el.getBoundingClientRect();
+      return edge === 'top' ? Math.max(0,r.bottom) : Math.max(0,innerHeight-r.top);
+    }
+    return 0;
+  };
+  // Bring the preview bar, its status and the reels into view together, below the site header. On a short screen the
+  // controls and the winning middle row come first.
+  function frame() {
+    const gap = 12, top = covered(1,'top')+gap, bottom = innerHeight-covered(innerHeight-2,'bottom')-gap;
+    const from = bar.getBoundingClientRect().top, reels = board.getBoundingClientRect();
+    const rowEnd = reels.top+reels.height*2/3;
+    const room = bottom-top;
+    const move = reels.bottom-from <= room ? from-(top+(room-(reels.bottom-from))/2)
+      : rowEnd-from <= room ? from-top
+      : rowEnd-bottom;
+    if (Math.abs(move) >= 2) window.scrollBy({top:move,behavior:reduced()?'instant':'smooth'});
+  }
   const music = ['mic','mixer','headphones','tape','vinyl','speakers'];
   const group = (start:number) => ARTISTS.slice(start,start+6).map((artist,i)=>[music[i],artist.id,music[(i+3)%6]]);
   const cells = music.map((_,i)=>i+':1');
@@ -57,7 +80,7 @@ export function mountMoveDemo(root: HTMLElement) {
       cancel = undefined; idle();
     };
     button.textContent = 'Stop demo';
-    board.scrollIntoView({block:'center',behavior:reduced()?'instant':'smooth'});
+    frame();
     const run = async (start:number) => {
       if (finished) return;
       const target = group(start), artists = target.map(col=>col[1]);
@@ -120,7 +143,7 @@ export function mountMoveDemo(root: HTMLElement) {
     };
     winButton.textContent = 'Stop';
     status.textContent = name+' · '+label+' · Spinning';
-    board.scrollIntoView({block:'center',behavior:reduced()?'instant':'smooth'});
+    frame();
     const run = async () => {
       if (!reduced()) preloadLayers([artist]);
       const tease = sweepTease(target);
