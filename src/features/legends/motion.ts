@@ -23,6 +23,77 @@ export type Win={type:string;payline?:number;count?:number;symbol?:string;cells:
 export type Tease=false|'bonus'|'sweep';
 type ReelOptions={reducedMotion?:boolean;anticipate?:(Tease|boolean)[];teaseColor?:string;control?:ReelControl;onReady?:()=>void;onStop?:(reel:number)=>void;onAnticipate?:(kind:Tease)=>void};
 export const symbolUrl=(id:string)=>PORTRAITS[id]??`/games/spc-legends/symbols/${id}.webp`;
+// Tile art that is loaded and decoded, by address. A reel strip only uses filler art from this set, and a spin waits a
+// bounded moment for its landing art, so a moving reel never shows an empty frame where a picture is still arriving.
+const artReady=new Set<string>(),artLoads=new Map<string,Promise<boolean>>();
+export const ART_WAIT_MS=350;
+export const artIsReady=(id:string)=>artReady.has(symbolUrl(id));
+/** Load and decode one symbol's tile art. Resolves true once it can paint at once; a failure is forgotten and retried. */
+export function warmArt(id:string){
+  const url=symbolUrl(id);
+  if(artReady.has(url))return Promise.resolve(true);
+  let load=artLoads.get(url);
+  if(!load){
+    load=new Promise<boolean>(resolve=>{
+      if(typeof Image==='undefined'){resolve(false);return;}
+      const image=new Image();image.decoding='async';
+      const done=(ok:boolean)=>{if(ok)artReady.add(url);else artLoads.delete(url);resolve(ok);};
+      image.onerror=()=>done(false);
+      image.onload=()=>{if(image.decode)image.decode().then(()=>done(true),()=>done(false));else done(true);};
+      image.src=url;
+    });
+    artLoads.set(url,load);
+  }
+  return load;
+}
+/** Resolves once every listed symbol can paint, or after `ms` at the latest. It never rejects and never hides anything. */
+export function whenArt(ids:Iterable<string>,ms=ART_WAIT_MS){
+  const waiting=[...new Set(ids)].filter(id=>!artIsReady(id));
+  if(!waiting.length)return Promise.resolve();
+  return new Promise<void>(resolve=>{
+    const timer=setTimeout(resolve,ms);
+    void Promise.all(waiting.map(warmArt)).then(()=>{clearTimeout(timer);resolve();});
+  });
+}
+/** Once per visit, after the first board is up: fetch the rest of the reel art one picture at a time, at low priority,
+ * so a first spin rarely meets a picture that is still downloading. Skipped when the visitor asked to save data. */
+let rosterWarm=false;
+function warmRoster(){
+  if(rosterWarm||typeof window==='undefined'||typeof Image==='undefined')return;
+  rosterWarm=true;
+  if((navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData)return;
+  const ids=Object.keys(SYMBOL_MAP);
+  const next=async()=>{const id=ids.shift();if(!id)return;await warmArt(id);setTimeout(next,60);};
+  setTimeout(next,1500);
+}
+/** Art already painted on a board counts as ready. */
+function noteShown(container:Element){
+  container.querySelectorAll<HTMLImageElement>('.symbol-tile>img').forEach(image=>{
+    const id=(image.parentElement as HTMLElement).dataset.symbol;
+    if(id&&image.complete&&image.naturalWidth>0)artReady.add(symbolUrl(id));
+  });
+}
+/** Filler symbols for a moving strip: random draws, kept only when their art is ready, topped up from `known`. */
+export function fillerSymbols(count:number,known:string[],draw:()=>string[]=()=>createBoard()[0],ready:(id:string)=>boolean=artIsReady){
+  const out:string[]=[];
+  for(let tries=0;out.length<count&&tries<12;tries++)for(const id of draw()){if(ready(id))out.push(id);else void warmArt(id);}
+  const spare=known.filter(ready),pool=spare.length?spare:known;
+  for(let i=0;out.length<count&&pool.length;i++)out.push(pool[i%pool.length]);
+  return out.slice(0,count);
+}
+/** True when the container already shows exactly this board as six settled reels of plain tiles. */
+export function showsBoard(container:Element,board:string[][]){
+  if(container.children.length!==6)return false;
+  for(let col=0;col<6;col++){
+    const reel=container.children[col],track=reel.firstElementChild;
+    if(!reel.classList.contains('reel-window')||reel.classList.contains('spinning')||!track?.classList.contains('reel-track')||track.children.length!==3||!board[col])return false;
+    for(let row=0;row<3;row++){
+      const tile=track.children[row] as HTMLElement;
+      if(tile.dataset.symbol!==board[col][row]||tile.classList.contains('filler')||tile.children.length!==1)return false;
+    }
+  }
+  return true;
+}
 /** Reel motor: GPU-accelerated symbol strips. Resolves only after the six staggered reels settle. */
 export function makeTile(id,{mini=false,filler=false}={}){
   const sym=ALL_SYMBOL_MAP[id]??SYMBOL_MAP[id];
@@ -50,8 +121,23 @@ function paintReady(pop:HTMLElement){
   });
 }
 export function renderBoard(container,board,hits=[]){
-  container.replaceChildren();const matched=new Set(hits);
+  const matched=new Set(hits);
   container.classList.toggle('has-wins',matched.size>0);
+  // The reels have just landed on this board: keep those painted tiles and only mark them, so nothing is redrawn.
+  if(showsBoard(container,board)){
+    for(let col=0;col<6;col++){
+      const reel=container.children[col],track=reel.firstElementChild as HTMLElement;
+      reel.className=`reel-window${reel.classList.contains('settle')?' settle':''}`;
+      // A stop rebound in its last few milliseconds ends here, so everything measured next sits on final geometry.
+      track.getAnimations?.().forEach(a=>a.finish());
+      for(let row=0;row<3;row++){
+        const tile=track.children[row] as HTMLElement,key=`${col}:${row}`;
+        tile.className=`symbol-tile${matched.has(key)?' match':''}`;tile.dataset.cell=key;
+      }
+    }
+    return;
+  }
+  container.replaceChildren();warmRoster();
   for(let col=0;col<6;col++){
     const reel=document.createElement('div');reel.className='reel-window';reel.setAttribute('role','group');reel.setAttribute('aria-label',`Reel ${col+1}`);
     const track=document.createElement('div');track.className='reel-track';
@@ -73,25 +159,35 @@ export async function animateReels(container:HTMLElement,previous:string[][],tar
   if(reducedMotion){renderBoard(container,target);for(let i=0;i<6;i++){onStop(i);crew.land(i);}crew.finish();return;}
   container.setAttribute('aria-busy','true');
   container.classList.remove('has-wins');
-  container.replaceChildren();
   // Stop requests are honoured from the first tap, even before the reels have started moving.
   const running:Animation[]=[];let skipped=false;
   const finishAll=()=>{skipped=true;running.forEach(a=>{try{a.finish();}catch{/* already finished or cancelled */}});};
   control.skip=finishAll;onReady();
+  // The board on screen stays exactly as it is until the strips are ready to move: its own painted tiles become the
+  // top of each strip, so there is no emptied or rebuilt board between idle and spin.
+  noteShown(container);
+  const from=Array.from({length:6},(_,col)=>previous[col]||createBoard()[col]);
+  if(!showsBoard(container,from))renderBoard(container,from);
+  // Landing art that is still arriving gets a short, bounded head start. A slow or failed picture never holds the spin
+  // and never hides its tile: the reel lands on the real symbol either way.
+  await whenArt(target.flat());
+  const known=[...new Set([...from.flat(),...target.flat()])];
   const reels=[];let extra=0;
   for(let col=0;col<6;col++){
     if(anticipate[col])extra+=TEASE;
     const duration=BASE+col*STAGGER+extra;
-    const reel=document.createElement('div');reel.className='reel-window spinning';reel.setAttribute('role','group');reel.setAttribute('aria-label',`Reel ${col+1}`);
-    const track=document.createElement('div');track.className='reel-track';
+    const reel=container.children[col] as HTMLElement,track=reel.firstElementChild as HTMLElement;
+    reel.className='reel-window spinning';
+    track.getAnimations?.().forEach(a=>a.cancel());
+    Array.from(reel.children).forEach(child=>{if(child!==track)child.remove();});
+    Array.from(track.children).forEach(tile=>{tile.className='symbol-tile';tile.removeAttribute('data-cell');});
     // Visible sequence: before (3) → blurred fillers (enough for a steady speed) → final (3).
     const fillers=Math.max(6,Math.round(duration/MS_PER_TILE));
-    const filler=[];while(filler.length<fillers)filler.push(...createBoard()[0]);
-    track.append(...(previous[col]||createBoard()[col]).map(id=>makeTile(id)),...filler.slice(0,fillers).map(id=>makeTile(id,{filler:true})),...target[col].map(id=>makeTile(id)));
+    track.append(...fillerSymbols(fillers,known).map(id=>makeTile(id,{filler:true})),...target[col].map(id=>makeTile(id)));
     // A light streak runs down the reel while it spins (transform only, so it costs nothing per frame).
     const streak=document.createElement('span');streak.className='reel-streak';streak.setAttribute('aria-hidden','true');
-    reel.append(track,streak);container.append(reel);
-    reels.push({reel,track,col,duration,fillers,stopped:false});
+    reel.append(streak);
+    reels.push({reel,track,col,duration,fillers:track.children.length-6,stopped:false});
   }
   // Wait for layout; calculate step from actual tile geometry for any responsive viewport.
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -113,15 +209,17 @@ export async function animateReels(container:HTMLElement,previous:string[][],tar
     ],{duration,fill:'forwards'});
     running.push(animation);if(skipped)animation.finish();
     await animation.finished.catch(()=>{});
+    // Drop the strip above the three landed tiles and release the transform in the same step: those painted tiles
+    // stay where they stopped, in one paint, and the settled reel is cheap to composite.
+    while(track.children.length>3)track.firstElementChild!.remove();
     animation.cancel();
-    // Swap the long strip for exactly three final tiles so the settled reel is cheap to composite.
-    track.replaceChildren(...target[col].map(id=>makeTile(id)));
     item.stopped=true;
     reel.classList.remove('spinning','anticipate','sweep-tease');reel.querySelector('.reel-streak')?.remove();
     reel.classList.add('settle');
-    // Small mechanical rebound on normal stops; skipping avoids extra movement.
+    // Small mechanical rebound on normal stops; skipping avoids extra movement. The last reel to land holds still, so
+    // the win marks drawn straight after it are measured on resting tiles.
     if(!skipped){
-      track.animate([{transform:'translate3d(0,3px,0)'},{transform:'translate3d(0,-1px,0)'},{transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.3,1)'});
+      if(reels.some(r=>!r.stopped))track.animate([{transform:'translate3d(0,3px,0)'},{transform:'translate3d(0,-1px,0)'},{transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.3,1)'});
       stopSparks(reel);
     }
     onStop(col);crew.land(col);

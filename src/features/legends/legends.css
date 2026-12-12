@@ -263,7 +263,7 @@
 .legends-world .marquee i{display:block;width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fffbe6,#ffd76a 45%,#b26b12);box-shadow:0 0 6px 2px rgba(255,200,90,.75);opacity:.25;animation:lg-bulb 2.4s linear infinite;animation-delay:calc(var(--i) * -.085s)}
 @keyframes lg-bulb{0%,100%{opacity:.22}8%{opacity:1}24%{opacity:.22}}
 .legends-world.lg-spinning .marquee i{animation-duration:.8s;animation-delay:calc(var(--i) * -.028s)}
-.legends-world.lg-winning .marquee i{animation:lg-bulb-flash .32s steps(2,jump-none) infinite;animation-delay:0s}
+.legends-world.lg-winning .marquee i{animation:lg-bulb-flash .16s ease-in-out infinite alternate;animation-delay:0s}
 .legends-world.lg-winning .marquee i:nth-child(odd){animation-delay:-.16s}
 @keyframes lg-bulb-flash{0%{opacity:1}100%{opacity:.25}}
 @media(max-width:620px){.legends-world .marquee i:nth-child(n+19){display:none}.legends-world .marquee i{width:6px;height:6px}}

@@ -3,6 +3,7 @@
 - [x] Caricature trio (Rapper K, PSK-13, Komodo DBX): artwork, layers, rigs and crew sizing wired; Test all 12 and Play winning spin checked on desktop and phone; 331 game, showcase and SEO tests pass.
 - [x] Hero skyline: one continuous Houston cityscape behind the SPC Legends title, without the central darkness, logo shadow or hard beam panels; checked at 2067, 1280 and 390 wide. Draft only, not merged or published.
 - [x] Texas Vinyl: South Park Coalition logo on the record's silver center everywhere the symbol shows, and the gold disc turns on winning hits only, with a Texas Vinyl preview control. Checked on desktop and phone sizes. Draft only, not merged or published.
+- [x] Smoother Legends reels: tiles stay painted from idle through spin, landing and win marks, filler art is always loaded art, and the winning marquee eases instead of hard blinking. Measured before and after on desktop and phone sizes. Draft only.
 
 # Identity connection
 
