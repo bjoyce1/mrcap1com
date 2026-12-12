@@ -1,38 +1,91 @@
-/* Legend Sweep payoff. Everything lives inside the reel board, so the skyline and the crew stay in the scene. */
-.legends-world .sf-layer{position:absolute;inset:0;z-index:12;cursor:pointer;perspective:900px;transition:opacity .26s ease;--sf-u:clamp(1.1px,calc(var(--sf-h,300px)/150),2.6px)}
-.legends-world .sf-layer.is-closing{opacity:0;pointer-events:none}
-.legends-world .sf-layer:before{content:'';position:absolute;inset:-6% -2%;border-radius:14px;background:radial-gradient(ellipse 58% 62% at 50% 50%,rgba(8,4,14,.86),rgba(8,4,14,.6) 58%,transparent 100%);opacity:0;transition:opacity .5s ease .5s}
-.legends-world .sf-layer:has(.is-landed):before,.legends-world .sf-layer.is-still:before{opacity:1;transition-delay:0s}
-.legends-world .sf-records{position:absolute;left:-3%;top:-34%;width:106%;height:160%;pointer-events:none}
+/* Legend Sweep payoff. The six records flip on their real cells, then one fixed, full-viewport stage on <body> takes
+   over above the header, the bottom bar, the preview controls and the reel clipping. Only transform and opacity move. */
+.sf-stage{position:fixed;inset:0;z-index:2147483000;overflow:hidden;cursor:pointer;touch-action:none;overscroll-behavior:contain;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;display:grid;place-items:center;padding:0 0 84px;--u:10px;--sf-display:'Russo One',Impact,'Arial Black',sans-serif;font-family:var(--sf-display);contain:layout style}
+.sf-stage.is-closing{opacity:0;pointer-events:none;transition:opacity .22s ease}
+.sf-stage *{box-sizing:border-box}
+/* Houston at night: the game's own skyline photo, toned deep purple, with two slow stage spotlights. */
+.sf-sky{position:absolute;inset:0;opacity:0;transition:opacity .62s cubic-bezier(.4,0,.2,1);background:#0d0518;will-change:opacity}
+.sf-sky.is-on{opacity:1}
+.sf-sky img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 68%;opacity:.9}
+.sf-sky:before{content:'';position:absolute;inset:0;z-index:1;background:#4a1c96;mix-blend-mode:color}
+.sf-sky:after{content:'';position:absolute;inset:0;z-index:2;background:radial-gradient(ellipse 70% 62% at 50% 46%,rgba(10,3,22,.3),rgba(10,3,22,.72) 70%,rgba(6,2,14,.92)),linear-gradient(180deg,rgba(18,6,40,.78),rgba(18,6,40,.2) 45%,rgba(120,60,10,.16) 78%,rgba(6,2,12,.9))}
+.sf-beam{position:absolute;z-index:3;bottom:-6%;width:calc(var(--u)*30);height:128%;transform-origin:50% 100%;background:linear-gradient(0deg,rgba(255,224,150,.34),rgba(214,170,255,.12) 55%,transparent 92%);clip-path:polygon(44% 100%,56% 100%,100% 0,0 0);will-change:transform;pointer-events:none}
+.sf-beam.is-a{left:4%;animation:sf-sway-a 3.6s ease-in-out infinite alternate}
+.sf-beam.is-b{right:4%;animation:sf-sway-b 4.3s ease-in-out infinite alternate}
+@keyframes sf-sway-a{from{transform:rotate(8deg)}to{transform:rotate(34deg)}}
+@keyframes sf-sway-b{from{transform:rotate(-36deg)}to{transform:rotate(-10deg)}}
+.sf-far,.sf-near{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sf-medals{position:absolute;inset:0;pointer-events:none}
+/* The hero arrangement: record and crown behind, stacked title, winner, amount. No box around it. */
+.sf-hero{position:relative;display:grid;justify-items:center;align-content:center;gap:calc(var(--u)*.7);padding-top:calc(var(--u)*9.4);text-align:center;perspective:calc(var(--u)*90);pointer-events:none;will-change:transform}
+.sf-disc{position:absolute;left:50%;top:calc(var(--u)*8);width:calc(var(--u)*46);aspect-ratio:1;margin-left:calc(var(--u)*-23);opacity:0;transform-origin:50% 50%;will-change:transform}
+.sf-disc.is-on{opacity:1}
+.sf-disc-pulse{position:absolute;inset:0;border-radius:50%;transform:scale(calc(1 + var(--sf-n,0)*.07));transition:transform .16s cubic-bezier(.3,1.6,.4,1)}
+.sf-stage.is-on .sf-disc-pulse,.sf-stage.is-final .sf-disc-pulse{transform:none}
+.sf-disc-spin{position:absolute;inset:0;border-radius:50%;animation:sf-spin 2.6s linear infinite;
+  background:radial-gradient(circle,#140b10 0 2.4%,transparent 2.8%),url('/games/spc-legends/ui/spc-logo.webp') center/31% no-repeat,radial-gradient(circle,#f2efe6 0 19%,#8a6a2a 19.5% 20.6%,transparent 21%),repeating-radial-gradient(circle,#f0c452 0 .55%,#b9821f .55% 1.1%),#d9a437}
+.sf-disc-sheen{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 28deg,transparent 0 6%,rgba(255,255,255,.62) 11%,transparent 17% 49%,rgba(255,255,255,.42) 56%,transparent 63% 100%);-webkit-mask:radial-gradient(circle,transparent 0 21%,#000 21.5%);mask:radial-gradient(circle,transparent 0 21%,#000 21.5%);
+  box-shadow:inset 0 calc(var(--u)*.35) calc(var(--u)*.3) rgba(255,255,255,.8),inset 0 calc(var(--u)*-.6) calc(var(--u)*.7) rgba(90,52,4,.9),inset 0 0 0 calc(var(--u)*.3) #fbe39a,0 0 0 calc(var(--u)*.22) #7a4e0c,0 calc(var(--u)*1.2) calc(var(--u)*2.4) rgba(0,0,0,.7)}
+@keyframes sf-spin{to{transform:rotate(360deg)}}
+.sf-crown{position:absolute;left:50%;top:calc(var(--u)*-7.4);width:calc(var(--u)*15);margin-left:calc(var(--u)*-7.5);filter:drop-shadow(0 calc(var(--u)*.5) 0 #3a1d05) drop-shadow(0 calc(var(--u)*.9) calc(var(--u)*.8) rgba(20,4,40,.9))}
+/* A dark purple pool behind the lettering keeps gold type readable over the gold record. */
+.sf-scrim{position:absolute;left:-6%;right:-6%;top:calc(var(--u)*13);bottom:calc(var(--u)*-3);background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(14,4,28,.86),rgba(14,4,28,.6) 55%,transparent 100%);opacity:0;transition:opacity .5s ease}
+.sf-hero:has(.sf-word.is-on) .sf-scrim{opacity:1}
+/* The stacked title: champagne-gold bevelled face over a chrome rim, a dark extrusion and a deep purple cast. */
+.sf-title{position:relative;display:grid;justify-items:center;gap:calc(var(--u)*.2);transform:rotate(-3.5deg) skewX(-7deg);margin-bottom:calc(var(--u)*1.2)}
+.sf-word{display:block;opacity:0;white-space:nowrap;line-height:.94;letter-spacing:.01em}
+.sf-word.is-on{opacity:1}
+.sf-w1{font-size:calc(var(--u)*10.5)}
+.sf-w2{font-size:calc(var(--u)*16);margin-left:calc(var(--u)*5)}
+.sf-w{position:relative;display:inline-block}
+.sf-ext,.sf-face{display:block;font-style:normal;will-change:transform;transform-origin:50% 60%}
+.sf-ext{position:absolute;inset:0;color:#f4f6ff;-webkit-text-stroke:.075em #f4f6ff;paint-order:stroke fill;
+  text-shadow:0 .014em 0 #cfd4ea,0 .03em 0 #6b4410,0 .046em 0 #5a370b,0 .062em 0 #4a2c08,0 .078em 0 #3c2207,0 .094em 0 #2f1a08,0 .11em 0 #24120c,0 .126em 0 #1b0b12,.03em .2em .04em rgba(36,6,70,.95),.05em .28em .16em rgba(20,2,44,.8)}
+.sf-face{position:relative;background:linear-gradient(180deg,#fffdf0 0%,#fbe7aa 24%,#e2b85a 47%,#8a5a14 51%,#d8a848 66%,#fff0bd 92%,#b98529 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.sf-name,.sf-prize,.sf-note{position:relative;opacity:0;transition:opacity .28s ease}
+.sf-hero.is-on :is(.sf-name,.sf-prize,.sf-note){opacity:1}
+.sf-name{font:400 calc(var(--u)*3.3)/1.05 var(--sf-display);letter-spacing:.2em;text-transform:uppercase;color:#fff;text-shadow:0 .06em 0 #000,0 .12em .2em #000,0 0 .6em rgba(60,10,110,.9)}
+.sf-prize{display:flex;align-items:baseline;justify-content:center;gap:calc(var(--u)*1.6);white-space:nowrap}
+.sf-amount{font-weight:400;line-height:1;font-size:calc(var(--u)*13);font-variant-numeric:tabular-nums;color:#ffe9a0;-webkit-text-stroke:.012em #fffbe6;
+  text-shadow:0 .03em 0 #c98b22,0 .055em 0 #8a5a12,0 .08em 0 #4a2c08,0 .1em 0 #1b0b12,0 .16em .12em rgba(0,0,0,.95),0 0 .5em rgba(20,2,44,.9)}
+.sf-stage.is-final:not(.is-still) .sf-amount{animation:sf-punch .34s cubic-bezier(.3,1.5,.4,1)}
+@keyframes sf-punch{0%{transform:scale(1)}40%{transform:scale(1.07)}100%{transform:scale(1)}}
+.sf-unit{font:400 calc(var(--u)*5)/1 var(--sf-display);letter-spacing:.12em;color:#ffdf94;text-shadow:0 .06em 0 #4a2c08,0 .14em .12em #000}
+.sf-note{font:700 max(11px,calc(var(--u)*1.25))/1.3 system-ui,sans-serif;letter-spacing:.14em;color:#eadcf5;text-transform:uppercase;text-shadow:0 1px 2px #000;margin-top:calc(var(--u)*.4)}
+/* Skip, then Continue: always on screen, inside the safe area. */
+.sf-skip{position:absolute;left:50%;bottom:max(18px,calc(env(safe-area-inset-bottom,0px) + 14px));transform:translateX(-50%);min-width:148px;min-height:46px;padding:0 26px;border-radius:999px;border:2px solid #f1c85c;background:rgba(18,6,34,.88);color:#fff3c4;font:400 15px/1 var(--sf-display);letter-spacing:.18em;text-transform:uppercase;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.6);opacity:0;transition:opacity .3s ease}
+.sf-stage.is-on .sf-skip,.sf-stage.is-final .sf-skip{opacity:1}
+.sf-skip:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.sf-stage.is-leaving .sf-skip{opacity:0}
+/* Phones and other tall screens: the title stacks to three lines and the amount takes the full width. */
+.sf-stage.is-tall .sf-hero{padding-top:calc(var(--u)*19);gap:calc(var(--u)*1.2)}
+.sf-stage.is-tall .sf-disc{width:calc(var(--u)*74);margin-left:calc(var(--u)*-37);top:calc(var(--u)*14)}
+.sf-stage.is-tall .sf-crown{width:calc(var(--u)*26);margin-left:calc(var(--u)*-13);top:calc(var(--u)*-13)}
+.sf-stage.is-tall .sf-w1{font-size:calc(var(--u)*21)}
+.sf-stage.is-tall .sf-w1 .sf-w{display:block}
+.sf-stage.is-tall .sf-w2{font-size:calc(var(--u)*18.5);margin-left:0}
+.sf-stage.is-tall .sf-title{margin-bottom:calc(var(--u)*4)}
+.sf-stage.is-tall .sf-name{font-size:calc(var(--u)*5.6)}
+.sf-stage.is-tall .sf-prize{flex-direction:column;align-items:center;gap:calc(var(--u)*.6)}
+.sf-stage.is-tall .sf-unit{font-size:calc(var(--u)*7)}
+.sf-stage.is-tall .sf-note{font-size:max(11px,calc(var(--u)*2.7))}
+/* The finished picture, used after a skip and as the full-size still for reduced motion. */
+.sf-stage.is-final :is(.sf-sky,.sf-disc,.sf-word,.sf-scrim){opacity:1}
+.sf-stage.is-final :is(.sf-name,.sf-prize,.sf-note){opacity:1}
+.sf-stage.is-still :is(.sf-beam,.sf-disc-spin){animation:none}
+.sf-stage.is-still :is(.sf-far,.sf-near,.sf-medals){display:none}
+.sf-stage.is-still *{transition:none}
+@media (prefers-reduced-motion:reduce){.sf-beam,.sf-disc-spin{animation:none}}
 .legends-world .reels .symbol-tile.sf-away{opacity:0}
 .legends-world .reels .symbol-tile{transition:filter .35s ease,opacity .26s ease}
 .legends-world .reels .symbol-tile.sf-away{transition:none}
-.legends-world .sf-medal{position:absolute;opacity:0;perspective:520px;will-change:transform;pointer-events:none}
-.legends-world .sf-medal.is-on{opacity:1}
-.legends-world .sf-flip{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
-.legends-world .sf-front,.legends-world .sf-back{position:absolute;display:block;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.legends-world .sf-front{inset:0;border-radius:8px;background-size:cover;background-position:center;box-shadow:0 0 0 1px #fff3cf,0 0 0 3px #d9a53a,0 6px 14px rgba(0,0,0,.6)}
+.legends-world .reels .symbol-tile.sf-spent{opacity:.34;filter:saturate(.5) brightness(.8)}
+.sf-medal{position:absolute;opacity:0;perspective:520px;will-change:transform;pointer-events:none}
+.sf-medal.is-on{opacity:1}
+.sf-flip{position:absolute;inset:0;transform-style:preserve-3d;will-change:transform}
+.sf-front,.sf-back{position:absolute;display:block;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.sf-front{inset:0;width:100%;height:100%;object-fit:cover;border-radius:8px;box-shadow:0 0 0 1px #fff3cf,0 0 0 3px #d9a53a,0 6px 14px rgba(0,0,0,.6)}
 /* A beveled gold record: grooves, a specular sweep, a raised rim and the SPC label at its centre. */
-.legends-world .sf-back{left:50%;top:50%;width:min(100%,calc(100% * 1.045));aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%) rotateY(180deg);
+.sf-back{left:50%;top:50%;width:min(100%,calc(100% * 1.045));aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%) rotateY(180deg);
   background:radial-gradient(circle,#140b10 0 4%,transparent 4.6%),url('/games/spc-legends/ui/spc-logo.webp') center/40% no-repeat,radial-gradient(circle,#f2efe6 0 23%,#8a6a2a 23.6% 25%,transparent 25.6%),conic-gradient(from 28deg,transparent 0 6%,rgba(255,255,255,.7) 11%,transparent 17% 49%,rgba(255,255,255,.5) 56%,transparent 63% 100%),repeating-radial-gradient(circle,#f0c452 0 1.4px,#b9821f 1.4px 2.9px),#d9a437;
   box-shadow:inset 0 2px 2px rgba(255,255,255,.75),inset 0 -4px 5px rgba(90,52,4,.85),inset 0 0 0 2px #fbe39a,0 0 0 1.5px #7a4e0c,0 6px 12px rgba(0,0,0,.65)}
-.legends-world .sf-core{position:absolute;left:50%;top:50%;width:calc(var(--sf-u)*34);aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%) scale(calc(.7 + var(--sf-n,0)*.06));opacity:0;transition:transform .16s cubic-bezier(.3,1.6,.4,1),opacity .12s ease;pointer-events:none;
-  background:radial-gradient(circle,#140b10 0 5%,transparent 5.6%),radial-gradient(circle,#f2efe6 0 24%,transparent 24.6%),conic-gradient(from 28deg,transparent 0 6%,rgba(255,255,255,.7) 11%,transparent 17% 49%,rgba(255,255,255,.5) 56%,transparent 63% 100%),repeating-radial-gradient(circle,#f0c452 0 1.4px,#b9821f 1.4px 2.9px);
-  box-shadow:inset 0 2px 2px rgba(255,255,255,.75),inset 0 -4px 5px rgba(90,52,4,.85),0 0 0 1.5px #7a4e0c,0 6px 14px rgba(0,0,0,.7)}
-.legends-world .sf-core.is-on{opacity:1}
-/* The embossed plaque: a raised gold and chrome frame around a dark plate, lettering cut with a hard lower edge. */
-.legends-world .sf-plaque{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;align-content:center;gap:calc(var(--sf-u)*1.6);min-width:calc(var(--sf-u)*150);max-width:96%;padding:calc(var(--sf-u)*7) calc(var(--sf-u)*14) calc(var(--sf-u)*6);border-radius:calc(var(--sf-u)*7);text-align:center;opacity:0;pointer-events:none;
-  background:linear-gradient(180deg,#2a1838,#120a1c 55%,#0b0612) padding-box,linear-gradient(135deg,#fffdf2,#e9b84c 22%,#fff 44%,#a8701c 66%,#ffe9ad 84%,#dfe4f5) border-box;border:calc(var(--sf-u)*1.6) solid transparent;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 calc(var(--sf-u)*-3) calc(var(--sf-u)*5) rgba(0,0,0,.65),0 calc(var(--sf-u)*2) 0 #3a2206,0 calc(var(--sf-u)*7) calc(var(--sf-u)*14) rgba(0,0,0,.75)}
-.legends-world .sf-plaque.is-landed{opacity:1}
-.legends-world .sf-logo{width:calc(var(--sf-u)*19);height:calc(var(--sf-u)*19);object-fit:contain;margin-top:calc(var(--sf-u)*-17);filter:drop-shadow(0 2px 3px #000)}
-.legends-world .sf-kicker{font:400 calc(var(--sf-u)*16)/1 var(--lg-display);letter-spacing:.06em;white-space:nowrap;background:var(--lg-gold);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 calc(var(--sf-u)*1.1) 0 #3a1d05)}
-.legends-world .sf-name{font:400 calc(var(--sf-u)*10.5)/1.05 var(--lg-display);letter-spacing:.14em;text-transform:uppercase;color:#fff;text-shadow:0 1px 0 #000,0 2px 4px #000}
-.legends-world .sf-amount{font:400 calc(var(--sf-u)*27)/1 var(--lg-display);font-variant-numeric:tabular-nums;color:#fff8dc;text-shadow:0 calc(var(--sf-u)*1.3) 0 #7a4a08,0 calc(var(--sf-u)*2.6) calc(var(--sf-u)*3) rgba(0,0,0,.9)}
-.legends-world .sf-plaque.is-final .sf-amount{animation:sf-punch .34s cubic-bezier(.3,1.5,.4,1)}
-@keyframes sf-punch{0%{transform:scale(1)}40%{transform:scale(1.09)}100%{transform:scale(1)}}
-.legends-world .sf-unit{font:400 calc(var(--sf-u)*8.5)/1 var(--lg-display);letter-spacing:.3em;color:#ffdf94;margin-top:calc(var(--sf-u)*-1)}
-.legends-world .sf-note{font:700 max(8px,calc(var(--sf-u)*5.2))/1.2 system-ui,sans-serif;letter-spacing:.1em;color:#d9c9e4;text-transform:uppercase}
-.legends-world .sf-layer.is-still .sf-records,.legends-world .sf-layer.is-still .sf-core{display:none}
-.legends-world .sf-layer.is-still .sf-plaque.is-final .sf-amount{animation:none}
-.legends-world .reels .symbol-tile.sf-spent{opacity:.34;filter:saturate(.5) brightness(.8)}
