@@ -2,7 +2,7 @@
 import {ALL_SYMBOL_MAP,SYMBOL_MAP,PAYLINES} from './config';
 import {createBoard} from './engine';
 import {HIT_STEP_MS,hitSchedule,isArtist,type HitStep,type HitWin} from './hits';
-import {layersReady,type Layers} from './layers';
+import {layerTextures,type LayerTextures} from './layers';
 import {playSignature, TILE_GESTURE_MS} from './signature-player';
 import { useAudioAnalyzerStore } from '@/stores/audioAnalyzerStore';
 import kRinoPortrait from '@/assets/legends/k-rino-portrait.webp.asset.json';
@@ -24,20 +24,22 @@ export function makeTile(id,{mini=false,filler=false}={}){
   root.style.setProperty('--sym',sym?.color||'#ffd27a');
   root.appendChild(image);return root;
 }
-/** A Legend tile for the win pop, built from layers: the portrait shows at rest, then he leans out of the frame while the plate slams. */
-function makeLayeredTile(id:string,l:Layers){
-  const root=makeTile(id),rest=root.querySelector('img') as HTMLImageElement;
-  rest.src=l.rest;
-  root.classList.add('layered');root.dataset.slam=l.slam?'1':'0';root.style.setProperty('--split',String(l.split));
-  // Sync decoding, like makeTile's portrait: the layers were already decoded once (preloadLayers), so the first
-  // painted frame has every layer instead of an empty tile while the browser decodes in the background.
-  const img=(cls:string,src:string)=>{const i=document.createElement('img');i.className=cls;i.src=src;i.alt='';i.draggable=false;i.decoding='sync';return i;};
-  const clip=document.createElement('div');clip.className='lt-clip';rest.classList.add('lt-rest');clip.append(img('lt-bg',l.bg),rest);
-  // The light sweep is masked by the plate art, so it only lights the chrome letters.
-  const glint=document.createElement('div');glint.className='lt-glint';glint.append(document.createElement('b'));
-  glint.style.setProperty('-webkit-mask-image',`url(${l.plate})`);glint.style.setProperty('mask-image',`url(${l.plate})`);
-  root.append(clip,img('lt-char',l.char),img('lt-plate',l.plate),glint);
+/** The win pop's frame for a Legend: same size, name and colour as his tile. His signature canvas is drawn inside from
+ * the cached layer images, so it holds no images of its own and never waits on a decode. */
+function makeSignatureHost(id:string){
+  const sym=ALL_SYMBOL_MAP[id]??SYMBOL_MAP[id];
+  const root=document.createElement('div');root.className='symbol-tile layered';root.dataset.symbol=id;
+  root.setAttribute('role','img');root.setAttribute('aria-label',sym?.name||id);
+  root.style.setProperty('--sym',sym?.color||'#ffd27a');
   return root;
+}
+/** Resolves true once every image in a flat pop can paint, false after 600 ms or a failed decode. */
+function paintReady(pop:HTMLElement){
+  return new Promise<boolean>(resolve=>{
+    const timeout=window.setTimeout(()=>resolve(false),600);
+    Promise.all(Array.from(pop.querySelectorAll('img')).map(image=>image.decode()))
+      .then(()=>resolve(true),()=>resolve(false)).finally(()=>window.clearTimeout(timeout));
+  });
 }
 export function renderBoard(container,board,hits=[]){
   container.replaceChildren();const matched=new Set(hits);
@@ -232,7 +234,7 @@ export class HitShow {
     this.stopPortraits.splice(0).forEach(stop=>stop());
     this.layer.replaceChildren();this.board.querySelectorAll('.popping').forEach(el=>el.classList.remove('popping'));
     const box=this.board.getBoundingClientRect();
-    const prepared:{pop:HTMLDivElement;tile:HTMLElement;delay:number}[]=[];
+    const prepared:{pop:HTMLDivElement;tile:HTMLElement;delay:number;id:string;textures:LayerTextures|null}[]=[];
     for(const cell of step.cells){
       const tile=this.board.querySelector<HTMLElement>(`.reels [data-cell="${cell.key}"]`);if(!tile)continue;
       const r=tile.getBoundingClientRect(),id=tile.dataset.symbol||'';
@@ -241,39 +243,40 @@ export class HitShow {
       const wild=id==='wild'||id==='double-wild';
       pop.className=`hit-pop${isArtist(id)?' is-char':''}${wild?' is-wild':''}${id==='bonus'?' is-bonus':''}${mult?' is-mult':''}${step.win.type==='sweep'?' is-sweep':''}`;
       pop.style.cssText=`left:${r.left-box.left}px;top:${r.top-box.top}px;width:${r.width}px;height:${r.height}px;--d:${cell.delay}ms;--sym:${SYMBOL_MAP[id]?.color||'#ffd27a'}`;
-      const layers=isArtist(id)?layersReady(id):null;
-      pop.append(layers?makeLayeredTile(id,layers):makeTile(id));
+      // A loaded Legend performs on a canvas drawn from the cached layer images. Everything else keeps the flat pop.
+      const textures=isArtist(id)?layerTextures(id):null;
+      pop.append(textures?makeSignatureHost(id):makeTile(id));
       // Multiplier finale: the tile flares and stamps its factor over the board.
       if(mult){const badge=document.createElement('span');badge.className='mult-badge';badge.textContent=`×${id==='double-wild'?2:((step.win as HitWin&{multiplier?:number}).multiplier??'')}`;pop.append(badge);}
-      for(let k=0;k<8;k++){
+      if(!textures)for(let k=0;k<8;k++){
         const spark=document.createElement('i'),a=(k/8)*Math.PI*2+Math.random()*.6,dist=.62+Math.random()*.38;
         spark.className='hit-spark';spark.style.setProperty('--dx',`${Math.cos(a)*dist*r.width}px`);spark.style.setProperty('--dy',`${Math.sin(a)*dist*r.height}px`);
         pop.append(spark);
       }
-      prepared.push({pop,tile,delay:cell.delay});
+      prepared.push({pop,tile,delay:cell.delay,id,textures});
     }
-    // Preloading URLs alone does not guarantee newly created images are paint-ready.
-    // Keep the settled reels visible until every overlay image has decoded.
-    try{
-      const decoded=Promise.all(prepared.flatMap(({pop})=>Array.from(pop.querySelectorAll('img')).map(image=>image.decode())));
-      let timeout:number|undefined;
-      try{
-        const ok=await Promise.race([decoded.then(()=>true),new Promise<boolean>(resolve=>{timeout=window.setTimeout(()=>resolve(false),600);})]);
-        if(!ok)return;
-      }finally{window.clearTimeout(timeout);}
-    }catch{return;}
-    // A new spin, next win or unmount must not resurrect an obsolete celebration.
-    if(generation!==this.generation)return;
-    for(const {pop,tile,delay} of prepared){
-      this.layer.append(pop);tile.classList.add('popping');
-      const host=pop.querySelector<HTMLElement>('.layered');
-      if(!host)continue;
+    // Flat pops hold new image elements, which may not be paint-ready yet. Each one waits on its own, for a bounded
+    // time, and a tile that is not ready simply stays settled on the reel: one slow image never drops the whole step.
+    // Cached Legend portraits need no wait at all.
+    const flat=prepared.filter(p=>!p.textures);
+    const skipped=new Set<HTMLDivElement>();
+    if(flat.length){
+      const ok=await Promise.all(flat.map(p=>paintReady(p.pop)));
+      flat.forEach((p,i)=>{if(!ok[i])skipped.add(p.pop);});
+      // A new spin, next win or unmount must not resurrect an obsolete celebration.
+      if(generation!==this.generation)return;
+    }
+    for(const {pop,tile,delay,id,textures} of prepared){
+      if(skipped.has(pop))continue;
+      this.layer.append(pop);
+      if(!textures){tile.classList.add('popping');continue;}
+      const host=pop.firstElementChild as HTMLElement;
       if(tile.classList.contains('is-supreme'))host.classList.add('signature-crown');
-      const img=(cls:string)=>host.querySelector<HTMLImageElement>('.lt-'+cls)!;
-      this.stopPortraits.push(playSignature(host,tile.dataset.symbol!,{
-        delay,duration:TILE_GESTURE_MS,tile:true,
-        images:{rest:img('rest'),char:img('char'),bg:img('bg'),plate:img('plate')},
-      }));
+      // Every cell gets its own canvas and clock, even when one Legend fills several cells.
+      const stop=playSignature(host,id,{delay,duration:TILE_GESTURE_MS,tile:true,images:textures});
+      // No canvas (drawing unavailable): leave the settled tile showing instead of an empty frame.
+      if(!host.querySelector('.lg-signature')){stop();pop.remove();continue;}
+      this.stopPortraits.push(stop);tile.classList.add('popping');
     }
   }
 }

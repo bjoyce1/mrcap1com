@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ARTISTS } from "./config";
 import manifest from "./layers.json";
-import { layersFor } from "./layers";
+import { layersFor, layersReady, layerTextures, preloadLayers } from "./layers";
 
 describe("Legend layers", () => {
   it("are cut from every Legend's current portrait", () => {
@@ -34,5 +34,35 @@ describe("Legend layers", () => {
       // PSK-13's name plate sits lower on his poster than the others (0.861).
       expect(e.split).toBeLessThan(0.9);
     }
+  });
+
+  describe("decoded textures", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("are kept per Legend and reused for every later win", async () => {
+      let created = 0;
+      vi.stubGlobal("Image", class { src = ""; constructor() { created++; } decode() { return Promise.resolve(); } });
+      expect(layerTextures("mr-cap")).toBeNull();
+      preloadLayers(["mr-cap", "mr-cap"]);
+      await new Promise((done) => setTimeout(done));
+      const first = layerTextures("mr-cap"), l = layersFor("mr-cap");
+      expect(created).toBe(4);
+      expect({ rest: first.rest.src, bg: first.bg.src, char: first.char.src, plate: first.plate.src })
+        .toEqual({ rest: l.rest, bg: l.bg, char: l.char, plate: l.plate });
+      // A repeat win must get the same decoded images, with nothing new to decode.
+      preloadLayers(["mr-cap"]);
+      expect(layerTextures("mr-cap")).toBe(first);
+      expect(created).toBe(4);
+      expect(layersReady("mr-cap")).toEqual(l);
+    });
+
+    it("are withheld when decoding fails or the symbol has no layers", async () => {
+      vi.stubGlobal("Image", class { src = ""; decode() { return Promise.reject(new Error("decode")); } });
+      preloadLayers(["k-water", "mic"]);
+      await new Promise((done) => setTimeout(done));
+      expect(layerTextures("k-water")).toBeNull();
+      expect(layersReady("k-water")).toBeNull();
+      expect(layerTextures("mic")).toBeNull();
+    });
   });
 });

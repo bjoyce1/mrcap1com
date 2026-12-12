@@ -17,20 +17,25 @@ export function layersFor(id:string,entries:Record<string,Entry>=manifest,assets
   return {rest:e.rest ?? base+'rest.webp',bg:base+'bg.webp',char:e.char ?? base+'char.webp',plate:e.plate ?? base+'plate.webp',slam:e.slam,split:e.split};
 }
 
-const ready=new Set<string>(),loading=new Set<string>();
-// The decoded images stay referenced, so the browser keeps their pixels ready for the next win instead of decoding again.
-const warm:HTMLImageElement[]=[];
+/** One Legend's four decoded layer images. Shared and read only: draw from them, never insert them into the page. */
+export type LayerTextures={rest:HTMLImageElement;bg:HTMLImageElement;char:HTMLImageElement;plate:HTMLImageElement};
+const KEYS=['rest','bg','char','plate'] as const;
+// The decoded images stay referenced per Legend, so every later win paints from them without decoding again.
+const textures=new Map<string,LayerTextures>(),loading=new Set<string>();
 /** Downloads and decodes these Legends' layers in the background. Until all four are ready, wins use the flat pop. */
 export function preloadLayers(ids:Iterable<string>){
   for(const id of ids){
     const l=layersFor(id);
-    if(!l||ready.has(id)||loading.has(id))continue;
+    if(!l||textures.has(id)||loading.has(id))continue;
     loading.add(id);
-    const imgs=[l.rest,l.bg,l.char,l.plate].map(src=>{const img=new Image();img.src=src;return img;});
-    Promise.all(imgs.map(img=>img.decode()))
-      .then(()=>{warm.push(...imgs);ready.add(id);},()=>{})
+    const set={} as LayerTextures;
+    for(const key of KEYS){const img=new Image();img.src=l[key];set[key]=img;}
+    Promise.all(KEYS.map(key=>set[key].decode()))
+      .then(()=>{textures.set(id,set);},()=>{})
       .finally(()=>loading.delete(id));
   }
 }
 /** The layers when they are loaded and match today's portrait, otherwise null. */
-export const layersReady=(id:string)=>ready.has(id)?layersFor(id):null;
+export const layersReady=(id:string)=>textures.has(id)?layersFor(id):null;
+/** The decoded images for a loaded Legend whose layers still match today's portrait, otherwise null. */
+export const layerTextures=(id:string):LayerTextures|null=>layersFor(id)?textures.get(id)??null:null;
