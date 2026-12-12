@@ -1,5 +1,7 @@
-import {slabArt,skylineArt} from './trunk-art';
-import {playTrunkBeat,trunkBeatQuarter} from './trunk-beat';
+import dusk from '@/assets/southside-dusk.png.asset.json';
+import {slabArt} from './trunk-art';
+import {playTrunkBeat,trunkBeatQuarter,trunkBeatHits} from './trunk-beat';
+import {trunkSound,introHits,type BassHit} from './trunk-sound';
 import {playSignature} from './signature-player';
 import {layersFor} from './layers';
 import './pop-trunk.css';
@@ -8,63 +10,122 @@ type Options = {
   preview:boolean; reduced:boolean; bonusXP:number;
   context:()=>AudioContext|null; onDone:()=>void;
 };
+type Cue='roll'|'lock'|'latch'|'drop'|'answer'|'ready';
+type Slab={kick:(power?:number,delay?:number)=>void;dispose:()=>void};
 const cuts=['South Park','Third Ward','Fifth Ward'];
+const papers=['#f0c56a','#d5dbe0','#d98a93']; // gold, chrome, oxblood rose
+const roots=[55,65.406,48.999];
+// The same beats the 3D stage runs on, used to time the flat fallback car.
+const CUES:[number,Cue][]=[[0,'roll'],[2.06,'lock'],[2.66,'latch'],[3.41,'drop'],[3.89,'answer'],[4.38,'ready']];
 export function shuffleTapes(rng=Math.random){
  const tapes=[0,1,2,0,1,2];
  for(let i=5;i>0;i--){const j=Math.floor(rng()*(i+1));[tapes[i],tapes[j]]=[tapes[j],tapes[i]];}
  return tapes;
+}
+// The 3D car is a separate chunk, fetched while the 713 reels spin and again here if that did not happen.
+let stageModule:Promise<typeof import('./slab-stage')>|undefined;
+const loadStage=()=>stageModule??=import('./slab-stage').catch(e=>{stageModule=undefined;throw e});
+export function preloadTrunk(){
+ void loadStage().catch(()=>{});
+ if(typeof Image!=='undefined'){const img=new Image();img.decoding='async';img.src=dusk.url}
 }
 export function mountTrunk(root:HTMLElement,opts:Options){
  const shell=document.createElement('dialog');
  const reduced=opts.reduced||window.matchMedia('(prefers-reduced-motion: reduce)').matches;
  shell.className='pt-show'+(reduced?' pt-still':'');
  shell.setAttribute('aria-label','713 Bonus • Pop the Trunk');
+ shell.style.setProperty('--pt-dusk','url("'+dusk.url+'")');
  const bag=shuffleTapes();
- shell.innerHTML='<div class="pt-sky">'+skylineArt+'</div><div class="pt-street"></div>'+
- '<div class="pt-content"><div class="pt-header"><div class="pt-score"><small>'+(opts.preview?'PREVIEW • ':'')+'713 BONUS</small><b>+'+opts.bonusXP.toLocaleString()+' XP</b></div><button class="pt-skip" type="button">Skip ››</button></div>'+
- '<div class="pt-scene"><div class="pt-car">'+slabArt+'</div></div>'+
- '<div class="pt-host"><div class="pt-portrait"></div><div aria-live="polite"><span>MR. CAP &nbsp; / &nbsp; 713 MIXHOUSE</span><strong>Find a matching pair</strong></div></div>'+
- '<div class="pt-rack">'+bag.map((_,i)=>'<button type="button" class="pt-tape" aria-label="Flip tape '+(i+1)+'"><span class="pt-paper">SIDE A &nbsp; • &nbsp; 0'+(i+1)+'</span><span class="pt-hole"><i></i><b></b><i></i></span><small>SPC &nbsp; C–60</small></button>').join('')+'</div>'+
- '<div class="pt-result" hidden><button class="pt-play" type="button">Replay beat</button><button class="pt-back" type="button">Back to reels</button></div></div>';
+ shell.innerHTML='<div class="pt-content"><div class="pt-header"><div class="pt-score"><small>'+(opts.preview?'PREVIEW • ':'')+'713 BONUS</small><b>+'+opts.bonusXP.toLocaleString()+' XP</b></div><button class="pt-skip" type="button">Skip ››</button></div>'+
+ '<div class="pt-stage"><div class="pt-scene"><div class="pt-dusk"></div></div><div class="pt-fit"><button class="pt-subs" type="button" aria-label="Hit the bass" disabled></button></div></div>'+
+ '<div class="pt-host"><div class="pt-portrait"></div><div aria-live="polite"><span>MR. CAP &nbsp; / &nbsp; TAP THE SUBS FOR BASS</span><strong>Find a matching pair</strong></div></div>'+
+ '<div class="pt-tray"><div class="pt-rack">'+bag.map((_,i)=>'<button type="button" class="pt-tape" aria-label="Flip tape '+(i+1)+'"><span class="pt-paper">SIDE A &nbsp; • &nbsp; 0'+(i+1)+'</span><span class="pt-hole"><i></i><b></b><i></i></span><small>SPC &nbsp; C–60</small></button>').join('')+'</div>'+
+ '<div class="pt-result" hidden><button class="pt-play" type="button">Replay beat</button><button class="pt-back" type="button">Back to reels</button></div></div></div>';
  const find=(s:string)=>shell.querySelector<HTMLElement>('.pt-'+s)!;
  const tapes=Array.from(shell.querySelectorAll<HTMLButtonElement>('.pt-tape'));
  const skip=find('skip'),host=find('portrait'),say=find('host').querySelector('strong')!;
+ const stage=find('stage'),subs=find('subs') as HTMLButtonElement;
  const avatar=layersFor('mr-cap');
  if(avatar){const img=new Image();img.src=avatar.rest;img.alt='Mr. CAP';host.append(img);}
  const focused=document.activeElement;
  root.appendChild(shell);
  shell.showModal();
  skip.focus({preventScroll:true});
- const timers=new Set<number>();
+ const timers=new Set<number>(),kicks=new Set<number>();
  const later=(ms:number,fn:()=>void)=>{const id=window.setTimeout(()=>{timers.delete(id);if(!done)fn()},ms);timers.add(id)};
- let done=false,lock=true,first=-1,matched=-1,beatTimer=0,stopPose:()=>void=()=>{},stopBeat:()=>void=()=>{};
- const sources=new Set<OscillatorNode>();
- function note(hz:number,sec:number,vol:number,delay=0,end=hz,shape:OscillatorType='sine'){
-  const ctx=opts.context();if(!ctx||ctx.state==='closed'||done)return;
+ let done=false,lock=true,isReady=false,flat=false,first=-1,matched=-1,beatTimer=0,planTimer=0,lastTap=0;
+ let slab:Slab|null=null,sound:ReturnType<typeof trunkSound>|null=null;
+ let stopPose:()=>void=()=>{},stopBeat:()=>void=()=>{};
+ // Sound follows the game's switch: with it off there is no context and the scene stays silent.
+ function kit(){
+  const ctx=opts.context();if(done||!ctx||ctx.state==='closed')return null;
   if(ctx.state==='suspended')void ctx.resume().catch(()=>{});
-  const t=ctx.currentTime+delay,o=ctx.createOscillator(),g=ctx.createGain();
-  o.frequency.setValueAtTime(hz,t);o.type=shape;o.frequency.exponentialRampToValueAtTime(end,t+sec*.65);
-  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.009);g.gain.exponentialRampToValueAtTime(.0001,t+sec);
-  o.connect(g);g.connect(ctx.destination);sources.add(o);o.onended=()=>{sources.delete(o);o.disconnect();g.disconnect()};o.start(t);o.stop(t+sec+.01);
+  if(sound?.ctx!==ctx){sound?.stop();sound=trunkSound(ctx)}
+  return sound;
+ }
+ // How long a scheduled sound takes to reach the speakers, so a cone moves when its note is heard.
+ const lag=()=>{const c=sound?.ctx as AudioContext|undefined;return c?Math.min(.2,c.outputLatency||c.baseLatency||0):0};
+ function bump(power:number,delay=0){
+  if(done||reduced)return;
+  if(slab){slab.kick(power,delay);return}
+  if(!flat)return;
+  const id=window.setTimeout(()=>{kicks.delete(id);stage.classList.remove('pt-thump');void stage.offsetWidth;stage.classList.add('pt-thump')},delay*1000);
+  kicks.add(id);
+ }
+ function cancelPlan(){clearInterval(planTimer);planTimer=0;kicks.forEach(id=>clearTimeout(id));kicks.clear()}
+ // Speaker kicks follow the bass notes exactly: each is handed to the stage just ahead of its note, so a
+ // cancelled bar leaves nothing behind.
+ function plan(hits:BassHit[]){
+  cancelPlan();if(reduced)return;
+  const start=performance.now()+lag()*1000;let next=0;
+  const tick=()=>{
+   const now=performance.now();
+   while(next<hits.length&&start+hits[next].delay*1000-now<130){bump(hits[next].power,Math.max(0,(start+hits[next].delay*1000-now)/1000));next++}
+   if(next>=hits.length){clearInterval(planTimer);planTimer=0}
+  };
+  planTimer=window.setInterval(tick,45);tick();
  }
  function pose(){stopPose();if(!reduced&&avatar)stopPose=playSignature(host,'mr-cap',{duration:880,tile:true})}
- function stopMusic(){sources.forEach(s=>{s.onended=null;s.stop();s.disconnect()});sources.clear();stopBeat();stopBeat=()=>{};clearTimeout(beatTimer)}
+ function stopMusic(){cancelPlan();clearTimeout(beatTimer);stopBeat();stopBeat=()=>{};sound?.cut()}
  function beat(){
   if(matched<0||done)return;stopMusic();
-  const quarter=trunkBeatQuarter(matched),ctx=opts.context();
-  if(ctx&&ctx.state!=='closed'){
-   if(ctx.state==='suspended')void ctx.resume().catch(()=>{});
-   try{stopBeat=playTrunkBeat(ctx,matched).stop}catch{stopBeat=()=>{}}
-  }
-  // Restart the speaker and car bounce from the first beat, so a replay stays in step with the music.
-  shell.style.setProperty('--pt-q',quarter+'s');
-  shell.classList.remove('pt-mixing');void shell.offsetWidth;shell.classList.add('pt-mixing');
-  beatTimer=window.setTimeout(()=>{if(done)return;stopBeat();stopBeat=()=>{};shell.classList.remove('pt-mixing')},quarter*8000+700);
+  const k=kit();
+  if(k){try{stopBeat=playTrunkBeat(k.ctx,matched,k.out).stop}catch{stopBeat=()=>{}}}
+  plan(trunkBeatHits(matched));
+  beatTimer=window.setTimeout(()=>{stopBeat();stopBeat=()=>{}},trunkBeatQuarter(matched)*8000+700);
   pose();
  }
+ function ready(){
+  if(isReady||done)return;isReady=true;lock=false;
+  shell.classList.add('pt-ready');subs.disabled=false;pose();
+  // A short bar so the speakers pound before a tape is picked.
+  kit()?.intro();plan(introHits());
+ }
+ function cue(name:Cue){
+  if(done)return;
+  if(name==='ready'){ready();return}
+  const k=kit();if(!k)return;
+  if(name==='roll')k.roll();else if(name==='lock')k.brake();else if(name==='latch')k.latch();
+  else if(name==='drop')k.thump(1.15);else k.thump(.9,0,41);
+ }
+ // Without WebGL the illustrated car stands in, on the same cue times.
+ function fallback(){
+  if(done||flat)return;slab=null;flat=true;
+  const late=isReady||stage.classList.contains('pt-live');
+  stage.classList.remove('pt-live');stage.classList.add('pt-flat');if(late)stage.classList.add('pt-late');
+  const car=document.createElement('div');car.className='pt-car';car.innerHTML=slabArt;stage.append(car);
+  if(reduced||late)ready();
+  else for(const [sec,name] of CUES)later(sec*1000,()=>{if(name==='drop'||name==='answer')bump(1);cue(name)});
+ }
+ loadStage().then(m=>{
+  if(done)return;
+  try{slab=m.mountSlab(stage,{reduced,onCue:cue,onFailure:()=>{slab=null;fallback()}});stage.classList.add('pt-live')}
+  catch(error){console.warn('713 trunk: 3D car unavailable, using the illustrated car',error);fallback()}
+ },()=>fallback());
  function clear(){
   if(done)return;done=true;
-  stopPose();stopMusic();timers.forEach(id=>clearTimeout(id));timers.clear();
+  stopPose();stopMusic();sound?.stop();sound=null;slab?.dispose();slab=null;
+  timers.forEach(id=>clearTimeout(id));timers.clear();
   shell.close();shell.remove();
   if(focused instanceof HTMLElement&&focused.isConnected)focused.focus({preventScroll:true});
  }
@@ -72,16 +133,23 @@ export function mountTrunk(root:HTMLElement,opts:Options){
  shell.oncancel=e=>{e.preventDefault();finish()};
  shell.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();finish()}};
  skip.onclick=finish;find('back').onclick=finish;find('play').onclick=beat;
+ // The subs are a button after the reveal: each press is one bass hit, heard and seen together.
+ subs.onclick=()=>{
+  const now=performance.now();if(!isReady||done||now-lastTap<110)return;lastTap=now;
+  const k=kit();k?.thump(1.1);bump(1.15,k?lag():0);
+ };
  function face(i:number,show:boolean){
   const t=tapes[i],track=bag[i];
   t.classList.toggle('pt-up',show);
-  t.style.setProperty('--paper',show?['#ffc763','#7ae1d9','#ffa1bd'][track]:'#f2e5c8');
+  t.style.setProperty('--paper',show?papers[track]:'#efe2c6');
   t.querySelector('.pt-paper')!.textContent=show?cuts[track]:'SIDE A  •  0'+(i+1);
   t.setAttribute('aria-label',show?'Tape '+(i+1)+' • '+cuts[track]:'Flip tape '+(i+1));
  }
  tapes.forEach((t,i)=>t.onclick=()=>{
   if(lock||i===first||done)return;
-  face(i,true);note(810,.081,.026,0,205,'square');note([220,261.625,196][bag[i]],.34,.066,.046);
+  face(i,true);
+  // Each choice lands one bass note in that tape's key, and the speakers move with it.
+  const k=kit();k?.tick();k?.thump(.85,.04,roots[bag[i]]);bump(.9,.04+(k?lag():0));
   if(first<0){first=i;say.textContent='Match '+cuts[bag[i]];return}
   lock=true;
   if(bag[first]!==bag[i]){
@@ -90,16 +158,12 @@ export function mountTrunk(root:HTMLElement,opts:Options){
   }
   matched=bag[i];say.textContent=cuts[matched]+' • Matched!';
   for(const el of tapes)if(!el.classList.contains('pt-up'))el.classList.add('pt-out');
-  beat();
+  later(330,beat);
   later(1050,()=>{
-    find('rack').hidden=true;find('result').hidden=false;
+    find('rack').classList.add('pt-gone');find('result').hidden=false;
     skip.textContent='Done';find('back').focus({preventScroll:true});
     if(!opts.preview)later(3100,finish);
   });
  });
- note(75,1.05,.095,0,35,'triangle');
- const ready=reduced?0:1740;
- later(reduced?0:890,()=>{note(165,.16,.082,0,40);note(850,.083,.022,.09,260,'square')});
- later(ready,()=>{lock=false;shell.classList.add('pt-ready');pose();note(160,.55,.145,0,42);note(110,.56,.06,.18,55)});
  return clear;
 }

@@ -19,7 +19,7 @@ import {guestSpin,guardianOnGuestReels} from './guest';
 import {ACChillGuardianController,blessingOf,GUARDIAN_ART,type BlessingWin} from './guardian';
 import {GUARDIAN} from './config';
 import {ScrewTime,screwTriggered,SCREW_SONG,SCREW_ART} from './screw';
-import {openTrunk,trunkBonus} from './trunk-show';
+import {openTrunk,preloadTrunk,trunkBonus} from './trunk-show';
 import {SPIN_PACKS,packById,DAILY_SPEND_CAP_CENTS} from '../../../supabase/functions/_shared/legends/packs.ts';
 import {legendsPayPalSdkUrl,legendsPayPalButtonStyle} from './paypal-options';
 import {createPurchaseButton} from './purchase-button';
@@ -220,6 +220,7 @@ async function spin(){
     activeBoard=target;
     // The winning Legends' layers load while the reels spin; any not ready by the hit show use the flat pop.
     if(!userReducedMotion)preloadLayers(outcome.hitCells.map(k=>{const [c,r]=k.split(':').map(Number);return target[c][r];}).filter(isArtist));
+    if(trunkBonus(outcome.wins))preloadTrunk();
     // Teases only lengthen and light reels that have not landed yet; the board above is already decided.
     const bonusTease=anticipationReels(target),sweepHint=sweepTease(target);
     const anticipate:Tease[]=target.map((_,i)=>sweepHint.reels[i]?'sweep':bonusTease[i]?'bonus':false);

@@ -2,6 +2,7 @@
 // Presentation only. It reads a finished outcome and never changes XP, spins, collections or server state.
 import { useAudioAnalyzerStore } from '@/stores/audioAnalyzerStore';
 import { mountTrunk } from './pop-trunk';
+export { preloadTrunk } from './pop-trunk';
 
 /** The confirmed 713 bonus win (three or more 713 symbols), if this outcome has one. */
 export function trunkBonus<T extends { type: string; count?: number; xp: number }>(wins: readonly T[]): T | undefined {

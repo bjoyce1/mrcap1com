@@ -7,7 +7,7 @@ import { sweepTease, tiersFor } from './fx';
 import { celebrationLevel } from './stage';
 import { PREVIEW_WINS, previewOutcome, screwPreviewOutcome, trunkPreviewOutcome, type PreviewWin } from './signature-fixtures';
 import { ScrewTime, screwTriggered } from './screw';
-import { openTrunk, trunkBonus, trunkOpen } from './trunk-show';
+import { openTrunk, preloadTrunk, trunkBonus, trunkOpen } from './trunk-show';
 
 // Presentation only. A temporary reel set uses the real cabinet, renderer and
 // hit director. It never requests, saves or consumes a spin, even when signed in.
@@ -152,6 +152,7 @@ export function mountMoveDemo(root: HTMLElement) {
     frame();
     const run = async () => {
       if (!reduced()) preloadLayers(trunk ? ['mr-cap'] : dj ? [] : [artist]);
+      if (trunk) preloadTrunk(); // the 3D car and backdrop load while the reels spin
       const tease = sweepTease(target);
       const anticipate:Tease[] = target.map((_,i)=>tease.reels[i]?'sweep':false);
       sound.feel(8); sound.spinStart();

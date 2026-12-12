@@ -1,33 +1,48 @@
-.pt-show[open]{display:grid;place-items:center;position:fixed;inset:0;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;isolation:isolate;background:linear-gradient(#0d081c 0%,#261535 29%,#8e373b 50%,#e58353 62%,#1a1120 63%);color:#fffaf2;font:600 16px/1.1 system-ui,sans-serif;user-select:none;overflow:hidden;overscroll-behavior:contain}
-.pt-show::backdrop{background:#080511e6}
+.pt-show[open]{display:block;position:fixed;inset:0;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;isolation:isolate;background:#0a0710;color:#fff8ec;font:600 16px/1.1 system-ui,sans-serif;user-select:none;overflow:hidden;overscroll-behavior:contain}
+.pt-show::backdrop{background:#070509}
 .pt-show *{box-sizing:border-box}
 .pt-show [hidden]{display:none!important}
-.pt-sky,.pt-street{position:absolute;inset:0;z-index:-2;pointer-events:none}
-.pt-sky{top:auto;bottom:calc(38% - 2px);height:max(18.75vw,22vh)}
-.pt-sky>svg{display:block;width:100%;height:100%}
-.pt-beacon{animation:pt-blink 2.6s steps(1) infinite}
-.pt-street{top:62%;background:linear-gradient(#11091766,#0c0610 95%),repeating-linear-gradient(176deg,#2a182900 0 2px,#0a06194d 3px 5px),linear-gradient(90deg,#160f21,#ac2335 16%,#713148 22%,#311628 30%,#141124 46%,#82614b 50%,#121020 54%,#452439 68%,#99223e 81%,#170f21);border-top:2px solid #ea926f}
-.pt-content{display:flex;flex-direction:column;align-items:center;justify-content:center;position:absolute;inset:max(12px,env(safe-area-inset-top)) 2.5% max(18px,env(safe-area-inset-bottom));gap:clamp(6px,1.25vh,18px)}
-.pt-header{display:flex;align-items:center;justify-content:space-between;width:min(100%,1080px);flex:none}
-.pt-score{text-align:left;display:grid;gap:3px;text-shadow:0 2px 5px #0b0616}
-.pt-score small,.pt-host span{font:800 clamp(10px,1.6vh,15px)/1.1 system-ui;letter-spacing:.15em;color:#ffd88d}
+/* Full-bleed dusk backdrop, darkening toward the controls. It drifts a little as the car rolls in. It is measured
+   from the 3D stage, so on a narrow portrait screen the street horizon can sit a fixed way down the stage. */
+.pt-show{--pt-top:max(10px,env(safe-area-inset-top))}
+.pt-scene{position:absolute;inset:0;z-index:-1;container-type:size;pointer-events:none}
+.pt-dusk{position:absolute;left:0;right:0;top:calc(-1*var(--pt-top));height:100vh;height:100dvh;pointer-events:none;background:linear-gradient(#0a0710b3 0%,#0a071033 14%,#0a071000 34%,#0a071040 60%,#0a0710bf 78%,#0a0710f0 100%),var(--pt-dusk) center/cover no-repeat #0a0710;transform:translate3d(calc(var(--pt-pan,0)*-2%),0,0) scale(1.06)}
+.pt-content{display:flex;flex-direction:column;align-items:center;position:absolute;inset:0;padding:var(--pt-top) 0 max(14px,env(safe-area-inset-bottom));gap:clamp(6px,1.2vh,14px)}
+.pt-header{display:flex;align-items:flex-start;justify-content:space-between;position:absolute;z-index:3;top:var(--pt-top);left:0;right:0;margin:auto;width:min(94%,1180px);pointer-events:none}
+.pt-header>*{pointer-events:auto}
+.pt-score{text-align:left;display:grid;gap:3px;text-shadow:0 2px 6px #070509,0 0 2px #070509}
+.pt-score small,.pt-host span{font:800 clamp(10px,1.6vh,14px)/1.1 system-ui;letter-spacing:.15em;color:#e9c478}
 .pt-score b{font:italic 1000 clamp(23px,4vh,44px)/1 Impact,'Arial Black',system-ui;color:#fff2c8;letter-spacing:.01em}
-.pt-show button{cursor:pointer;color:#fffaf2;touch-action:manipulation;min-height:44px;min-width:54px;outline-offset:3px;font:750 15px/1.1 system-ui;border:1px solid #b9a08b;border-radius:7px;background:#15111fea;padding:10px 16px}
-.pt-show button:focus-visible,.pt-show button:hover{outline:2px solid #ffda8e}
-.pt-scene{position:relative;overflow:visible;flex:1 1 0;width:min(100%,1080px);min-height:0;display:flex;align-items:end;justify-content:center}
-.pt-car{width:100%;height:100%;transform-origin:50% 92%;animation:pt-roll 1.13s cubic-bezier(.23,.83,.44,1) both}
-.pt-car>svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 20px 16px #14031488)}
+.pt-show button{cursor:pointer;color:#fff8ec;touch-action:manipulation;min-height:44px;min-width:54px;outline-offset:3px;font:750 15px/1.1 system-ui;border:1px solid #a88d62;border-radius:7px;background:#120d14eb;padding:10px 16px}
+.pt-show button:focus-visible,.pt-show button:hover{outline:2px solid #f0c56a}
+/* The stage keeps one size for the whole scene; the 3D car frames itself inside it. */
+.pt-stage{position:relative;flex:1 1 0;align-self:stretch;min-height:0;width:100%}
+.pt-fit{position:absolute;inset:0;z-index:1;container-type:size;pointer-events:none}
+/* The subs hit area follows the car: 15% of the stage below centre (less when the stage is narrower than the
+   car's frame), plus the stage's own --pt-sink, which lowers the car to the street on tall screens. */
+.pt-show button.pt-subs{--u:min(42.64cqh,35.91cqw);position:absolute;left:50%;top:calc(50% + min(15cqh,12.605cqw) + var(--pt-sink,0%));width:calc(var(--u)*1.5);height:calc(var(--u)*.52);min-height:44px;padding:0;transform:translate(-50%,-50%);background:none;border:0;border-radius:12px;pointer-events:auto;outline-offset:0}
+.pt-show button.pt-subs:hover:not(:focus-visible){outline:0}
+.pt-show button.pt-subs:disabled{pointer-events:none;cursor:default}
+.pt-show .pt-flat button.pt-subs{--u:min(100cqw,166.7cqh);top:calc(50cqh + var(--u)*.064);width:calc(var(--u)*.6);height:calc(var(--u)*.17)}
+/* The stage's lower edge fades out so the car's ground shadow never ends in a hard line. */
+.pt-stage>canvas{-webkit-mask-image:linear-gradient(#000 90%,transparent);mask-image:linear-gradient(#000 90%,transparent)}
+/* Illustrated car, only when the 3D car cannot run. */
+.pt-car{position:absolute;inset:0;transform-origin:50% 92%;animation:pt-roll 2.05s cubic-bezier(.23,.83,.44,1) both}
+.pt-car>svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 20px 16px #07050999)}
 .pt-lid,.pt-closed{transform-origin:600px 306px}
-.pt-lid{animation:pt-hinge .59s .99s ease-out both}
-.pt-closed{animation:pt-unlatch .3s .7s ease-in both}
+.pt-lid{animation:pt-hinge .7s 2.74s ease-out both}
+.pt-closed{animation:pt-unlatch .3s 2.5s ease-in both}
 .pt-ready .pt-closed{display:none}
-.pt-stop{animation:pt-brakes .45s .65s both}
-.pt-bass{transform-box:fill-box;transform-origin:center;animation:pt-kick .8s ease-out infinite}
-.pt-mixing .pt-bass{animation:pt-hit var(--pt-q,.4s) ease-out infinite}
-.pt-mixing .pt-car>svg{animation:pt-bounce var(--pt-q,.4s) ease-out 8}
-.pt-host{flex:none;display:flex;align-items:center;justify-content:center;gap:14px;text-align:left;padding:4px 14px 4px 6px;background:linear-gradient(90deg,#0c0814f7,#170c1be6 80%,transparent);border-left:3px solid #df9952}
-.pt-host strong{display:block;margin-top:3px;color:#fff6df;font:900 clamp(17px,min(5vw,3.4vh),36px)/1.15 system-ui;letter-spacing:-.03em}
-.pt-portrait{position:relative;width:clamp(54px,8vh,84px);aspect-ratio:1;isolation:isolate;overflow:hidden;border:1px solid #bd8b45;border-radius:6px}
+.pt-stop{animation:pt-brakes .45s 1.9s both}
+.pt-bass{transform-box:fill-box;transform-origin:center}
+.pt-thump .pt-bass{animation:pt-hit .34s cubic-bezier(.2,.8,.3,1)}
+.pt-thump .pt-car>svg{animation:pt-bounce .34s ease-out}
+.pt-late .pt-car,.pt-late .pt-lid,.pt-late .pt-stop{animation:none}
+.pt-late .pt-closed{display:none}
+.pt-host{flex:none;display:flex;align-items:center;justify-content:center;gap:12px;text-align:left;padding:4px 14px 4px 6px;background:linear-gradient(90deg,#0a0710f2,#160a12e0 80%,transparent);border-left:3px solid #c9a15a;transition:opacity .3s ease}
+.pt-show:not(.pt-ready) .pt-host{opacity:0}
+.pt-host strong{display:block;margin-top:3px;color:#fff6df;font:900 clamp(17px,min(5vw,3.2vh),32px)/1.15 system-ui;letter-spacing:-.03em;white-space:nowrap}
+.pt-portrait{position:relative;width:clamp(48px,7vh,68px);aspect-ratio:1;isolation:isolate;overflow:hidden;border:1px solid #a88d62;border-radius:6px}
 .pt-portrait>img,.pt-portrait>canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .pt-portrait.with-signature>img{visibility:hidden}
 .pt-portrait>canvas{z-index:2}
@@ -35,27 +50,29 @@
 .pt-portrait .sp-relief canvas{display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;border:0}
 .pt-portrait .sp-relief canvas.sp-figure{inset:-16.667%;width:133.333%;height:133.333%;transform-origin:50% 65%}
 .pt-portrait .sp-relief canvas.sp-plate{transform-origin:50% 82%}
-.pt-rack{display:grid;flex:none;width:min(98%,1080px,155vh);grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(6px,1vw,14px);perspective:960px;transition:opacity .28s ease}
+/* Slim tape tray. The result buttons take the tray's place without moving anything. */
+.pt-tray{flex:none;display:grid;place-items:center;width:100%}
+.pt-tray>*{grid-area:1/1}
+.pt-rack{display:grid;width:min(94%,860px,118vh);grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(6px,.9vw,12px);perspective:960px;transition:opacity .28s ease}
 .pt-show:not(.pt-ready) .pt-rack{opacity:0;pointer-events:none}
-.pt-show button.pt-tape{display:grid;position:relative;width:100%;min-width:0;min-height:44px;aspect-ratio:1.56;padding:6% 7% 2%;align-items:center;grid-template-rows:33% 39% 28%;background:radial-gradient(circle at 4% 7%,#ccc 0 1%,transparent 1.5%),radial-gradient(circle at 96% 7%,#ccc 0 1%,transparent 1.5%),linear-gradient(#403947,#151622 44%,#201e2a 90%,#0b0912);border:1px solid #918795;border-radius:5%;box-shadow:0 4px #05040a,0 5px #54505a,0 10px 12px #0008;container-type:inline-size;transition:transform .2s,opacity .2s}
-.pt-tape .pt-paper{display:grid;align-items:center;height:100%;color:#231320;background:var(--paper,#f2e5c8);border-radius:4px 4px 0 0;font:900 10cqi/1 system-ui;border-bottom:.32em solid #ce2347;text-transform:uppercase;white-space:nowrap}
-.pt-tape .pt-hole{display:flex;height:100%;align-items:center;justify-content:space-evenly;background:linear-gradient(#a21530 0 28%,#e4542c 28% 53%,#f3aa34 53% 73%,#f6e6be 73%);border-radius:0 0 4px 4px}
-.pt-tape i{width:20%;aspect-ratio:1;background:radial-gradient(closest-side,black 35%,transparent 38% 60%,#0c0913 61%),repeating-conic-gradient(white 0 20deg,#3f374a 21deg 60deg);border-radius:50%}
+.pt-rack.pt-gone{visibility:hidden}
+.pt-show button.pt-tape{display:grid;position:relative;width:100%;min-width:0;min-height:44px;aspect-ratio:1.56;padding:6% 7% 2%;align-items:center;grid-template-rows:33% 39% 28%;background:radial-gradient(circle at 4% 7%,#ccc 0 1%,transparent 1.5%),radial-gradient(circle at 96% 7%,#ccc 0 1%,transparent 1.5%),linear-gradient(#3b3238,#17131a 44%,#211b22 90%,#0b080d);border:1px solid #8f8791;border-radius:5%;box-shadow:0 3px #050408,0 4px #4f4a52,0 8px 10px #0008;container-type:inline-size;transition:transform .2s,opacity .2s}
+.pt-tape .pt-paper{display:grid;align-items:center;height:100%;color:#231018;background:var(--paper,#efe2c6);border-radius:4px 4px 0 0;font:900 10cqi/1 system-ui;border-bottom:.32em solid #8f1d33;text-transform:uppercase;white-space:nowrap}
+.pt-tape .pt-hole{display:flex;height:100%;align-items:center;justify-content:space-evenly;background:linear-gradient(#6f1226 0 28%,#a8322f 28% 53%,#d9a441 53% 73%,#f1e3bf 73%);border-radius:0 0 4px 4px}
+.pt-tape i{width:20%;aspect-ratio:1;background:radial-gradient(closest-side,black 35%,transparent 38% 60%,#0c0913 61%),repeating-conic-gradient(white 0 20deg,#3f3a44 21deg 60deg);border-radius:50%}
 .pt-tape b{width:37%;height:57%;background:linear-gradient(90deg,#09070e 25%,#aaa7a7 26% 68%,#09070e 69%);border:2px solid #1c1b25;border-radius:12%}
 .pt-tape small{font:800 7.6cqi/1 monospace;color:#e4d7b8;text-align:center;letter-spacing:.14em}
 .pt-show .pt-tape.pt-up{animation:pt-turn .32s ease-out both;outline:2px solid var(--paper)}
 .pt-show .pt-out{opacity:.34;transform:translateY(6px)}
-.pt-result{display:flex;align-items:center;justify-content:center;gap:10px;min-height:clamp(60px,12.5vh,124px)}
-.pt-result button.pt-back{color:#26130a;background:linear-gradient(#ffe29c,#e8a257);border-color:#ffedbe;box-shadow:0 3px #975433}
-@media(max-width:750px) and (min-height:501px){.pt-rack{width:min(100%,52vh,456px);grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px}.pt-scene{max-height:67vw}.pt-car{width:109%;flex:none}.pt-result{min-height:clamp(100px,22vh,197px)}.pt-host{gap:9px}.pt-host span{letter-spacing:.09em}.pt-host strong{font-size:clamp(16px,4.8vw,25px)}.pt-sky{bottom:calc(45% - 2px);height:30vh}.pt-street{top:55%}.pt-header{width:93%}}
-@media(max-height:500px){.pt-content{inset:5px 2.5% 12px;gap:4px}.pt-header{position:absolute;top:0;z-index:2}.pt-portrait{width:40px}.pt-host{padding:0 7px}.pt-host span{display:none}.pt-rack{width:min(99%,152vh);gap:5px}.pt-show button.pt-tape{min-width:0}.pt-score small{font-size:9px}.pt-score b{font-size:18px}.pt-result{min-height:52px}}
+.pt-result{display:flex;align-items:center;justify-content:center;gap:10px}
+.pt-result button.pt-back{color:#26130a;background:linear-gradient(#f6dc9a,#d9a252);border-color:#f6e5b8;box-shadow:0 3px #7a4a2a}
+@media(max-width:750px) and (min-height:501px){.pt-dusk{background:linear-gradient(#0a0710b3 0,#0a071033 calc(var(--pt-top) + 10cqh),#0a071000 calc(var(--pt-top) + 30cqh),#0a071000 calc(var(--pt-top) + 58cqh),#0a071059 calc(var(--pt-top) + 76cqh),#0a0710b8 calc(var(--pt-top) + 90cqh),#0a0710f2 calc(var(--pt-top) + 100cqh),#0a0710 calc(var(--pt-top) + 108cqh)),var(--pt-dusk) 50% calc(var(--pt-top) + 60cqh - 54.7vh)/auto 100vh no-repeat #0a0710}.pt-rack{width:min(94%,360px,46vh);grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 8px}.pt-host{gap:9px}.pt-host span{letter-spacing:.09em}.pt-host strong{font-size:clamp(16px,4.8vw,24px)}}
+@media(max-height:500px){.pt-show{--pt-top:5px}.pt-content{padding-bottom:8px;gap:4px}.pt-portrait{width:38px}.pt-host{padding:0 7px}.pt-host span{display:none}.pt-rack{width:min(96%,118vh);gap:5px}.pt-score small{font-size:9px}.pt-score b{font-size:18px}}
 @keyframes pt-roll{0%{opacity:0;transform:translate(-58%,-13%) scale(.35) rotate(-6deg)}60%{opacity:1;transform:translate(1%,1%) scale(1.035) rotate(1deg)}79%{transform:translateY(2%) scale(1,.95)}93%{transform:translateY(-1%) scale(.995,1.02)}100%{transform:none}}
 @keyframes pt-unlatch{0%{transform:scaleY(1);opacity:1;visibility:visible}99%{transform:scaleY(0);opacity:1;visibility:visible}100%{transform:scaleY(0);opacity:0;visibility:hidden}}
 @keyframes pt-hinge{0%{transform:scaleY(0)}62%{transform:scaleY(1.07)}84%{transform:scaleY(.97)}100%{transform:none}}
-@keyframes pt-blink{0%{opacity:1}60%{opacity:.2}}
 @keyframes pt-brakes{0%{opacity:.22}45%{opacity:1}100%{opacity:.7}}
-@keyframes pt-kick{0%{transform:scale(1.1)}34%,100%{transform:scale(1)}}
-@keyframes pt-hit{from{transform:scale(1.32)}to{transform:none}}
+@keyframes pt-hit{0%{transform:scale(1.34)}55%{transform:scale(.94)}100%{transform:none}}
 @keyframes pt-bounce{from{transform:translateY(-1.7%)}to{transform:none}}
 @keyframes pt-turn{from{transform:rotateX(-84deg)}to{transform:rotateX(0) translateY(-4%)}}
 .pt-still *{animation:none!important;transition:none!important}

@@ -264,3 +264,9 @@
 - [x] Apply the supplied trunk scene source (three files) and add the gated 713 Pop the Trunk preview button with the supplied board, scored normally as one 300 XP bonus.
 - [x] Open the same scene once in the real game on a confirmed 713 bonus, after the win shows and before Screw Time, with spins blocked and win music ducked.
 - [x] Verify with the preview buttons only on desktop, phone and reduced motion; 263 Legends tests pass. The real game path awaits a real 713 bonus; sound awaits owner listening. No real spins or publication.
+
+# 713 Southside 3D draft
+
+- [x] Rebuild 713 Pop the Trunk around the supplied 3D car and dusk backdrop, with cue sounds, an intro bar, speaker kicks tied to bass hits, tappable subs and a flat fallback.
+- [x] Apply the supplied final-fit diff, tie the subs hit area to the stage sink, place the portrait horizon by stage height, and make the latch sound mechanical. Checked with the 713 preview button only; sound and full-speed motion await owner review.
+- [ ] 713 soundtrack: play the existing Today Was a Great Day Slowed & Chopped preview from the trunk drop, drive the cones from its real low end, add a Now Playing credit, drop the synthesized intro bar and loops, and stop the scroll shift on tape clicks.

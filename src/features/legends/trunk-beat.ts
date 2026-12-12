@@ -36,9 +36,17 @@ const TAPES: Tape[] = [
   },
 ];
 export const trunkBeatQuarter = (track: number) => (TAPES[track] ?? TAPES[0]).quarter;
+const LEAD = .04;
+/** When each bass note of the tape's loop lands, in seconds after playTrunkBeat is called, with its strength.
+ *  The speakers are kicked from this same list, so they move only on real bass hits. */
+export function trunkBeatHits(track: number) {
+  const tape = TAPES[track] ?? TAPES[0], step = tape.quarter / 4, kicks = new Set(tape.kick);
+  const steps = [...new Set([...tape.kick, ...Object.keys(tape.bass).map(Number)])].sort((x, y) => x - y);
+  return steps.map(i => ({ delay: LEAD + i * step + (i % 2 ? tape.swing * step : 0), power: kicks.has(i) && i in tape.bass ? 1.1 : .85 }));
+}
 
 const noises = new WeakMap<BaseAudioContext, AudioBuffer>();
-function noise(ctx: BaseAudioContext) {
+export function noise(ctx: BaseAudioContext) {
   let buffer = noises.get(ctx);
   if (!buffer) {
     buffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -52,7 +60,7 @@ function noise(ctx: BaseAudioContext) {
 
 /** Schedules one loop of the tape's beat. Returns its length and a stop that silences and disconnects it. */
 export function playTrunkBeat(ctx: BaseAudioContext, track: number, out: AudioNode = ctx.destination) {
-  const tape = TAPES[track] ?? TAPES[0], step = tape.quarter / 4, t0 = ctx.currentTime + .04;
+  const tape = TAPES[track] ?? TAPES[0], step = tape.quarter / 4, t0 = ctx.currentTime + LEAD;
   const at = (i: number) => t0 + i * step + (i % 2 ? tape.swing * step : 0);
   const hz = (base: number, semis: number) => base * 2 ** (semis / 12);
   const live = new Set<AudioScheduledSourceNode>(), nodes: AudioNode[] = [];
