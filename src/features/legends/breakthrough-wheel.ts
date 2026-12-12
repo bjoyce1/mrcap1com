@@ -25,6 +25,17 @@ export function openWheel(root:HTMLElement,board:HTMLElement,options:Options){
   const console=document.createElement('div');console.className='bw-console';console.dataset.phase='reaction';
   console.innerHTML='<h3 class="bw-title"><span class="bw-kicker">SPC LEGENDS · DEMONSTRATION</span>BREAKTHROUGH BONUS</h3><div class="bw-rim"><div class="bw-disc">'+wheelArt()+'</div><span class="bw-pointer"><svg viewBox="0 0 40 70"><path d="M5 5 Q20 -1 35 5 L32 28 L20 65 L8 28 Z" fill="#d5b274" stroke="#332230" stroke-width="2"/><path d="M10 8 L30 8 L27 27 L20 48 L13 27 Z" fill="#f0e9ee"/><circle cx="20" cy="15" r="5" fill="#56355a"/></svg></span><button class="bw-hub" type="button" aria-label="Spin demonstration wheel"></button></div><div class="bw-caption"><span class="bw-message" role="status" aria-live="polite">Pressure building beneath the records...</span><div class="bw-actions"><button type="button" class="bw-spin" disabled>SPIN</button><button type="button" class="bw-skip">Skip wheel</button></div><small class="bw-note">Demo prizes only. Account XP and spins stay unchanged.</small></div>';
   node.append(hole,veil,console,cracks,shards);board.append(node);board.classList.add('bw-wheel-open');root.classList.add('bw-active');
+  // The wheel owns input. Every part of the cabinet beside the board's own branch is made inert (the regular spin
+  // button, HUD and links cannot be focused, clicked or reached by a hotkey) and that branch is raised, so the wheel
+  // and its shadow paint above the game controls wherever the page is scrolled. The preview panel keeps its Stop.
+  const lifted:HTMLElement[]=[],locked:HTMLElement[]=[];
+  for(let el:HTMLElement|null=board;el&&el!==root;el=el.parentElement){
+    el.classList.add('bw-lift');lifted.push(el);
+    for(const other of Array.from(el.parentElement?.children??[])){
+      if(other===el||!(other instanceof HTMLElement)||other.inert||other.classList.contains('lg-try-moves'))continue;
+      other.inert=true;locked.push(other);
+    }
+  }
   const disc=console.querySelector<HTMLElement>('.bw-disc')!,rim=console.querySelector<HTMLElement>('.bw-rim')!,message=console.querySelector<HTMLElement>('.bw-message')!;
   const spin=console.querySelector<HTMLButtonElement>('.bw-spin')!,hub=console.querySelector<HTMLButtonElement>('.bw-hub')!,skip=console.querySelector<HTMLButtonElement>('.bw-skip')!,pointer=console.querySelector<HTMLElement>('.bw-pointer')!;
   hub.disabled=true;
@@ -38,9 +49,9 @@ export function openWheel(root:HTMLElement,board:HTMLElement,options:Options){
       if(root.contains(el))break;
       if(['fixed','sticky'].includes(getComputedStyle(el).position)){const r=el.getBoundingClientRect();if(y===1)top=Math.max(top,r.bottom+10);else bottom=Math.min(bottom,r.top-10);break;}
     }
-    const size=Math.max(150,Math.min(b.width*.97,400,(bottom-top-165)));
+    const size=Math.max(150,Math.min(b.width*.97,400,(bottom-top-185)));
     console.style.setProperty('--bw-size',size+'px');
-    const height=console.getBoundingClientRect().height||size+165;
+    const height=console.getBoundingClientRect().height||size+185;
     const centre=Math.max(top+height/2,Math.min(bottom-height/2,b.top+b.height/2));
     console.style.top=(centre-b.top)+'px';
   }
@@ -49,6 +60,7 @@ export function openWheel(root:HTMLElement,board:HTMLElement,options:Options){
     animations.forEach(a=>a.cancel());reactions?.destroy();
     for(const [tile,visibility] of original)tile.style.visibility=visibility;
     board.classList.remove('bw-wheel-open');root.classList.remove('bw-active');node.remove();
+    lifted.forEach(el=>el.classList.remove('bw-lift'));locked.forEach(el=>{el.inert=false;});
     window.removeEventListener('resize',measure);window.removeEventListener('scroll',measure);document.removeEventListener('keydown',key,true);document.removeEventListener('visibilitychange',visibility);
     if(focus?.isConnected)focus.focus({preventScroll:true});if(notify)onDone();
   }
@@ -115,7 +127,7 @@ export function openWheel(root:HTMLElement,board:HTMLElement,options:Options){
   function key(e:KeyboardEvent){
     if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(phase==='spinning')resultNow();else close();}
     // Prevent document-level spin shortcuts behind this scene, without swallowing keyboard clicks on its buttons.
-    if((e.key===' '||e.key==='Enter')&&!node.contains(e.target as Node)){e.preventDefault();e.stopImmediatePropagation();}
+    if((e.key===' '||e.key==='Enter')&&!node.contains(e.target as Node)&&!(e.target as Element|null)?.closest?.('.lg-try-moves')){e.preventDefault();e.stopImmediatePropagation();}
   }
   function visibility(){previous=0;for(const a of animations){if(a.playState==='finished')continue;if(document.hidden)a.pause();else a.play();}}
   let touch:{x:number;y:number}|null=null;

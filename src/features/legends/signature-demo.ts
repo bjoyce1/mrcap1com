@@ -38,7 +38,7 @@ export function mountMoveDemo(root: HTMLElement) {
   const screwSpin = pick<HTMLButtonElement>('screw-spin'), trunkButton = pick<HTMLButtonElement>('trunk'), vinylButton = pick<HTMLButtonElement>('vinyl'), wheelButton = pick<HTMLButtonElement>('wheel');
   const wheelClaims = new WheelClaims();
   const artistSelect = pick<HTMLSelectElement>('artist'), kindSelect = pick<HTMLSelectElement>('kind');
-  const idle = () => { button.textContent = 'Test all 12'; winButton.textContent = 'Play winning spin'; screwButton.textContent = 'Test DJ Screw'; screwSpin.textContent = 'DJ Screw spin'; trunkButton.textContent = '713 Pop the Trunk'; vinylButton.textContent = 'Texas Vinyl'; wheelButton.textContent = 'Test Wheel'; status.textContent = ''; };
+  const idle = () => { button.textContent = 'Test all 12'; winButton.textContent = 'Play winning spin'; screwButton.textContent = 'Test DJ Screw'; screwSpin.textContent = 'DJ Screw spin'; trunkButton.textContent = '713 Pop the Trunk'; vinylButton.textContent = 'Texas Vinyl'; wheelButton.textContent = 'Test Wheel'; status.textContent = ''; live = undefined; chip.hidden = true; };
   // A real spin or its celebration always comes first; a preview never starts over one.
   const gameBusy = () => root.classList.contains('lg-spinning') || !!board.querySelector('.hit-pop') || !!root.querySelector('.bigwin.is-open') || !!document.querySelector('.sd-cinema') || trunkOpen() || root.classList.contains('bw-reserved') || root.classList.contains('bw-active');
   // The turntable's song follows the game's own win music switch.
@@ -55,20 +55,29 @@ export function mountMoveDemo(root: HTMLElement) {
     }
     return 0;
   };
-  // Bring the preview bar, its status and the reels into view together, below the site header. On a short screen the
-  // controls and the winning middle row come first.
-  // With a control to keep reachable (Texas Vinyl), a short screen puts the whole board on the bottom edge instead, so
-  // the crew, all three rows and that control stay between the bars.
-  function frame(keep?:HTMLElement) {
+  // A small floating Stop, shown only while a preview runs and its own Stop button is off screen or under a bar.
+  const chip = document.createElement('button');
+  chip.type = 'button'; chip.className = 'lg-try-stop'; chip.textContent = 'Stop preview'; chip.hidden = true;
+  root.append(chip);
+  let live: HTMLElement | undefined;
+  const placeChip = () => {
+    if (!cancel || !live) { chip.hidden = true; return; }
+    const top = covered(1,'top'), bottom = innerHeight-covered(innerHeight-2,'bottom'), r = live.getBoundingClientRect();
+    chip.style.top = (top+8)+'px';
+    chip.hidden = r.top >= top && r.bottom <= bottom;
+  };
+  // Bring the preview into view once, when it starts, between the bars measured on this screen. When the panel, its
+  // status, the crew and the reels all fit, they are centred together. When they do not (phones, short windows), the
+  // whole board sits just above the bottom bar with the crew over it, and the floating Stop stands in for the panel's
+  // own. Nothing scrolls again after that, so a player who scrolls by hand is left alone.
+  function frame(keep:HTMLElement) {
+    live = keep;
     const gap = 12, top = covered(1,'top')+gap, bottom = innerHeight-covered(innerHeight-2,'bottom')-gap;
     const from = bar.getBoundingClientRect().top, reels = board.getBoundingClientRect();
-    const rowEnd = reels.top+reels.height*2/3;
-    const room = bottom-top;
-    const move = reels.bottom-from <= room ? from-(top+(room-(reels.bottom-from))/2)
-      : keep && reels.bottom-keep.getBoundingClientRect().top <= room ? reels.bottom-bottom
-      : rowEnd-from <= room ? from-top
-      : rowEnd-bottom;
+    const room = bottom-top, span = reels.bottom-from;
+    const move = span <= room ? from-(top+(room-span)/2) : reels.bottom-bottom;
     if (Math.abs(move) >= 2) window.scrollBy({top:move,behavior:reduced()?'instant':'smooth'});
+    placeChip();
   }
   const music = ['mic','mixer','headphones','tape','vinyl','speakers'];
   const group = (start:number) => ARTISTS.slice(start,start+6).map((artist,i)=>[music[i],artist.id,music[(i+3)%6]]);
@@ -102,7 +111,7 @@ export function mountMoveDemo(root: HTMLElement) {
       cancel = undefined; idle();
     };
     button.textContent = 'Stop demo';
-    frame();
+    frame(button);
     const run = async (start:number) => {
       if (finished) return;
       const target = group(start), artists = target.map(col=>col[1]);
@@ -168,7 +177,7 @@ export function mountMoveDemo(root: HTMLElement) {
     };
     winButton.textContent = 'Stop';if(dj)screwSpin.textContent='Stop DJ Screw spin';if(trunk)trunkButton.textContent='Stop 713 trunk';if(vinyl)vinylButton.textContent='Stop Texas Vinyl';if(wheel)wheelButton.textContent='Stop Wheel';
     status.textContent = name+' · '+label+' · Spinning';
-    frame(wheel ? wheelButton : vinyl ? vinylButton : undefined);
+    frame(wheel ? wheelButton : vinyl ? vinylButton : trunk ? trunkButton : dj ? screwSpin : winButton);
     const run = async () => {
       if (!reduced()) preloadLayers(trunk ? ['mr-cap'] : fixed ? [] : [artist]);
       if (trunk) preloadTrunk(); // the 3D car and backdrop load while the reels spin
@@ -263,9 +272,11 @@ export function mountMoveDemo(root: HTMLElement) {
   musicButton?.addEventListener('click',onMusicSwitch);
   spin.addEventListener('click',blockSpin,true);
   document.addEventListener('keydown',onKey);
+  chip.addEventListener('click',halt);
+  addEventListener('scroll',placeChip,{passive:true});addEventListener('resize',placeChip);
   return () => {
     halt();button.removeEventListener('click',begin);screwButton.removeEventListener('click',playScrew);winButton.removeEventListener('click',selectedWin);screwSpin.removeEventListener('click',djWin);trunkButton.removeEventListener('click',trunkWin);vinylButton.removeEventListener('click',vinylWin);wheelButton.removeEventListener('click',wheelWin);spin.removeEventListener('click',blockSpin,true);
     musicButton?.removeEventListener('click',onMusicSwitch);
-    document.removeEventListener('keydown',onKey);bar.remove();
+    document.removeEventListener('keydown',onKey);removeEventListener('scroll',placeChip);removeEventListener('resize',placeChip);chip.remove();bar.remove();
   };
 }

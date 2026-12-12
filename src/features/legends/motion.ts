@@ -12,6 +12,7 @@ import rapperKPortrait from '@/assets/legends/rapper-k-portrait.webp.asset.json'
 import psk13Portrait from '@/assets/legends/psk-13-portrait.webp.asset.json';
 import komodoDbxPortrait from '@/assets/legends/komodo-dbx-portrait.webp.asset.json';
 import { VINYL_ART } from './vinyl-art';
+import { TILE_THUMBS } from './tile-thumbs';
 import { prepareVinylSpin, preloadVinylSpin, type VinylSpin } from './vinyl-spin';
 // Symbols whose approved artwork was replaced: every card, reel strip, book entry and preview reads the same hosted image.
 const PORTRAITS:Record<string,string>={'k-rino':kRinoPortrait.url,'murder-one':murderOnePortrait.url,'rapper-k':rapperKPortrait.url,'psk-13':psk13Portrait.url,'komodo-dbx':komodoDbxPortrait.url,vinyl:VINYL_ART.rest};
@@ -94,6 +95,8 @@ export function showsBoard(container:Element,board:string[][]){
   }
   return true;
 }
+/** The tiny first-paint copy of a symbol's current tile art, or '' when none was made from that exact artwork. */
+export function tileUnderlay(id:string){const thumb=TILE_THUMBS[id];return thumb&&thumb[0]===symbolUrl(id)?thumb[1]:'';}
 /** Reel motor: GPU-accelerated symbol strips. Resolves only after the six staggered reels settle. */
 export function makeTile(id,{mini=false,filler=false}={}){
   const sym=ALL_SYMBOL_MAP[id]??SYMBOL_MAP[id];
@@ -101,6 +104,15 @@ export function makeTile(id,{mini=false,filler=false}={}){
   if(filler)root.setAttribute('aria-hidden','true');else{root.setAttribute('role','img');root.setAttribute('aria-label',sym?.name||id);}
   const image=document.createElement('img');image.src=symbolUrl(id);image.alt='';image.loading=mini?'lazy':'eager';image.decoding=mini?'async':'sync';image.draggable=false;
   root.style.setProperty('--sym',sym?.color||'#ffd27a');
+  // Until the sharp picture can paint, the tile shows a tiny bundled copy of that same artwork behind it: never an
+  // empty frame and never another symbol. It is taken away once the sharp picture is decoded, and skipped when the
+  // art is already ready or the tiny copy was made from older artwork.
+  const thumb=tileUnderlay(id);
+  if(thumb&&!artReady.has(image.src)&&!artReady.has(symbolUrl(id))){
+    root.style.backgroundImage=`url("${thumb}")`;root.style.backgroundSize='cover';root.style.backgroundPosition='center';
+    const clear=()=>{artReady.add(symbolUrl(id));root.style.removeProperty('background-image');root.style.removeProperty('background-size');root.style.removeProperty('background-position');};
+    image.addEventListener('load',()=>{if(image.decode)image.decode().then(clear,clear);else clear();},{once:true});
+  }
   root.appendChild(image);return root;
 }
 /** The win pop's frame for a Legend: same size, name and colour as his tile. His signature canvas is drawn inside from

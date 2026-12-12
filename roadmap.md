@@ -1,5 +1,6 @@
 # Legends draft: caricature trio and hero skyline
 
+- [x] Legends draft QA pass: phone framing shared by every preview spin with a floating Stop, same-symbol first-paint underlays for every tile, and the wheel raised above inert game controls at any scroll position. Draft only.
 - [x] Breakthrough Wheel: Test Wheel preview and the confirmed-result hook share one rule (four real records on one winning line) and one scene, with per-portrait scared faces and demo-only prizes. Test Wheel played on desktop and phone sizes; the confirmed-result hook is covered by rule tests only, since no live or guest spin was used. Draft only, not merged or published.
 
 - [x] Caricature trio (Rapper K, PSK-13, Komodo DBX): artwork, layers, rigs and crew sizing wired; Test all 12 and Play winning spin checked on desktop and phone; 331 game, showcase and SEO tests pass.

@@ -35,3 +35,10 @@
 /* Once the rim is through, the cabinet around it falls into shadow so the wheel and its controls read alone. */
 .legends-world .bw-veil{position:absolute;inset:-1400px -600px;z-index:2;opacity:0;transition:opacity .5s ease .25s;pointer-events:auto;background:radial-gradient(ellipse 60% 34% at 50% 50%,#0a0512f2,#0a0512e0 60%,#07030dd6)}
 .legends-world .bw-reduced .bw-veil{transition:opacity .25s}
+/* While the wheel owns input its branch of the cabinet sits above the game controls, which are inert underneath. */
+.legends-world.bw-active .bw-lift.bw-lift{z-index:30}
+.legends-world.bw-active :not(.reel-board).bw-lift{position:relative}
+.legends-world.bw-active .lg-try-stop{display:none}
+/* The title carries its own plate, so it never mixes with the reel numbers behind it. */
+.legends-world .bw-title{width:max-content;max-width:100%;margin-left:auto;margin-right:auto;padding:7px 14px 6px;border-radius:12px;background:#120a1dec;box-shadow:0 5px 16px #0009}
+@media(max-width:520px){.legends-world .bw-title{font-size:20px;padding:6px 10px 5px;white-space:nowrap}}
