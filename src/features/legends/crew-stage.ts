@@ -10,7 +10,7 @@ type ArtistSlot = {
   id:string; stop:()=>void; effect?:Animation;
 };
 type Act = {start:()=>number; land:(key:number,i:number)=>void; finish:(key:number)=>void;
-  show:(wins:readonly CrewWin[])=>void; reset:()=>void; demo:(ids:readonly string[]|null)=>void};
+  show:(wins:readonly CrewWin[])=>void; reset:()=>void; demo:(ids:readonly string[]|null)=>void; hold:()=>()=>void};
 const stages = new WeakMap<Element,Act>();
 function find(node:Element){
   const el=node.closest('.legends-world');
@@ -27,6 +27,8 @@ export function beginCrew(node:Element) {
 }
 export const cheerCrew=(node:Element,wins:readonly CrewWin[])=>find(node)?.show(wins);
 export const resetCrew=(node:Element)=>find(node)?.reset();
+// Freeze the current visible cast for the wheel reaction, never replace it with a result-derived cast.
+export const holdCrew=(node:Element)=>find(node)?.hold()??(()=>{});
 // Preview only: the "Test all 12" demo names the six Legends it has configured, in reel order, so each one
 // stands over their own reel. null returns the stage to its ordinary rotating casts. Never fed a real result.
 export const setCrewDemoLineup=(node:Element,ids:readonly string[]|null)=>find(node)?.demo(ids);
@@ -35,10 +37,10 @@ export function mountCrew(root:HTMLElement){
   const host=root.querySelector<HTMLElement>('.lg-crew');
   if(!host)return ()=>{};
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  let visible=true,disposed=false,serial=0,spinning=false,group=0;
+  let visible=true,disposed=false,serial=0,spinning=false,group=0,held=false;
   let rest=0,rotation=0,solo=0,feature=0;
   let lineup:readonly string[]|null=null;
-  const canMove=()=>visible&&!document.hidden&&!motion.matches&&!root.classList.contains('reduce-motion')&&!disposed;
+  const canMove=()=>!held&&visible&&!document.hidden&&!motion.matches&&!root.classList.contains('reduce-motion')&&!disposed;
   const pictures=new Map<string,HTMLImageElement>();
   const names=new Map<string,string>(ARTISTS.map(a=>[a.id,a.name]));
   const add=(parent:HTMLElement,cls:string)=>{
@@ -172,6 +174,7 @@ export function mountCrew(root:HTMLElement){
     },4700);
   }
   const act:Act={
+    hold(){held=true;clearTimeout(rotation);clean();return ()=>{held=false;if(!disposed)idle();};},
     start(){
       if(disposed)return -1;
       clearTimeout(rotation);clean();assemble(group);spinning=true;

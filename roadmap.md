@@ -1,5 +1,7 @@
 # Legends draft: caricature trio and hero skyline
 
+- [x] Breakthrough Wheel: Test Wheel preview and the confirmed-result hook share one rule (four real records on one winning line) and one scene, with per-portrait scared faces and demo-only prizes. Test Wheel played on desktop and phone sizes; the confirmed-result hook is covered by rule tests only, since no live or guest spin was used. Draft only, not merged or published.
+
 - [x] Caricature trio (Rapper K, PSK-13, Komodo DBX): artwork, layers, rigs and crew sizing wired; Test all 12 and Play winning spin checked on desktop and phone; 331 game, showcase and SEO tests pass.
 - [x] Hero skyline: one continuous Houston cityscape behind the SPC Legends title, without the central darkness, logo shadow or hard beam panels; checked at 2067, 1280 and 390 wide. Draft only, not merged or published.
 - [x] Texas Vinyl: South Park Coalition logo on the record's silver center everywhere the symbol shows, and the gold disc turns on winning hits only, with a Texas Vinyl preview control. Checked on desktop and phone sizes. Draft only, not merged or published.

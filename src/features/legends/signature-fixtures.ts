@@ -40,3 +40,13 @@ export function vinylPreviewOutcome() {
   const board = [['mic','vinyl','tape'],['mixer','vinyl','headphones'],['headphones','vinyl','speakers'],['tape','vinyl','mic'],['speakers','houston','mixer'],['vinyl','south-park','headphones']];
   return { board, ...evaluateBoard(board) };
 }
+
+/** Same four-record win, with all twelve supplied Legends visible around it for the wheel reaction. */
+export function wheelPreviewOutcome() {
+  const board = [
+    ['cl-che','vinyl','dope-e'],['ganxsta-nip','vinyl','k-rino'],
+    ['k-water','vinyl','klondike-kat'],['komodo-dbx','vinyl','mr-cap'],
+    ['murder-one','houston','point-blank'],['psk-13','south-park','rapper-k'],
+  ];
+  return {board,...evaluateBoard(board)};
+}

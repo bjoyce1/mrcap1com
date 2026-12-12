@@ -1,0 +1,37 @@
+/* All geometry is temporary and lives inside the settled reel board. No idle or live layout changes. */
+.legends-world .bw-reacting>img,.legends-world .bw-reacting>.crew-joints{visibility:hidden!important}
+.legends-world .bw-face{position:absolute;inset:0;width:100%;height:100%;max-width:none;z-index:5;pointer-events:none}
+.legends-world .bw-stage{position:absolute;inset:0;z-index:26;perspective:900px;pointer-events:none;isolation:isolate}
+.legends-world .bw-fragments{position:absolute;inset:-170px -8px;overflow:hidden;pointer-events:none;z-index:4;perspective:750px}
+.legends-world .bw-shard{position:absolute;display:block;background-size:100% 100%;transform-origin:50% 50%;backface-visibility:visible;will-change:transform,opacity;box-shadow:inset 0 0 0 1px #e6bf78}
+.legends-world .bw-cracks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;opacity:0}
+.legends-world .bw-hole{position:absolute;inset:0;clip-path:polygon(5% 22%,19% 12%,31% 21%,43% 5%,59% 15%,73% 10%,87% 22%,98% 43%,92% 61%,98% 80%,76% 93%,60% 83%,45% 99%,29% 90%,16% 95%,2% 76%,8% 53%,1% 39%);background:radial-gradient(ellipse,#020105 40%,#0a040f 76%,#533d36 83%,#191020 88%);opacity:0;box-shadow:inset 0 10px 24px #000;z-index:1}
+.legends-world .bw-console{position:absolute;left:50%;top:50%;width:var(--bw-size,360px);transform:translate(-50%,-50%);pointer-events:auto;z-index:3;text-align:center;color:#fff4db;font-family:system-ui,sans-serif;opacity:0;touch-action:pan-y}
+.legends-world .bw-title{margin:0 0 8px;line-height:1.04;font:400 clamp(22px,4vw,36px)/1.04 var(--lg-display);letter-spacing:.04em;text-shadow:0 2px 6px #000}
+.legends-world .bw-kicker{display:block;color:#ffdf9a;font-size:10px;font-weight:800;letter-spacing:.17em;margin-bottom:5px;text-shadow:0 2px 5px #000}
+.legends-world .bw-rim{position:relative;width:100%;aspect-ratio:1;transform-style:preserve-3d;filter:drop-shadow(0 14px 12px #000b)}
+.legends-world .bw-disc{width:100%;height:100%;will-change:transform;transform-origin:50% 50%}
+.legends-world .bw-disc svg{width:100%;height:100%;display:block;overflow:visible}
+.legends-world .bw-value{fill:#fff0c7;font:bold 29px system-ui;paint-order:stroke;stroke:#29112b;stroke-width:1.3px}
+.legends-world .bw-unit{fill:#f4d8e9;font:800 12px system-ui;letter-spacing:.1em}
+.legends-world .bw-wedge.is-result>path:first-child{fill:#86457e;stroke:#ffe7a7;stroke-width:3}
+.legends-world .bw-pointer{position:absolute;z-index:3;top:-2%;left:45.5%;width:9%;height:15%;transform-origin:50% 12%;filter:drop-shadow(1px 3px 1px #000)}
+.legends-world .bw-pointer svg{width:100%;height:100%}
+.legends-world .bw-hub{position:absolute;left:35%;top:35%;width:30%;height:30%;border-radius:50%;border:0;background:transparent;cursor:pointer;color:transparent}
+.legends-world .bw-hub:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.legends-world .bw-caption{position:relative;margin:0 auto;width:max-content;max-width:100%;padding:8px 12px 10px;background:#120a1dec;border-radius:12px;box-shadow:0 5px 16px #0009}
+.legends-world .bw-message{display:block;min-height:44px;font-size:13px;font-weight:650;line-height:1.4;color:#fff0ce;max-width:320px;margin:auto}
+.legends-world .bw-actions{display:flex;justify-content:center;gap:8px;margin-top:6px}
+.legends-world .bw-actions button{min-height:44px;min-width:80px;padding:8px 17px;border-radius:7px;border:0;background:#f0d195;color:#281627;cursor:pointer;font:800 14px/1.3 system-ui}
+.legends-world .bw-actions .bw-skip{background:#37243e;color:#ffe4b6}
+.legends-world .bw-actions button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.legends-world .bw-actions button:disabled{opacity:.55;cursor:default}
+.legends-world .bw-note{display:block;font:600 10px/1.3 system-ui;color:#d4bdcf;margin-top:7px}
+.legends-world .bw-wheel-open>.reels{pointer-events:none}
+.legends-world .bw-wheel-open .payline-overlay{visibility:hidden}
+.legends-world .bw-wheel-open:has(.bw-console[data-phase=result]) .bw-title{color:#ffe3a2}
+.legends-world .bw-reduced .bw-fragments,.legends-world .bw-reduced .bw-cracks{display:none}
+@media(max-width:520px){.legends-world .bw-title{font-size:23px;margin-bottom:5px}.legends-world .bw-kicker{font-size:9px}.legends-world .bw-message{font-size:12px;min-height:35px}.legends-world .bw-caption{padding:7px 10px}.legends-world .bw-note{font-size:9px}}
+/* Once the rim is through, the cabinet around it falls into shadow so the wheel and its controls read alone. */
+.legends-world .bw-veil{position:absolute;inset:-1400px -600px;z-index:2;opacity:0;transition:opacity .5s ease .25s;pointer-events:auto;background:radial-gradient(ellipse 60% 34% at 50% 50%,#0a0512f2,#0a0512e0 60%,#07030dd6)}
+.legends-world .bw-reduced .bw-veil{transition:opacity .25s}
