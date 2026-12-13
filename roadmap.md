@@ -4,6 +4,7 @@
 
 # K-Rino Legend Sweep social promo
 
+- [ ] Replace the still gameplay shot with recorded six-reel K-Rino spin and the real Sweep animation, keeping Houston and the 15-second format. Scripted outcome stays labeled Demo spin; no balances, rewards or game changes. Render running, verification pending.
 - [x] Render the approved K-Rino Legend Sweep promo with the actual free preview and Houston song. Verified 15 seconds, 1080x1920 H264/AAC and representative frames; audio levels checked by animator. Delivered as a draft since full-speed playback and lyrics remain unreviewed. Game unchanged and unpublished.
 
 # Legends draft: caricature trio and hero skyline
