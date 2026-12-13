@@ -14,6 +14,7 @@ import komodoDbxPortrait from '@/assets/legends/komodo-dbx-portrait.webp.asset.j
 import { VINYL_ART } from './vinyl-art';
 import { TILE_THUMBS } from './tile-thumbs';
 import { prepareVinylSpin, preloadVinylSpin, type VinylSpin } from './vinyl-spin';
+import { POP_MS, POP_SCALE, RECOIL, RECOIL_MS, SPRING_MS, cameraKeyframes, contactTimes, reelKeyframes, reelPlan } from './reel-motion';
 // Symbols whose approved artwork was replaced: every card, reel strip, book entry and preview reads the same hosted image.
 const PORTRAITS:Record<string,string>={'k-rino':kRinoPortrait.url,'murder-one':murderOnePortrait.url,'rapper-k':rapperKPortrait.url,'psk-13':psk13Portrait.url,'komodo-dbx':komodoDbxPortrait.url,vinyl:VINYL_ART.rest};
 /** Set by animateReels while reels move; calling skip() lands every reel at its final stop. */
@@ -22,7 +23,7 @@ export type ReelControl={skip?:(()=>void)|null};
 export type Win={type:string;payline?:number;count?:number;symbol?:string;cells:string[];inspectionRejected?:boolean};
 /** Per reel: false, or which tease lengthens and lights it ('bonus': two 713s landed; 'sweep': one artist on every reel so far). */
 export type Tease=false|'bonus'|'sweep';
-type ReelOptions={reducedMotion?:boolean;anticipate?:(Tease|boolean)[];teaseColor?:string;control?:ReelControl;onReady?:()=>void;onStop?:(reel:number)=>void;onAnticipate?:(kind:Tease)=>void};
+type ReelOptions={reducedMotion?:boolean;anticipate?:(Tease|boolean)[];/** Confirmed winning cells ('col:row'), when the caller already has them: those tiles land with a stronger spring. */hits?:readonly string[];teaseColor?:string;control?:ReelControl;onReady?:()=>void;onStop?:(reel:number)=>void;onAnticipate?:(kind:Tease)=>void};
 export const symbolUrl=(id:string)=>PORTRAITS[id]??`/games/spc-legends/symbols/${id}.webp`;
 // Tile art that is loaded and decoded, by address. A reel strip only uses filler art from this set, and a spin waits a
 // bounded moment for its landing art, so a moving reel never shows an empty frame where a picture is still arriving.
@@ -151,7 +152,9 @@ export function renderBoard(container,board,hits=[]){
       track.getAnimations?.().forEach(a=>a.finish());
       for(let row=0;row<3;row++){
         const tile=track.children[row] as HTMLElement,key=`${col}:${row}`;
-        tile.className=`symbol-tile${matched.has(key)?' match':''}`;tile.dataset.cell=key;
+        // A landing spring in its last few milliseconds ends here too.
+        tile.getAnimations?.().forEach(a=>a.finish());tile.style.removeProperty('transform-origin');
+        tile.className=`symbol-tile${matched.has(key)?' match':''}`;tile.dataset.cell=key;tile.style.setProperty('--col',String(col));
       }
     }
     return;
@@ -162,17 +165,18 @@ export function renderBoard(container,board,hits=[]){
     const track=document.createElement('div');track.className='reel-track';
     for(let row=0;row<3;row++){
       const tile=makeTile(board[col][row]);tile.classList.toggle('match',matched.has(`${col}:${row}`));
-      tile.dataset.cell=`${col}:${row}`;track.appendChild(tile);
+      tile.dataset.cell=`${col}:${row}`;tile.style.setProperty('--col',String(col));track.appendChild(tile);
     }
     reel.append(track);container.append(reel);
   }
 }
-// Timing: reel 1 stops at BASE ms, each later reel STAGGER ms after; anticipation adds TEASE ms.
-const BASE=820,STAGGER=170,TEASE=700,MS_PER_TILE=62;
+// Timing lives in reel-motion.ts: six contacts 312.5 ms apart, one strip speed, one brake, one recoil.
 /** Spin all six reels to `target`. `control.skip()` (set while running) slams every reel to its final stop.
- * `anticipate[i]` only lengthens reel i's spin and lights it; it never changes which symbols land.
+ * `anticipate[i]` only lengthens reel i's spin and lights it; it never changes which symbols land. `hits` only makes
+ * those already confirmed cells land harder. The deck's camera bank is a transform on `container` alone: tile pitch
+ * is measured before it starts and it is gone before this resolves, so everything measured afterwards is square.
  */
-export async function animateReels(container:HTMLElement,previous:string[][],target:string[][],{reducedMotion=false,anticipate=[],teaseColor='',control={},onReady=()=>{},onStop=()=>{},onAnticipate=()=>{}}:ReelOptions={}){
+export async function animateReels(container:HTMLElement,previous:string[][],target:string[][],{reducedMotion=false,anticipate=[],hits=[],teaseColor='',control={},onReady=()=>{},onStop=()=>{},onAnticipate=()=>{}}:ReelOptions={}){
   // The crew stage reacts to reels as they land. It is handed the reel number only, never the board.
   const crew=beginCrew(container);
   if(reducedMotion){renderBoard(container,target);for(let i=0;i<6;i++){onStop(i);crew.land(i);}crew.finish();return;}
@@ -191,22 +195,25 @@ export async function animateReels(container:HTMLElement,previous:string[][],tar
   // and never hides its tile: the reel lands on the real symbol either way.
   await whenArt(target.flat());
   const known=[...new Set([...from.flat(),...target.flat()])];
-  const reels=[];let extra=0;
+  const contacts=contactTimes(anticipate),winners=new Set(hits);
+  const reels=[];
   for(let col=0;col<6;col++){
-    if(anticipate[col])extra+=TEASE;
-    const duration=BASE+col*STAGGER+extra;
+    const contact=contacts[col];
     const reel=container.children[col] as HTMLElement,track=reel.firstElementChild as HTMLElement;
     reel.className='reel-window spinning';
     track.getAnimations?.().forEach(a=>a.cancel());
     Array.from(reel.children).forEach(child=>{if(child!==track)child.remove();});
-    Array.from(track.children).forEach(tile=>{tile.className='symbol-tile';tile.removeAttribute('data-cell');});
-    // Visible sequence: before (3) → blurred fillers (enough for a steady speed) → final (3).
-    const fillers=Math.max(6,Math.round(duration/MS_PER_TILE));
-    track.append(...fillerSymbols(fillers,known).map(id=>makeTile(id,{filler:true})),...target[col].map(id=>makeTile(id)));
-    // A light streak runs down the reel while it spins (transform only, so it costs nothing per frame).
+    Array.from(track.children).forEach(tile=>{tile.className='symbol-tile';tile.removeAttribute('data-cell');(tile as HTMLElement).getAnimations?.().forEach(a=>a.cancel());});
+    // Visible sequence: before (3), whole moving tiles at the strip speed, final (3), and one more tile under the
+    // stop so the recoil never uncovers an empty edge.
+    const moving=reelPlan(contact).tiles-3;
+    track.append(...fillerSymbols(moving,known).map(id=>makeTile(id,{filler:true})),...target[col].map(id=>makeTile(id)),...fillerSymbols(1,known).map(id=>makeTile(id,{filler:true})));
+    // A light streak runs down the reel while it spins, and the window darkens in a curve where tiles enter and
+    // leave (both transform or static only, so they cost nothing per frame).
     const streak=document.createElement('span');streak.className='reel-streak';streak.setAttribute('aria-hidden','true');
-    reel.append(streak);
-    reels.push({reel,track,col,duration,fillers:track.children.length-6,stopped:false});
+    const falloff=document.createElement('span');falloff.className='reel-falloff';falloff.setAttribute('aria-hidden','true');
+    reel.append(streak,falloff);
+    reels.push({reel,track,col,contact,stopped:false});
   }
   // Wait for layout; calculate step from actual tile geometry for any responsive viewport.
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -214,32 +221,34 @@ export async function animateReels(container:HTMLElement,previous:string[][],tar
   // Height-only resizes (mobile URL bar collapsing while scrolling) leave tile sizes alone and are ignored.
   const startWidth=innerWidth,onResize=()=>{if(innerWidth!==startWidth)finishAll();};
   addEventListener('resize',onResize);
+  // Every pitch is read on the square deck, before the camera moves it.
+  const pitches=reels.map(({track})=>{const first=track.firstElementChild!,second=first.nextElementSibling!;return second.getBoundingClientRect().top-first.getBoundingClientRect().top;});
+  const deck=container.getBoundingClientRect(),world=container.closest('.legends-world');
+  world?.classList.add('reels-rolling');
+  const camera=deck.width>0&&container.animate?container.animate(cameraKeyframes(deck.width,deck.height,contacts[5]),{duration:contacts[5]}):null;
+  if(camera){running.push(camera);if(skipped)camera.finish();}
   const tasks=reels.map(async item=>{
-    const {reel,track,col,duration,fillers}=item;
-    const first=track.firstElementChild,second=first.nextElementSibling;
-    const pitch=second.getBoundingClientRect().top-first.getBoundingClientRect().top;
-    const move=(3+fillers)*pitch;
-    // Small wind-up, fast travel, slight overshoot past the stop, then spring back.
-    const animation=track.animate([
-      {transform:'translate3d(0,0,0)',offset:0,easing:'cubic-bezier(.3,0,.6,1)'},
-      {transform:`translate3d(0,${pitch*.16}px,0)`,offset:.07,easing:'cubic-bezier(.42,0,.2,1)'},
-      {transform:`translate3d(0,${-(move+pitch*.12)}px,0)`,offset:.9,easing:'cubic-bezier(.3,0,.3,1)'},
-      {transform:`translate3d(0,${-move}px,0)`,offset:1}
-    ],{duration,fill:'forwards'});
+    const {reel,track,col,contact}=item,pitch=pitches[col];
+    // Small wind-up, steady travel, one decisive brake that ends a little past the stop.
+    const animation=track.animate(reelKeyframes(pitch,contact),{duration:contact,fill:'forwards'});
     running.push(animation);if(skipped)animation.finish();
     await animation.finished.catch(()=>{});
-    // Drop the strip above the three landed tiles and release the transform in the same step: those painted tiles
-    // stay where they stopped, in one paint, and the settled reel is cheap to composite.
-    while(track.children.length>3)track.firstElementChild!.remove();
+    // Contact. Drop the strip above the three landed tiles and release the transform in the same step: those painted
+    // tiles stay where they stopped, in one paint, and the settled reel is cheap to composite.
+    while(track.children.length>4)track.firstElementChild!.remove();
+    const under=track.lastElementChild!;
     animation.cancel();
     item.stopped=true;
-    reel.classList.remove('spinning','anticipate','sweep-tease');reel.querySelector('.reel-streak')?.remove();
+    reel.classList.remove('spinning','anticipate','sweep-tease');reel.querySelectorAll('.reel-streak,.reel-falloff').forEach(node=>node.remove());
     reel.classList.add('settle');
-    // Small mechanical rebound on normal stops; skipping avoids extra movement. The last reel to land holds still, so
-    // the win marks drawn straight after it are measured on resting tiles.
+    // One physical recoil on every normal stop, the same clock as the sound, the sparks and the crew; skipping
+    // avoids extra movement.
+    let recoil:Animation|null=null;
     if(!skipped){
-      if(reels.some(r=>!r.stopped))track.animate([{transform:'translate3d(0,3px,0)'},{transform:'translate3d(0,-1px,0)'},{transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.3,1)'});
-      stopSparks(reel);
+      recoil=track.animate([{transform:`translate3d(0,${(-pitch*RECOIL).toFixed(3)}px,0)`},{transform:'translate3d(0,0,0)'}],{duration:RECOIL_MS,easing:'cubic-bezier(.22,.7,.3,1)'});
+      running.push(recoil);
+      stopSparks(reel);stopSweep(reel);
+      for(let row=0;row<3;row++)if(winners.has(`${col}:${row}`))landHit(track.children[row] as HTMLElement,row);
     }
     onStop(col);crew.land(col);
     const teasing=reels.filter(r=>!r.stopped&&anticipate[r.col]);
@@ -247,10 +256,30 @@ export async function animateReels(container:HTMLElement,previous:string[][],tar
       teasing.forEach(r=>{r.reel.classList.add('anticipate');if(anticipate[r.col]==='sweep'){r.reel.classList.add('sweep-tease');r.reel.style.setProperty('--tease',teaseColor||'#ffd27a');}});
       const kind=anticipate[teasing[0].col];onAnticipate(kind==='sweep'?'sweep':'bonus');
     }
-    setTimeout(()=>reel.classList.remove('settle'),450);
+    setTimeout(()=>reel.classList.remove('settle','landing'),520);
+    // The reel counts as landed once it is back at exactly zero, so win marks are measured on resting tiles.
+    if(recoil)await recoil.finished.catch(()=>{});
+    under.remove();
   });
   try{await Promise.all(tasks);}
-  finally{crew.finish();removeEventListener('resize',onResize);control.skip=null;container.removeAttribute('aria-busy');}
+  finally{
+    camera?.cancel();world?.classList.remove('reels-rolling');
+    crew.finish();removeEventListener('resize',onResize);control.skip=null;container.removeAttribute('aria-busy');
+  }
+}
+/** One gold reflection across a single reel as it makes contact. */
+function stopSweep(reel:HTMLElement){
+  const sweep=document.createElement('i');sweep.className='stop-sweep';sweep.setAttribute('aria-hidden','true');
+  reel.append(sweep);sweep.addEventListener('animationend',()=>sweep.remove(),{once:true});setTimeout(()=>sweep.remove(),600);
+}
+/** A confirmed winning tile's contact: a short forward spring that peaks POP_MS after it lands, with a glint and its
+ * gold edge. The outer rows grow inward so nothing is cut by the reel window. */
+function landHit(tile:HTMLElement,row:number){
+  tile.classList.add('land-hit','glint');tile.parentElement?.parentElement?.classList.add('landing');
+  tile.style.transformOrigin=row===0?'50% 0%':row===2?'50% 100%':'50% 50%';
+  const done=()=>{tile.classList.remove('land-hit');tile.style.removeProperty('transform-origin');};
+  const spring=tile.animate?.([{transform:'scale(1)',easing:'cubic-bezier(.2,.8,.3,1)'},{transform:`scale(${POP_SCALE})`,offset:POP_MS/SPRING_MS,easing:'cubic-bezier(.3,0,.25,1)'},{transform:'scale(1)'}],{duration:SPRING_MS});
+  if(spring)spring.finished.then(done,done);else done();
 }
 /** Six gold sparks kicked up from the base of a reel as it lands. */
 function stopSparks(reel:HTMLElement){

@@ -25,6 +25,7 @@ import "./screw.css";
 import "./install.css";
 import "./polish.css";
 import "./signature-game.css";
+import "./reel-deck.css";
 import LegendsInformation from "@/features/legends-marketing/Information";
 
 /**
@@ -40,8 +41,15 @@ const LegendsGame = memo(function LegendsGame() {
       const stop = mountLegendsGame(root.current);
       const stopInstall = mountInstall(root.current);
       const stopDemo = mountMoveDemo(root.current);
+      // The cabinet is glass down to the foot of the reel deck; this tells its background where the controls begin.
+      const shell = root.current.querySelector<HTMLElement>(".machine-shell"), hud = shell?.querySelector<HTMLElement>(".hud");
+      const placeDeck = () => { if (shell && hud) shell.style.setProperty("--deck-end", `${hud.offsetTop}px`); };
+      const deckWatch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(placeDeck);
+      if (shell) deckWatch?.observe(shell);
+      placeDeck();
       void applyVaultLook(root.current);
       return () => {
+        deckWatch?.disconnect();
         stopDemo?.();
         stopInstall();
         stop();

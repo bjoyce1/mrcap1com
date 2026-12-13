@@ -36,7 +36,7 @@
 .legends-world .bigwin.is-preview .bigwin-sub{color:#ffe096}
 .legends-world .reel-board.lg-try-board{position:absolute;inset:0;z-index:15;background:#10091b}
 .legends-world [data-lg=board]:has(>.lg-try-board)>:not(.lg-try-board){visibility:hidden}
-@media(max-width:520px){.legends-world .lg-try-moves :is(button,a){flex:1 1 100%;text-align:center}.legends-world .lg-try-moves p [role=status]{flex:1 1 100%;min-height:2.7em}}
+@media(max-width:520px){.legends-world .lg-try-moves{gap:6px}.legends-world .lg-try-moves :is(button,a){flex:1 1 calc(33.333% - 6px);min-height:36px;padding:5px 6px;font-size:12px;line-height:1.2;text-align:center}.legends-world .lg-try-moves div{flex:1 1 calc(50% - 6px)}.legends-world .lg-try-moves select{min-height:36px;padding:5px 8px}.legends-world .lg-try-moves p [role=status]{flex:1 1 100%;min-height:2.7em}}
 
 .legends-world .lg-try-stop{position:fixed;right:10px;z-index:60;min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid #ffd88d;background:#20172bf5;color:#ffe6ab;font:700 13px/1.3 system-ui;cursor:pointer;box-shadow:0 4px 14px #000b}
 .legends-world .lg-try-stop[hidden]{display:none}

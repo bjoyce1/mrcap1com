@@ -1,0 +1,71 @@
+/* The regular game in the promo's night: the Breakthrough Houston sky behind a glass cabinet, a physical reel deck
+   and the contact effects for every landing. Presentation only. Loaded last, so it restyles without touching the
+   rules beneath it. Nothing here blurs, and every moving part animates transform or opacity alone. */
+
+/* ---- One full-bleed Houston night, in view wherever the page is scrolled. The picture is used whole (no zoom) and
+   raised a little so the lit towers sit in the upper middle; its foot fades into the same plum. It breathes while the
+   reels roll. ---- */
+.legends-world .lw-skyline{height:100%;-webkit-mask:none;mask:none;background:#170629}
+.legends-world .lw-skyline img{top:-12%;height:100%;object-position:50% 50%;transform-origin:50% 72%;will-change:transform;transition:transform 1.6s cubic-bezier(.3,.05,.2,1)}
+.legends-world .lw-skyline:after{content:'';position:absolute;inset:auto 0 0;height:27%;pointer-events:none;background:linear-gradient(180deg,rgba(23,6,41,0),#170629 48%)}
+.legends-world.reels-rolling .lw-skyline img{transform:scale(1.045) translate3d(-.5%,.6%,0);transition-duration:.9s}
+@media(max-width:620px){.legends-world .lw-skyline{height:100%}.legends-world .lw-skyline img{object-position:37% 50%}}
+
+/* ---- Glass cabinet: the sky shows behind the crew, around the deck and between the reels. ---- */
+/* Glass down to the foot of the deck (--deck-end, measured by LegendsPage), then one steady dark surface under the
+   controls, faded in at its top edge. It is the shell's own background, so nothing overflows or can be scrolled. */
+.legends-world .machine-shell{border-color:#ffe9ad #c98f2f #8a5a14 #f0c869;background:linear-gradient(180deg,rgba(30,12,52,.24) 0,rgba(18,8,34,.32) calc(var(--deck-end,62%) - 22px),rgba(13,6,24,.86) calc(var(--deck-end,62%) + 22px),rgba(9,5,17,.94) calc(var(--deck-end,62%) + 200px))}
+/* The crew stand in front of that same night: the skyline band of the picture fills the stage behind them, in the
+   promo's place directly above the reels, and breathes with the sky. The old side skylines are off. */
+.legends-world .cab-header.has-crew{background:#1a0730}
+.legends-world .cab-header.has-crew:before{content:'';position:absolute;inset:-6% -3%;z-index:0;pointer-events:none;background:url("/games/spc-legends/wheel/spc-night.webp") 50% 68%/cover no-repeat;transform-origin:50% 80%;will-change:transform;transition:transform 1.6s cubic-bezier(.3,.05,.2,1)}
+.legends-world.reels-rolling .cab-header.has-crew:before{transform:scale(1.05) translate3d(-.6%,1%,0);transition-duration:.9s}
+.legends-world .has-crew .ch-sky{display:none}
+.legends-world .crew-panorama{background:radial-gradient(ellipse 49% 95% at 50% 73%,#ffa14533,transparent 88%)}
+.legends-world .cabinet-inset{border-color:transparent;background:linear-gradient(180deg,rgba(22,10,40,.2),rgba(12,5,22,.3) 70%,rgba(8,4,14,.82));box-shadow:0 0 0 2px #3a1d05,0 0 0 5px rgba(28,13,44,.8),0 0 0 7px rgba(255,215,106,.6),inset 0 8px 18px rgba(0,0,0,.4),inset 0 -6px 16px rgba(0,0,0,.45)}
+.legends-world .cabinet-inset:before{content:'';position:absolute;inset:-3px;border-radius:inherit;padding:3px;pointer-events:none;background:var(--lg-gold-edge);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.legends-world .cabinet-inset>.reel-board{background:rgba(6,2,16,.3);box-shadow:inset 0 0 0 1px rgba(255,207,131,.24),inset 0 0 14px rgba(0,0,0,.5)}
+.legends-world .reel-board.lg-try-board{background:none}
+.legends-world .lg-try-moves{background:rgba(14,7,26,.74);border-radius:12px;padding:8px 10px}
+@media(max-width:620px){
+  .legends-world .cabinet-inset{box-shadow:0 0 0 1px #3a1d05,0 0 0 3px rgba(28,13,44,.8),0 0 0 4px rgba(255,215,106,.6),inset 0 5px 12px rgba(0,0,0,.4)}
+  .legends-world .cabinet-inset:before{inset:-2px;padding:2px}
+}
+
+/* ---- The deck: tiles fill the face with one even gap, each in a slim polished bevel with a lit top edge and a
+   narrow dark lip beneath it. The window's height is worked out from the deck's width, so the gap never drifts. ---- */
+.legends-world .cabinet-inset{--gap:4px}
+.legends-world .cabinet-inset .reels{gap:var(--gap);container-type:inline-size}
+.legends-world .cabinet-inset .reels[aria-busy]{will-change:transform}
+.legends-world .cabinet-inset .reel-track{gap:var(--gap)}
+.legends-world .cabinet-inset .reel-window{aspect-ratio:auto;height:calc((100cqw - 5 * var(--gap)) / 6 * 3.135 + 2 * var(--gap));border-radius:8px}
+.legends-world :where(.reels) .symbol-tile{aspect-ratio:1/1.045;border:2px solid transparent;border-bottom-width:4px;border-radius:8px;
+  background:linear-gradient(#1c0d2e,#0a0414) padding-box,linear-gradient(180deg,#fff7d6 0,#f6d27a 2.5px,#d39a34 38%,#b9781f 62%,#e9b84c calc(100% - 5px),#7a4a10 calc(100% - 4px),#1d0a2b calc(100% - 3px),#07020d 100%) border-box}
+@media(max-width:620px){
+  .legends-world .cabinet-inset{--gap:3px}
+  .legends-world .cabinet-inset .reel-window{border-radius:5px}
+  .legends-world :where(.reels) .symbol-tile{border-width:1px 1px 3px;border-radius:5px;box-shadow:none}
+}
+@media(max-width:380px){.legends-world .cabinet-inset{--gap:2px}}
+
+/* ---- Rolling: a curved falloff where tiles enter and leave the window, and trails on the moving symbols only. ---- */
+.legends-world .reel-falloff{position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:inherit;background:radial-gradient(ellipse 150% 26% at 50% -4%,rgba(10,3,22,.9),rgba(10,3,22,.42) 55%,transparent),radial-gradient(ellipse 150% 26% at 50% 104%,rgba(10,3,22,.9),rgba(10,3,22,.42) 55%,transparent)}
+.legends-world .reels .symbol-tile.filler:after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,transparent 30%,rgba(255,244,214,.2)),repeating-linear-gradient(90deg,transparent 0 6px,rgba(255,244,214,.1) 6px 7px);-webkit-mask:linear-gradient(180deg,transparent 18%,#000);mask:linear-gradient(180deg,transparent 18%,#000)}
+
+/* ---- Contact: one gold reflection across that reel, and a forward spring on tiles already confirmed as winners. ---- */
+.legends-world .stop-sweep{position:absolute;inset:0;z-index:5;overflow:hidden;border-radius:inherit;pointer-events:none}
+.legends-world .stop-sweep:before{content:'';position:absolute;top:-10%;bottom:-10%;left:0;width:70%;background:linear-gradient(100deg,transparent 20%,rgba(255,224,150,.45) 44%,rgba(255,252,236,.8) 50%,rgba(255,214,120,.4) 56%,transparent 80%);transform:translateX(-110%) skewX(-14deg);animation:lg-stop-sweep .34s cubic-bezier(.3,.2,.3,1) forwards}
+@keyframes lg-stop-sweep{to{transform:translateX(160%) skewX(-14deg)}}
+.legends-world .reel-window.landing{overflow:visible;clip-path:inset(0 -12%);z-index:2}
+.legends-world .reels .symbol-tile.land-hit{z-index:3}
+.legends-world .reels .symbol-tile.land-hit:before{opacity:1;transition-duration:.08s}
+/* After the last stop a gold edge runs once across the real winning positions, left to right. */
+.legends-world .reels.has-wins .symbol-tile.match:not(.latched):not(.land-hit):before{animation:lg-trace .36s ease-out calc(var(--col,0) * 46ms) backwards}
+@keyframes lg-trace{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+
+.legends-world.reduce-motion :is(.lw-skyline img,.cab-header.has-crew:before){transition:none;transform:none}
+.legends-world.reduce-motion .reels .symbol-tile.match:before{animation:none}
+@media(prefers-reduced-motion:reduce){
+  .legends-world :is(.lw-skyline img,.cab-header.has-crew:before){transition:none;transform:none}
+  .legends-world .reels .symbol-tile.match:before{animation:none}
+}

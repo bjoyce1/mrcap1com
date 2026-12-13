@@ -10,7 +10,7 @@ import { holdScroll } from './preview-hold';
 import { ImpactEffects } from './impact-effects';
 import { sweepTease, tiersFor } from './fx';
 import { celebrationLevel } from './stage';
-import { PREVIEW_WINS, previewOutcome, screwPreviewOutcome, trunkPreviewOutcome, vinylPreviewOutcome, wheelPreviewOutcome, type PreviewWin } from './signature-fixtures';
+import { PREVIEW_WINS, plainPreviewOutcome, previewOutcome, screwPreviewOutcome, trunkPreviewOutcome, vinylPreviewOutcome, wheelPreviewOutcome, type PreviewWin } from './signature-fixtures';
 import { ScrewTime, screwTriggered } from './screw';
 import { openTrunk, preloadTrunk, trunkBonus, trunkOpen } from './trunk-show';
 import { resetCrew, setCrewDemoLineup } from './crew-stage';
@@ -31,16 +31,16 @@ export function mountMoveDemo(root: HTMLElement) {
   bar.innerHTML = '<p><strong>Preview only · No spins used</strong><span role="status"></span></p>'+
     '<div><label for="lg-try-artist">Legend</label><select id="lg-try-artist" data-try="artist">'+ARTISTS.map(a=>option(a.id,a.name)).join('')+'</select></div>'+
     '<div><label for="lg-try-kind">Win type</label><select id="lg-try-kind" data-try="kind">'+PREVIEW_WINS.map(w=>option(w.id,w.label)).join('')+'</select></div>'+
-    '<button type="button" data-try="screw-spin">DJ Screw spin</button><button type="button" data-try="trunk">713 Pop the Trunk</button><button type="button" data-try="vinyl">Texas Vinyl</button><button type="button" data-try="wheel">Test Wheel</button><button type="button" data-try="win">Play winning spin</button>'+
+    '<button type="button" data-try="screw-spin">DJ Screw spin</button><button type="button" data-try="trunk">713 Pop the Trunk</button><button type="button" data-try="vinyl">Texas Vinyl</button><button type="button" data-try="wheel">Test Wheel</button><button type="button" data-try="reels">Test reels</button><button type="button" data-try="win">Play winning spin</button>'+
     '<button type="button" data-try="all">Test all 12</button><button type="button" data-try="screw">Test DJ Screw</button><a href="/legends?signatures=1">Individual moves</a>';
   // Above the header, so the crew stage sits directly on the reel numbers.
   root.querySelector('.cab-header')!.before(bar);
   const pick = <T extends HTMLElement>(name:string) => bar.querySelector<T>('[data-try="'+name+'"]')!;
   const button = pick<HTMLButtonElement>('all'), winButton = pick<HTMLButtonElement>('win'), screwButton = pick<HTMLButtonElement>('screw'), status = bar.querySelector('span')!;
-  const screwSpin = pick<HTMLButtonElement>('screw-spin'), trunkButton = pick<HTMLButtonElement>('trunk'), vinylButton = pick<HTMLButtonElement>('vinyl'), wheelButton = pick<HTMLButtonElement>('wheel');
+  const screwSpin = pick<HTMLButtonElement>('screw-spin'), trunkButton = pick<HTMLButtonElement>('trunk'), vinylButton = pick<HTMLButtonElement>('vinyl'), wheelButton = pick<HTMLButtonElement>('wheel'), reelsButton = pick<HTMLButtonElement>('reels');
   const wheelClaims = new WheelClaims();
   const artistSelect = pick<HTMLSelectElement>('artist'), kindSelect = pick<HTMLSelectElement>('kind');
-  const idle = () => { button.textContent = 'Test all 12'; winButton.textContent = 'Play winning spin'; screwButton.textContent = 'Test DJ Screw'; screwSpin.textContent = 'DJ Screw spin'; trunkButton.textContent = '713 Pop the Trunk'; vinylButton.textContent = 'Texas Vinyl'; wheelButton.textContent = 'Test Wheel'; status.textContent = ''; live = undefined; chip.hidden = true; };
+  const idle = () => { button.textContent = 'Test all 12'; winButton.textContent = 'Play winning spin'; screwButton.textContent = 'Test DJ Screw'; screwSpin.textContent = 'DJ Screw spin'; trunkButton.textContent = '713 Pop the Trunk'; vinylButton.textContent = 'Texas Vinyl'; wheelButton.textContent = 'Test Wheel'; reelsButton.textContent = 'Test reels'; status.textContent = ''; live = undefined; chip.hidden = true; };
   // A real spin or its celebration always comes first; a preview never starts over one.
   const gameBusy = () => root.classList.contains('lg-spinning') || !!board.querySelector('.hit-pop') || !!root.querySelector('.bigwin.is-open') || !!document.querySelector('.sd-cinema') || trunkOpen() || root.classList.contains('bw-reserved') || root.classList.contains('bw-active');
   // The turntable's song follows the game's own win music switch.
@@ -124,7 +124,7 @@ export function mountMoveDemo(root: HTMLElement) {
       preloadLayers(artists);
       // The stage shows this round's six configured Legends, each over their own reel.
       setCrewDemoLineup(root,artists);
-      await animateReels(reels,group(start?0:6),target,{control,reducedMotion:reduced()});
+      await animateReels(reels,group(start?0:6),target,{control,hits:cells,reducedMotion:reduced()});
       if (finished) return;
       renderBoard(reels,target,cells);
       const deadline = performance.now()+3800;
@@ -146,13 +146,13 @@ export function mountMoveDemo(root: HTMLElement) {
   // One complete winning spin for the chosen Legend, on a temporary reel set with the game's own renderers, sound
   // and win shows. The board is a local fixture scored by evaluateBoard: no spin is requested, used or saved, and
   // the real reels, result panel, XP and balances underneath are never touched.
-  function playWin(mode:'legend'|'dj'|'trunk'|'vinyl'|'wheel'='legend') {
-    const dj = mode==='dj', trunk = mode==='trunk', vinyl = mode==='vinyl', wheel = mode==='wheel', fixed = dj || trunk || vinyl || wheel;
+  function playWin(mode:'legend'|'dj'|'trunk'|'vinyl'|'wheel'|'reels'='legend') {
+    const dj = mode==='dj', trunk = mode==='trunk', vinyl = mode==='vinyl', wheel = mode==='wheel', plain = mode==='reels', fixed = dj || trunk || vinyl || wheel || plain;
     if (cancel) { halt(); return; }
     if (gameBusy()) { status.textContent = 'Wait for the current spin to finish'; return; }
     const artist = dj ? 'dj-screw' : artistSelect.value, kind = kindSelect.value as PreviewWin;
-    const name = wheel ? 'Breakthrough Wheel' : vinyl ? 'Texas Vinyl' : trunk ? '713 Bonus' : dj ? 'DJ Screw' : SYMBOL_MAP[artist]?.name ?? artist, label = wheel ? 'Four real records · Demo prizes only' : vinyl ? 'Line win, reel 6 record stays still' : trunk ? 'Pop the Trunk' : dj ? 'Texas Vinyl + Houston Skyline' : PREVIEW_WINS.find(w=>w.id===kind)?.label ?? '';
-    const { board:target, wins, xp, hitCells } = wheel ? wheelPreviewOutcome() : vinyl ? vinylPreviewOutcome() : trunk ? trunkPreviewOutcome() : dj ? screwPreviewOutcome() : previewOutcome(artist, kind);
+    const name = plain ? 'Regular spin' : wheel ? 'Breakthrough Wheel' : vinyl ? 'Texas Vinyl' : trunk ? '713 Bonus' : dj ? 'DJ Screw' : SYMBOL_MAP[artist]?.name ?? artist, label = plain ? 'No win' : wheel ? 'Four real records · Demo prizes only' : vinyl ? 'Line win, reel 6 record stays still' : trunk ? 'Pop the Trunk' : dj ? 'Texas Vinyl + Houston Skyline' : PREVIEW_WINS.find(w=>w.id===kind)?.label ?? '';
+    const { board:target, wins, xp, hitCells } = plain ? plainPreviewOutcome() : wheel ? wheelPreviewOutcome() : vinyl ? vinylPreviewOutcome() : trunk ? trunkPreviewOutcome() : dj ? screwPreviewOutcome() : previewOutcome(artist, kind);
     // Start from the symbols the player can see right now.
     const prior = Array.from({length:6},()=>[] as string[]);
     root.querySelectorAll<HTMLElement>('[data-lg="reels"] [data-cell]').forEach(tile=>{
@@ -182,9 +182,9 @@ export function mountMoveDemo(root: HTMLElement) {
       sample.removeEventListener('click',skip); sample.remove();
       hold.release(); cancel = undefined; idle();
     };
-    winButton.textContent = 'Stop';if(dj)screwSpin.textContent='Stop DJ Screw spin';if(trunk)trunkButton.textContent='Stop 713 trunk';if(vinyl)vinylButton.textContent='Stop Texas Vinyl';if(wheel)wheelButton.textContent='Stop Wheel';
+    winButton.textContent = 'Stop';if(dj)screwSpin.textContent='Stop DJ Screw spin';if(trunk)trunkButton.textContent='Stop 713 trunk';if(vinyl)vinylButton.textContent='Stop Texas Vinyl';if(wheel)wheelButton.textContent='Stop Wheel';if(plain){winButton.textContent='Play winning spin';reelsButton.textContent='Stop reels';}
     status.textContent = name+' · '+label+' · Spinning';
-    frame(wheel ? wheelButton : vinyl ? vinylButton : trunk ? trunkButton : dj ? screwSpin : winButton);
+    frame(plain ? reelsButton : wheel ? wheelButton : vinyl ? vinylButton : trunk ? trunkButton : dj ? screwSpin : winButton);
     const run = async () => {
       if (!reduced()) preloadLayers(trunk ? ['mr-cap'] : fixed ? [] : [artist]);
       if (trunk) preloadTrunk(); // the 3D car and backdrop load while the reels spin
@@ -192,11 +192,13 @@ export function mountMoveDemo(root: HTMLElement) {
       const anticipate:Tease[] = target.map((_,i)=>tease.reels[i]?'sweep':false);
       previewMusic.stopNow();
       sound.feel(8); sound.spinStart();
-      await animateReels(reels,from,target,{reducedMotion:reduced(),anticipate,teaseColor:tease.artist?SYMBOL_MAP[tease.artist]?.color:'',control,
+      await animateReels(reels,from,target,{reducedMotion:reduced(),anticipate,hits:hitCells as string[],teaseColor:tease.artist?SYMBOL_MAP[tease.artist]?.color:'',control,
         onStop:i=>sound.stop(i),
         onAnticipate:()=>{sound.tease();if(!finished)status.textContent = name+' has landed on every reel so far';}});
       if (finished) return;
       renderBoard(reels,target,hitCells);
+      // An ordinary spin that wins nothing ends at the landed board: no marks, no win show, nothing credited or spent.
+      if (plain) { status.textContent = 'Regular spin · No win · Nothing spent'; timer = window.setTimeout(stop,1500); return; }
       wins.find(w=>w.type==='supreme')?.cells.forEach((cell:string)=>reels.querySelector('[data-cell="'+cell+'"]')?.classList.add('is-supreme'));
       const deadline = performance.now()+3800;
       const reveal = () => {
@@ -269,11 +271,13 @@ export function mountMoveDemo(root: HTMLElement) {
   const trunkWin = () => playWin('trunk');
   const vinylWin = () => playWin('vinyl');
   const wheelWin = () => playWin('wheel');
+  const reelsOnly = () => playWin('reels');
   winButton.addEventListener('click',selectedWin);
   screwSpin.addEventListener('click',djWin);
   trunkButton.addEventListener('click',trunkWin);
   vinylButton.addEventListener('click',vinylWin);
   wheelButton.addEventListener('click',wheelWin);
+  reelsButton.addEventListener('click',reelsOnly);
   const blockSpin = (e:Event) => { if(cancel){e.preventDefault();e.stopImmediatePropagation();} else previewMusic.fadeOut(); };
   const musicButton = root.querySelector<HTMLElement>('[data-lg="music"]');
   // Runs after the game's own handler, so the switch already shows the new choice.
@@ -284,7 +288,7 @@ export function mountMoveDemo(root: HTMLElement) {
   chip.addEventListener('click',halt);
   addEventListener('scroll',placeChip,{passive:true});addEventListener('resize',placeChip);
   return () => {
-    halt();button.removeEventListener('click',begin);screwButton.removeEventListener('click',playScrew);winButton.removeEventListener('click',selectedWin);screwSpin.removeEventListener('click',djWin);trunkButton.removeEventListener('click',trunkWin);vinylButton.removeEventListener('click',vinylWin);wheelButton.removeEventListener('click',wheelWin);spin.removeEventListener('click',blockSpin,true);
+    halt();button.removeEventListener('click',begin);screwButton.removeEventListener('click',playScrew);winButton.removeEventListener('click',selectedWin);screwSpin.removeEventListener('click',djWin);trunkButton.removeEventListener('click',trunkWin);vinylButton.removeEventListener('click',vinylWin);wheelButton.removeEventListener('click',wheelWin);reelsButton.removeEventListener('click',reelsOnly);spin.removeEventListener('click',blockSpin,true);
     musicButton?.removeEventListener('click',onMusicSwitch);
     document.removeEventListener('keydown',onKey);removeEventListener('scroll',placeChip);removeEventListener('resize',placeChip);chip.remove();bar.remove();hold.destroy();
   };

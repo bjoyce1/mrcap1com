@@ -50,3 +50,9 @@ export function wheelPreviewOutcome() {
   ];
   return {board,...evaluateBoard(board)};
 }
+
+/** An ordinary spin that wins nothing: no line, stack, 713 or six-reel artist path. For the Test reels preview. */
+export function plainPreviewOutcome() {
+  const board = [['mic','k-rino','tape'],['south-park','mixer','mr-cap'],['headphones','3rd-ward','speakers'],['point-blank','houston','mic'],['tape','cl-che','5th-ward'],['mixer','legend','headphones']];
+  return { board, ...evaluateBoard(board) };
+}

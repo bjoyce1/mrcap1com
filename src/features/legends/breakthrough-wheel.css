@@ -6,11 +6,11 @@
   background:radial-gradient(ellipse 80% 70% at 50% 0%,rgba(140,70,220,.2),transparent 70%),radial-gradient(ellipse 60% 60% at 50% 110%,rgba(255,80,170,.1),transparent 70%)}
 .legends-world .bw-ambience i{position:absolute;display:block;will-change:transform}
 .legends-world .bw-ambience .is-light{top:-30%;bottom:-30%;left:0;width:34%;background:linear-gradient(100deg,transparent,rgba(214,170,255,.13) 40%,rgba(255,226,160,.12) 55%,transparent);animation:bw-amb-sweep 15s cubic-bezier(.45,0,.55,1) infinite alternate}
-.legends-world .bw-ambience .is-dust{inset:-100% 0 0;opacity:.75;animation:bw-amb-dust 46s linear infinite;
+.legends-world .bw-ambience .is-dust{inset:-600px 0 0;opacity:.75;animation:bw-amb-dust 52s linear infinite;
   background-image:radial-gradient(circle,rgba(255,220,140,.95) 0 1px,transparent 1.6px),radial-gradient(circle,rgba(255,236,190,.7) 0 .8px,transparent 1.4px),radial-gradient(circle,rgba(255,205,120,.8) 0 1.2px,transparent 1.9px);
-  background-size:173px 149px,211px 187px,293px 241px;background-position:17px 31px,96px 120px,150px 60px}
+  background-size:173px 150px,211px 200px,293px 300px;background-position:17px 31px,96px 120px,150px 60px}
 @keyframes bw-amb-sweep{from{transform:translateX(-120%) skewX(-12deg)}to{transform:translateX(320%) skewX(-12deg)}}
-@keyframes bw-amb-dust{from{transform:translateY(0)}to{transform:translateY(50%)}}
+@keyframes bw-amb-dust{from{transform:translateY(0)}to{transform:translateY(600px)}}
 .legends-world .cabinet-inset>.reel-board{background:rgba(6,2,16,.56)}
 /* A brief hot gold rim as each reel stops. */
 .legends-world .reel-window.settle:not(.spinning):not(.anticipate):after{content:'';position:absolute;inset:0;z-index:5;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 2px #ffe9a8,inset 0 0 14px 2px rgba(255,170,60,.85);opacity:0;animation:bw-rim-hot .46s ease-out}
