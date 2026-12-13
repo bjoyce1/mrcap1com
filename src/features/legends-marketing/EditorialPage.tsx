@@ -11,6 +11,8 @@ import { artistArtwork, contentPath, contentSeo, cultureLinks, FAQ, safeHttps } 
 import { AnalyticsPreference, EditorialNavigation, useCampaignAttribution } from './Information';
 import Sharing from './Sharing';
 import ArtistPop from './ArtistPop';
+import sweepPromo from '@/assets/k-rino-legend-sweep.mp4.asset.json';
+import sweepPoster from '@/assets/k-rino-legend-sweep-poster.jpg.asset.json';
 import '@fontsource/russo-one/400.css';
 import './marketing.css';
 
@@ -28,6 +30,18 @@ export default function EditorialPage() {
     <EditorialNavigation />
     {slug ? isLoading ? <p role="status">Loading approved content...</p> : row ? <article className="max-w-3xl space-y-7">
       <p className="text-lg text-muted-foreground">{row.excerpt}</p>
+      {row.kind === 'artist' && row.slug === 'k-rino' && <section id="legend-sweep-promo" aria-labelledby="sweep-promo-title" className="editorial-card p-5 sm:p-8 space-y-5">
+        <p className="text-gold text-sm uppercase">Watch the promo · 15 seconds</p>
+        <h2 id="sweep-promo-title">K-Rino Legend Sweep</h2>
+        <p className="text-muted-foreground">Six reels, K-Rino and the Legend Sweep finale, set to “Houston.” Recorded from the game's scripted demo. No spins spent or XP credited. Virtual rewards only.</p>
+        <video controls playsInline preload="metadata" poster={sweepPoster.url} src={sweepPromo.url} aria-label="K-Rino Legend Sweep promo" className="w-full max-w-sm mx-auto aspect-[9/16] object-contain rounded-xl bg-black shadow-[0_4px_24px_hsl(0_0%_0%/0.3)]" />
+        <div className="flex flex-wrap items-center gap-4">
+          <Button asChild><a href={sweepPromo.url} download="k-rino-legend-sweep.mp4">Download the 15-second promo</a></Button>
+          <Button asChild variant="secondary"><Link to="/legends">Play SPC Legends</Link></Button>
+        </div>
+        <p className="text-sm text-muted-foreground">Download the vertical video for Reels, TikTok or Shorts, or share this page. On phones, the video controls also offer full-screen playback.</p>
+        <Sharing path="/legends/artists/k-rino#legend-sweep-promo" title="K-Rino Legend Sweep | SPC Legends" />
+      </section>}
       <img src={row.image_url} alt={`${row.title}, approved artwork`} className="max-h-[560px] w-full object-contain" />
       {row.kind === 'article' && <p className="text-sm text-muted-foreground">{row.author} · <time dateTime={row.published_at ?? undefined}>{row.published_at ? new Date(row.published_at).toLocaleDateString() : ''}</time> · Updated {new Date(row.updated_at).toLocaleDateString()}</p>}
       <div className="editorial-body space-y-5">{row.body.split(/\n\s*\n/).map((block,i)=>block.startsWith('## ')?<div key={i} className="space-y-4"><h2>{block.split('\n')[0].slice(3)}</h2>{block.split('\n').slice(1).join('\n').trim() && <p>{block.split('\n').slice(1).join('\n')}</p>}</div>:<p key={i}>{block}</p>)}</div>
