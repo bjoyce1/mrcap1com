@@ -51,6 +51,7 @@ const Links = lazy(() => import("./pages/Links"));
 const SocialPage = lazy(() => import("./features/social/SocialPage"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const AnalyticsRedirect = lazy(() => import("./pages/AnalyticsRedirect"));
+const SkillsRedirect = lazy(() => import("./pages/SkillsRedirect"));
 const SelfLoveRoom2024 = lazy(() => import("./pages/SelfLoveRoom2024"));
 const SelfLoveStory = lazy(() => import("./pages/SelfLoveStory"));
 const SelfLoveStoryModal = lazy(() => import("./components/SelfLoveStoryModal"));
@@ -122,6 +123,7 @@ function AppRoutes() {
         <Suspense fallback={<PageLoader />}>
           <Routes location={state?.backgroundLocation || location}>
             <Route path="/analytics" element={<AnalyticsRedirect />} />
+            <Route path="/skills" element={<SkillsRedirect />} />
             <Route path="/greatday-preview" element={<GreatDayAdminGate><GreatDayPreview /></GreatDayAdminGate>} />
             <Route path="/admin/greatday" element={<GreatDayAdminGate><GreatDayStudio /></GreatDayAdminGate>} />
             <Route path="/" element={<PageTransition><IntroGate><Index /></IntroGate></PageTransition>} />

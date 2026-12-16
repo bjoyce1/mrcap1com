@@ -34,6 +34,7 @@ const Footer = () => {
     { label: "South Park Coalition", href: "/south-park-coalition", isRoute: true },
     { label: "Houston Hip-Hop History", href: "/houston-hip-hop-history", isRoute: true },
     { label: "The Art of ISM", href: "/art-of-ism", isRoute: true },
+    { label: "AI Skills", href: "https://github.com/bjoyce1/capism-skills", isRoute: false },
     { label: "Booking", href: "/booking", isRoute: true },
     { label: "Replay the Intro", href: "/intro", isRoute: true },
     { label: "Privacy Policy", href: "/privacy", isRoute: true },
