@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ARTISTS } from "./config";
@@ -9,6 +10,12 @@ describe("Legend layers", () => {
   it("are cut from every Legend's current portrait", () => {
     // Fails after a portrait changes in Lovable: run `py -3 scripts/legends-layers.py <id>` to cut new layers.
     for (const a of ARTISTS) expect(layersFor(a.id), a.id).not.toBeNull();
+  });
+
+  it("cut Mr. CAP from the tile the reels show", () => {
+    // His tile lives in the repo, so its hash names his layers. After replacing it: py -3 scripts/legends-layers.py mr-cap
+    const hash = createHash("sha256").update(readFileSync(`public${symbolUrl("mr-cap")}`)).digest("hex").slice(0, 8);
+    expect(layersFor("mr-cap")?.char).toContain(`/mr-cap.${hash}.`);
   });
 
   it("ship all four images for each Legend", () => {

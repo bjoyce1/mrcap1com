@@ -8,6 +8,7 @@ Usage (from the repo root):  py -3 scripts/legends-layers.py [artist-id ...]
 Needs:  pip install "rembg[cpu]" opencv-python-headless pillow numpy
 Portraits download from the live site by their asset pointers in src/assets/legends/.
 """
+import hashlib
 import json
 import shutil
 import sys
@@ -23,6 +24,7 @@ from rembg import new_session, remove
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "src/assets/legends"
 OUT = ROOT / "public/games/spc-legends/layers"
+TILES = ROOT / "public/games/spc-legends/symbols"
 MANIFEST = ROOT / "src/features/legends/layers.json"
 SITE = "https://mrcap1.com"
 SIZE = 512
@@ -30,15 +32,30 @@ SIZE = 512
 # v2: the character's soft side and waist edges are baked into char.webp (no CSS mask, which cost a GPU pass per tile).
 LAYER_VERSION = "v2"
 
+# The lettering of Mr. CAP's name, traced so his jacket and the gold picture frame never slam in with it.
+MR_CAP_NAME = [
+    [79, 615], [85, 598], [125, 571], [150, 562], [172, 570], [180, 585], [192, 570], [220, 554], [242, 554],
+    [260, 568], [300, 559], [345, 560], [368, 585], [368, 612], [350, 630], [338, 639], [350, 641], [364, 655],
+    [364, 678], [378, 675], [380, 635], [415, 590], [465, 560], [500, 554], [522, 562], [525, 590], [542, 575],
+    [565, 556], [592, 551], [606, 560], [606, 572], [645, 559], [690, 554], [720, 565], [732, 592], [728, 625],
+    [710, 650], [675, 668], [645, 672], [638, 700], [618, 725], [605, 740], [590, 738], [582, 722], [560, 715],
+    [530, 708], [512, 712], [515, 730], [505, 738], [450, 732], [350, 730], [280, 740], [215, 751], [202, 742],
+    [208, 730], [190, 735], [170, 725], [162, 702], [135, 702], [120, 690], [102, 720], [75, 732], [62, 722],
+    [65, 695], [68, 670], [82, 630],
+]
+
 # Per Legend, measured on the 1254 px portraits:
+#   tile:  the art file, when the game shows a tile kept in the repo instead of the hosted portrait. Its own pixels
+#          are used for every measurement, and its hash names the folder.
 #   split: first row of the name plate. Above it is the character, below it the plate.
 #   crown: [x0, y0, x1, y1] of a crown that sits above the plate over the body; it goes with the plate.
+#   name:  an outline of the lettering, for a plate whose cut-out also holds clothes or frame.
 #   model: the cut-out model that keeps this portrait's character and plate whole.
 #   band:  True when no model keeps the whole plate; the plate is then the strip of the portrait below split and
 #          does not slam (it would show its edges), it only catches the light sweep.
 ARTISTS = {
     "k-rino":       {"split": 868, "model": "isnet-anime"},
-    "mr-cap":       {"split": 950, "crown": [495, 855, 755, 950], "model": "birefnet-general-lite"},
+    "mr-cap":       {"tile": "mr-cap.webp", "split": 556, "name": MR_CAP_NAME, "model": "birefnet-general-lite"},
     "klondike-kat": {"split": 880, "model": "birefnet-general-lite"},
     "point-blank":  {"split": 845, "model": "isnet-anime"},
     "k-water":      {"split": 870, "model": "isnet-anime"},
@@ -61,14 +78,18 @@ def pointer_path(artist_id):
 
 
 def portrait(artist_id):
+    """The asset id the game checks, a short name for the art, and the art itself."""
     pointer = json.loads(pointer_path(artist_id).read_text())
+    if "tile" in ARTISTS[artist_id]:
+        data = (TILES / ARTISTS[artist_id]["tile"]).read_bytes()
+        return pointer["asset_id"], hashlib.sha256(data).hexdigest()[:8], np.array(Image.open(BytesIO(data)).convert("RGB"))
     # The asset host refuses Python's default user agent.
     req = urllib.request.Request(SITE + pointer["url"], headers={"User-Agent": "Mozilla/5.0 legends-layers"})
     with urllib.request.urlopen(req) as r:
         data = r.read()
     if len(data) != pointer["size"]:
         raise SystemExit(f"{artist_id}: downloaded {len(data)} bytes, the asset pointer says {pointer['size']}")
-    return pointer["asset_id"], np.array(Image.open(BytesIO(data)).convert("RGB"))
+    return pointer["asset_id"], pointer["asset_id"][:8], np.array(Image.open(BytesIO(data)).convert("RGB"))
 
 
 def save(rgb, alpha, path):
@@ -100,6 +121,9 @@ def layers(src, matte, cfg):
     char_a = char_a * side * waist
 
     plate_a = plate_zone if cfg.get("band") else matte * plate_zone
+    if "name" in cfg:
+        lettering = cv2.fillPoly(np.zeros((h, w), np.float32), [np.array(cfg["name"], np.int32)], 1.0)
+        plate_a = matte * cv2.GaussianBlur(lettering, (0, 0), 1.6)
 
     # Background: whatever the matte kept leaves, filled from the scenery and pushed dark like the shadow behind him.
     hole = cv2.dilate((matte > 0.16).astype(np.uint8) * 255, np.ones((31, 31), np.uint8))
@@ -117,13 +141,13 @@ def main():
     sessions = {}
     for artist_id in ids:
         cfg = ARTISTS[artist_id]
-        asset_id, src = portrait(artist_id)
+        asset_id, art, src = portrait(artist_id)
         session = sessions.setdefault(cfg["model"], new_session(cfg["model"]))
         matte = np.array(remove(Image.fromarray(src), session=session))[:, :, 3].astype(np.float32) / 255
         bg, char, plate = layers(src, matte, cfg)
-        # The folder carries the asset id, so a new portrait never shows a browser's cached old layers.
+        # The folder carries the art's id, so a new portrait never shows a browser's cached old layers.
         old = manifest.get(artist_id, {}).get("dir")
-        folder = f"{artist_id}.{asset_id[:8]}.{LAYER_VERSION}"
+        folder = f"{artist_id}.{art}.{LAYER_VERSION}"
         if old and old != folder:
             shutil.rmtree(OUT / old, ignore_errors=True)
         (OUT / folder).mkdir(parents=True, exist_ok=True)

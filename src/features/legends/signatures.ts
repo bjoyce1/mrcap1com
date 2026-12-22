@@ -15,11 +15,10 @@ export const SIGNATURES: Record<string,Rig> = {
     ]
   },
   'mr-cap': {
-    title:'The callout',note:'The brim drops first. The pointing hand follows on the beat.',color:'#d8a1ff',
+    title:'The callout',note:'The brim drops first. The mic hand follows on the beat.',color:'#d8a1ff',
     parts:[
-      joint(146,120,'M60 0H221L198 94L180 119L154 118L117 130L100 113Z','M61 0H224L203 94L172 106L102 103Z'),
-      joint(72,165,'M34 152Q60 125 110 126Q132 117 156 115L172 124L176 133Q198 134 192 149L169 151Q165 166 144 171L112 174L73 183L34 178Z','M112 136L130 119L168 121L192 136L188 148L148 164L104 164Z'),
-      joint(151,175,'M132 208L134 189L150 184L162 198L157 207Z','')
+      joint(150,146,'M60 0H206L200 60L212 78L209 102L200 118L186 136L164 147L140 146L120 138L114 126L104 117L92 113L92 88L64 74Z','M60 0H208L204 100L176 130L126 126L98 108L92 86L62 76Z'),
+      joint(46,212,'M29 178L44 160L62 156L74 150L75 132L86 123L104 123L115 136L112 154L99 166L98 178L105 189L95 195L80 198L80 212L70 221L52 217L34 210Z','M34 178L46 164L64 160L78 152L79 134L88 127L102 127L111 138L108 152L95 166L94 178L100 188L92 191L77 194L76 210L68 217L52 213L37 206Z')
     ]
   },
   'klondike-kat': {
@@ -237,10 +236,10 @@ export function signatureRenderer(id:string,art:Textures,size=512){
         move(1,3*point,-3*point,-3*point,1+.105*point);break
       }
       case 'mr-cap':{
-        const tip=pulse(.02,.22,.3,.52),hand=pulse(.22,.38,.52,.8),bounce=pulse(.51,.66,.7,.95),swing=Math.sin(12*t-3)*pulse(.25,.4,.7,1);
+        const tip=pulse(.02,.22,.3,.52),hand=pulse(.22,.38,.52,.8),bounce=pulse(.51,.66,.7,.95);
         move(0,-3*tip,9*tip+2*bounce,-6*tip+2*bounce,1+.028*tip);
-        move(2,4*swing,0,-12*swing,1,()=>flash(145,198,15,.5,.84));
-        move(1,5*hand,-6*hand+2*bounce,-3*hand,1+.19*hand,()=>flash(112,149,9,.3,.57));
+        flash(158,204,15,.5,.84);
+        move(1,5*hand,-2*hand+2*bounce,-3*hand,1+.15*hand,()=>flash(95,136,9,.3,.57));
         arc(c,153,135,52,-.35,.65,pass(.29,.61),color);break
       }
       case 'klondike-kat':{

@@ -34,7 +34,7 @@ export const FACES:Record<string,FaceAnchor>={
   'k-water':{eyes:[[40.2,35],[56.1,30.8]],eyeR:1.9,brow:3.4,mouth:[51.4,44.4],mouthW:10,chin:[52.5,48.6],tilt:-15,cover:'glasses',drop:.8},
   'klondike-kat':{eyes:[[50,23.3],[62.7,27]],eyeR:1.8,brow:2.8,mouth:[56.1,37.9],mouthW:10,chin:[53.8,46],tilt:16},
   'komodo-dbx':{eyes:[[45.3,23.3],[60.3,28]],eyeR:2.1,brow:3.8,mouth:[47.2,38.4],mouthW:13,chin:[43.9,48.8],tilt:17},
-  'mr-cap':{eyes:[[37.8,24.2],[48.6,19.5]],eyeR:1.6,brow:2.4,mouth:[45.8,32.2],mouthW:9,chin:[48.8,40.4],tilt:-20},
+  'mr-cap':{eyes:[[41.2,23],[53.2,20.2]],eyeR:1.6,brow:3.6,mouth:[49.3,31.4],mouthW:10,chin:[51.4,47.5],tilt:-13},
   'murder-one':{eyes:[[50.9,20.9],[63.1,24.2]],eyeR:1.8,brow:2.6,mouth:[56.1,33.2],mouthW:11,chin:[53.9,41.4],tilt:15},
   'point-blank':{eyes:[[45.3,21.4],[59.4,24.7]],eyeR:1.8,brow:2.3,mouth:[50.9,33.2],mouthW:11,chin:[48.4,44.2],tilt:13},
   'psk-13':{eyes:[[40.2,31.7],[62.7,28.9]],eyeR:3.4,brow:4.6,mouth:[55.2,47.8],mouthW:12.5,chin:[56.4,57.4],tilt:-7,cover:'shades'},
