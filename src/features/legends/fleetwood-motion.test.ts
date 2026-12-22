@@ -18,6 +18,6 @@ describe('713 Fleetwood timeline', () => {
   it('shows the finished scene at once with reduced motion', () => {
     const still = fleetwoodMotion(0, 1, 1, .46, true);
     expect(still).toMatchObject({ isHero: false, hit: 0, latch: 0, jolt: 0, brake: 0 });
-    expect(still.opening).toBeCloseTo(1, 2);
+    expect(still.opening).toBe(1);
   });
 });

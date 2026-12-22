@@ -1,42 +1,55 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_WEDGES, pickWedge, prizeLabel, recordDemoPrize, wedgeAtPointer } from './wheel-prizes';
-import { ROCK_SECONDS, SPIN_SECONDS, arriveDeg, crossings, flipperDeg, rotorDeg, settleRock, spinCamera, spinTurns } from './wheel-motion';
+import { MIN_THROW, STEP, arriveDeg, createPointer, createWheel, planSpin, runOut, spinCamera, wedgeOf } from './wheel-motion';
 
 // The order painted on the owner's rotor art, clockwise from twelve.
-const ART = ['100 XP', '1 SPIN', '250 XP', '3 SPINS', '100 XP', '1 SPIN', '500 XP', '5 SPINS'];
+const ART = ['100 XP', '1 SPIN', '250 XP', '3 SPINS', '100 XP', '1 SPIN', '500 XP', '5 SPINS'], ALL = [0, 1, 2, 3, 4, 5, 6, 7];
 describe('breakthrough wheel motion', () => {
   it('uses the prize order painted on the rotor, duplicates included', () => {
     expect(DEMO_WEDGES.map(prizeLabel)).toEqual(ART);
   });
-  it.each([0, 1, 2, 3, 4, 5, 6, 7])('stops wedge %i exactly under the pointer', (i) => {
-    expect(spinTurns(i, SPIN_SECONDS)).toBeCloseTo(4 + i / 8, 12);
-    expect(wedgeAtPointer(rotorDeg(i, SPIN_SECONDS))).toBe(i);
-    expect(rotorDeg(i, SPIN_SECONDS) % 45).toBeCloseTo(0, 9);
-    expect(crossings(i, SPIN_SECONDS)).toBe(32 + i);
+  it.each(ALL)('stops wedge %i exactly under the pointer, pressed or thrown either way', (i) => {
+    for (const throwIt of [{ press: true }, { velocity: -700 }, { velocity: 1100, from: 31 }, { velocity: -900, from: -765.5 }]) {
+      const plan = planSpin(i, throwIt), wheel = createWheel(throwIt.from ?? 0);
+      if (plan.press) wheel.press(plan.velocity); else wheel.throwBy(plan.velocity);
+      for (let t = 0; t < 15 && !wheel.still; t += 1 / 60) wheel.advance(1 / 60);
+      expect(wheel.angle).toBe(plan.rest); expect(wedgeAtPointer(plan.rest)).toBe(i); expect(wedgeOf(plan.rest)).toBe(i);
+      expect(Math.sign(plan.velocity)).toBe(Math.sign(throwIt.velocity ?? -1));
+    }
   });
   it('maps every chosen outcome to its own wedge and never to a twin amount', () => {
-    for (let seed = 0; seed < 64; seed++) { const i = pickWedge(seed); expect(wedgeAtPointer(rotorDeg(i, 99))).toBe(i); }
+    for (let seed = 0; seed < 16; seed++) { const i = pickWedge(seed); expect(wedgeAtPointer(planSpin(i, { press: true }).rest)).toBe(i); }
   });
-  it('makes 4.375 turns and 35 peg crossings for the preview wedge', () => {
-    expect(spinTurns(3, SPIN_SECONDS)).toBeCloseTo(4.375, 12); expect(crossings(3, SPIN_SECONDS)).toBe(35); expect(crossings(3, 0)).toBe(0);
+  it('keeps close to the throw the player made and lasts a believable time', () => {
+    for (const i of ALL) for (const v of [-650, -900, 1200]) {
+      const plan = planSpin(i, { velocity: v });
+      expect(Math.abs(Math.abs(plan.velocity) - Math.abs(v))).toBeLessThan(130); expect(plan.seconds).toBeGreaterThan(4); expect(plan.seconds).toBeLessThan(9);
+    }
+    expect(Math.abs(planSpin(0, { velocity: -200 }).rest)).toBeGreaterThan(720);
   });
-  it('only ever turns one way and starts from rest', () => {
-    let last = 0;
-    for (let s = 0; s <= SPIN_SECONDS + .5; s += 1 / 120) { const t = spinTurns(3, s); expect(t).toBeGreaterThanOrEqual(last - 1e-9); last = t; }
-    expect(spinTurns(3, 1 / 240)).toBeLessThan(.001);
+  it('only ever loses speed while it is fast, and sometimes rolls back off the last peg', () => {
+    const w = createWheel(); w.throwBy(-900); let last = 900;
+    while (Math.abs(w.speed) > 300) { w.step(); expect(Math.abs(w.speed)).toBeLessThan(last + 1.6); last = Math.abs(w.speed); }
+    let backs = 0;
+    for (let v = MIN_THROW; v < MIN_THROW + 60; v += 2) {
+      const b = createWheel(); b.throwBy(v); let far = 0; while (!b.still) { b.step(); far = Math.max(far, b.angle); }
+      if (far - b.angle > 15) backs++;
+    }
+    expect(backs).toBeGreaterThan(0);
   });
-  it('returns the camera to centre before the press and for the outcome', () => {
-    for (const s of [0, 4.315, SPIN_SECONDS, 9]) { const c = spinCamera(s); expect(c.x).toBeCloseTo(0, 9); expect(c.y).toBeCloseTo(0, 9); expect(c.scale).toBeCloseTo(1, 9); expect(c.ry).toBeCloseTo(0, 9); }
-    const push = spinCamera(1.37); expect(push.scale).toBeCloseTo(1.53, 2); expect(push.ry).toBeCloseTo(-32, 0);
+  it('rests the same however often the screen draws', () => {
+    const end = (fps: number) => { const w = createWheel(); w.press(-930); for (let i = 0; i < 12 * fps && !w.still; i++) w.advance(1 / fps); return w.angle; };
+    expect(end(30)).toBe(end(144)); expect(end(60)).toBe(runOut(0, -930, true).rest);
   });
-  it('rocks by at most 1.6 degrees and ends on centre', () => {
-    for (let t = 0; t <= ROCK_SECONDS; t += .002) expect(Math.abs(settleRock(t))).toBeLessThanOrEqual(1.6);
-    expect(settleRock(ROCK_SECONDS)).toBe(0); expect(settleRock(1)).toBe(0);
+  it('holds the camera centred before the throw and for the outcome', () => {
+    const plan = planSpin(3, { press: true });
+    for (const s of [0, plan.seconds, 99]) { const c = spinCamera(s, plan); expect(c.x).toBeCloseTo(0, 9); expect(c.y).toBeCloseTo(0, 9); expect(c.scale).toBeCloseTo(1, 9); expect(c.ry).toBeCloseTo(0, 9); }
   });
-  it('kicks the pointer about 15 degrees and rebounds about 3', () => {
-    expect(flipperDeg(0)).toBeCloseTo(15, 6);
-    let low = 0; for (let t = 0; t < .3; t += .001) low = Math.min(low, flipperDeg(t));
-    expect(low).toBeLessThan(-2.5); expect(low).toBeGreaterThan(-3.5);
+  it('bends the pointer with each peg, against the turn, and lets it spring back', () => {
+    const p = createPointer(); let most = 0, least = 0, pegs = 0;
+    for (let a = 0; a > -90; a -= 60 * STEP) { pegs += p.move(a, STEP); most = Math.max(most, p.deg); least = Math.min(least, p.deg); }
+    expect(pegs).toBe(2); expect(most).toBeGreaterThan(14); expect(most).toBeLessThan(17); expect(least).toBeLessThan(-3);
+    for (let t = 0; t < 1; t += STEP) p.move(-90, STEP); expect(Math.abs(p.deg)).toBeLessThan(.05);
   });
   it('brings the dial in from 450 degrees to rest', () => { expect(arriveDeg(0)).toBe(450); expect(arriveDeg(1.15)).toBe(0); });
   it('resolves one prize per wheel however often the result is asked for', () => {

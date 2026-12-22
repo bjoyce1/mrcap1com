@@ -1,47 +1,17 @@
 import * as T from 'three';
 import sideURL from './fleetwood-side.png';
+import {buildSwanga} from './fleetwood-wheel';
+import {TIRE,WHEELBASE,METRE,DRIVE_IN,roadMotion,rideAt,screenOffset,bump} from './road-motion';
 
-// A side tracking shot before the existing Fleetwood close-up. The lateral
+// A side tracking shot before the low Fleetwood close-up, driven by the one speed curve in road-motion.ts. The lateral
 // axle plane is parallel to the sensor. Units below are in calibrated image
 // pixels. 857 px between hubs, 111.6 px rolling radius. +Y points up.
-const R=111.6, PP=285, BX=857, F=7650;
-const tBrake=.86,tRest=2.64,brakeSec=tRest-tBrake;
-export const DRIVE_IN=2.94;
+const R=TIRE, BX=WHEELBASE, F=7650;
 const {sin,cos,PI}=Math;
-const ramp=(t:number,a:number,b:number)=>T.MathUtils.smoothstep(t,a,b);
 let incoming:Promise<HTMLImageElement>|undefined;
 export function preloadApproach(){
  return incoming??=(()=>{const image=new Image();image.src=sideURL;
   return image.decode().then(()=>image).catch(e=>{incoming=undefined;throw e})})();
-}
-
-// Integral of the continuous velocity curve. Zero acceleration at the
-// start and end of braking. No integration of distance from frame count.
-export function roadMotion(t:number,distance=1792){
- const V=distance/(tBrake+.5*brakeSec);
- const q=T.MathUtils.clamp((t-tBrake)/brakeSec,0,1);
- const speed=V*(1-q*q*(3-2*q));
- const remaining=t<=tBrake?distance-V*Math.max(t,0):V*brakeSec*(.5-q+q**3-.5*q**4);
- const accel=6*V*q*(1-q)/brakeSec;
- return {remaining,speed,accel,radians:-remaining/R};
-}
-// Precompute the sprung mass response once. The body pivots independently
-// of the wheel hubs; braking loads the front springs. Damp the rebound.
-const Hz=180;
-function suspension(){
- const values=new Float32Array(Math.ceil((DRIVE_IN+1)*Hz)+2);
- const w=2*PI*1.55,damp=.62;let v=0,q=0;
- for(let i=0;i<values.length;i++){
-  const acceleration=roadMotion(i/Hz).accel/PP;
-  const target=acceleration*.00375;
-  v+=(w*w*(target-q)-2*w*damp*v)/Hz;q+=v/Hz;values[i]=q;
- }
- return values;
-}
-const response=suspension();
-export function suspensionAngle(t:number){
- const x=T.MathUtils.clamp(t*Hz,0,response.length-2),lo=Math.floor(x);
- return T.MathUtils.lerp(response[lo],response[lo+1],x-lo);
 }
 
 // Project the very same front wheel photograph onto a shallow turned wheel
@@ -74,7 +44,7 @@ vec2 f=px-vec2(269.5,643.3),r=px-vec2(1126.5,644.4);
 if(((length(f)<107.5 || (f.y>38. && abs(f.x)<min(103.,sqrt(max(0.,124.*124.-f.y*f.y))))) && px.y>531.+.0025*f.x*f.x) ||
    ((length(r)<108. || (r.y>38. && abs(r.x)<min(103.,sqrt(max(0.,124.*124.-r.y*r.y))))) && px.y>569.+.00188*r.x*r.x))discard;
 float lum=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
-float lampPos=px.x+(.24*(px.y-507.))-(uTravel*1880.-170.);
+float lampPos=px.x+(.24*(px.y-507.))-uTravel;
 float bounce=exp(-pow(abs(lampPos)/121.,2.))*.14+exp(-pow(abs(lampPos)/18.,2.))*.13;
 float surfaceGlow=smoothstep(.018,.39,lum);
 diffuseColor.rgb+=vec3(.97,.77,.55)*surfaceGlow*bounce;
@@ -102,7 +72,8 @@ if(radius<72. && radius>13.){
  diffuseColor.rgb=integrated*.2;
 }
 float band=exp(-pow(abs(radius-67.)/11.,2.));
-diffuseColor.rgb+=band*vec3(.07,.084,.103)*uRate;
+diffuseColor.rgb*=1.-.5*uRate*(1.-smoothstep(66.,74.,radius));
+diffuseColor.rgb+=band*vec3(.05,.06,.075)*uRate;
 `;
 function finish(map:T.Texture,plate:boolean,uniforms:Record<string,{value:number}>){
  const material=new T.MeshBasicMaterial({map,alphaTest:.47,toneMapped:false,side:T.DoubleSide});
@@ -152,35 +123,46 @@ export function buildApproach(scene:T.Scene,camera:T.PerspectiveCamera,image:HTM
  const front=pool(car,'#ffb862',-790,midY-R+9,-42,598,89,.235);
  const beam=pool(sprung,'#fee6be',-694-midX,-31-midY,9,141,72,.155);beam.blending=T.AdditiveBlending;
  const rear=pool(sprung,'#fa1923',674-midX,-15-midY,8,45,153,0);rear.blending=T.AdditiveBlending;
+ // The pokes stand out of the rim toward the camera and turn with the tire. Tilting each wheel by its place in the
+ // frame gives the near end of the axle the same small swing past the rim that a real lens would show.
+ const pokes=tires.map(unit=>{
+  const s=buildSwanga({lacing:true,cap:true});s.hub.scale.setScalar(99);s.hub.position.z=30;
+  const crest=new T.Mesh(new T.CircleGeometry(.1,32),new T.MeshBasicMaterial({map,toneMapped:false}));
+  const uv=crest.geometry.getAttribute('uv');
+  for(let i=0;i<uv.count;i++)uv.setXY(i,(269.5+(uv.getX(i)-.5)*30)/1536,1-(643.3-(uv.getY(i)-.5)*30)/1024);
+  crest.position.z=.995;s.spin.add(crest);unit.add(s.hub);return s;
+ });
  car.visible=false;
+ const base=tires.map((_,i)=>midX+(i-.5)*BX);
  return {car,map,frame(t:number){
-  // The camera stays locked until the car has completely stopped. Keep
-  // a standard focal length across sizes; widen only the framing gate.
+  // Keep a standard focal length across sizes; widen only the framing gate.
   const aspect=Math.max(.28,camera.aspect),height=Math.max(629,1638/aspect);
-  const distance=Math.max(1792,785+.5*height*aspect);
-  const m=roadMotion(t,distance);
-  const amount=m.remaining/distance;
-  const pressure=ramp(t,tBrake-.052,tBrake+.052);
-  const pitch=suspensionAngle(t)*Math.min(1.3,distance/1792);
-  car.position.x=m.remaining;
-  sprung.rotation.z=pitch;
-  sprung.position.y=midY-1.65*pitch/.012;
-  for(const tire of tires){
+  const m=roadMotion(t),ride=rideAt(t),offset=screenOffset(t,Math.max(1792,785+.5*height*aspect));
+  car.position.x=offset;
+  sprung.rotation.z=ride.pitch;
+  sprung.position.y=midY+ride.heave;
+  tires.forEach((tire,i)=>{
    // Counter the perspective offset to keep both hubs aligned as the body travels.
-   tire.position.x=midX+(tires.indexOf(tire)-.5)*BX;
-   tire.position.x+=(tire.position.x+m.remaining)*12/F;
-   tire.rotation.z=m.radians;
-  }
-  uniform.uTravel.value=1-amount;
-  uniform.uRate.value=Math.min(1,m.speed/(PP*4));
-  uniform.uBrake.value=pressure;
-  uniform.uBlur.value=Math.min(.047,m.speed/R/205);
-  tail.opacity=.025+.285*pressure;rear.opacity=.025+.33*pressure;
-  front.opacity=.18+.039*(1-amount);
+   tire.position.x=base[i]+(base[i]+offset)*12/F;
+   // Front axle first over a joint, then the rear.
+   tire.position.y=midY+bump(m.travel+(i?-1:1)*BX/2)*.7;
+   tire.children[1].rotation.z=m.radians;pokes[i].spin.rotation.z=m.radians;
+   pokes[i].hub.rotation.set(.07,(base[i]+offset)/1500,0);
+   pokes[i].sharpness(1-T.MathUtils.smoothstep(m.speed,420,1150));
+  });
+  // Street lights slide back along the paint at road speed.
+  uniform.uTravel.value=(m.travel%(11*METRE))-520;
+  uniform.uRate.value=Math.min(1,m.speed/1140);
+  const stopping=T.MathUtils.smoothstep(m.accel,0,220);
+  uniform.uBrake.value=stopping;
+  uniform.uBlur.value=Math.min(.05,m.speed/R/240);
+  tail.opacity=.025+.285*stopping;rear.opacity=.025+.33*stopping;
+  front.opacity=.2;
   camera.position.set(0,0,F);camera.up.set(0,1,0);camera.lookAt(0,0,0);
   camera.fov=2*Math.atan(height/(2*F))*180/Math.PI;camera.near=1;camera.far=2*F;
   camera.updateProjectionMatrix();
   camera.projectionMatrix.elements[9]+=2*(.397-(132+R)/height);
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  return {height,offset,travel:m.travel,speed:m.speed};
  }};
 }

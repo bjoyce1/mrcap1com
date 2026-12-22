@@ -1,12 +1,45 @@
 import * as T from 'three';
+import {DRIVE_IN,rideAt} from './road-motion';
 
 // Seconds on the same timeline as the 713 audio cues. The last 0.46 s of
 // the lift transfer from the ram into the end stop before the bass hits.
 export const showTimes={roll:0, lock:2.34, latch:3.01, drop:4.09, answer:4.57, ready:5.05} as const;
 const step=(a:number,b:number,t:number)=>T.MathUtils.smoothstep(t,a,b);
-const {sin,exp}=Math;
+const {sin,cos,exp,PI}=Math;
 const mix=T.MathUtils.lerp;
-export function fleetwoodMotion(seconds:number,bass:number,vibe:number,aspect:number,reduced:boolean){
+// The lid as a hinged weight. The latch lets go and the seal pops it a few degrees, its own weight settles it back,
+// then the struts take over, throw it up and lose their leverage near the top. A rubber stop catches it and it
+// bounces. The struts push down on the car as they throw the lid and the stop yanks the car up when it arrives, so
+// the body squats and then rocks from the same forces. Angles are in quarter turns; the body is in plate pixels.
+const LID_STEP=1/480,ARRIVE=showTimes.drop-showTimes.latch-.04;
+function throwLid(push:number,seconds:number){
+ const n=Math.ceil(seconds/LID_STEP)+2,lid=new Float32Array(n),car=new Float32Array(n);
+ let a=0,v=.62,y=0,vy=0,hit=0;const w=2*PI*1.35;
+ for(let i=1;i<n;i++){
+  const u=i*LID_STEP,over=a-1;
+  let force=push*T.MathUtils.smoothstep(u,.17,.42)*(1-.74*a)-3.6*cos(Math.min(1,a)*PI/2)-1.5*v;
+  if(over>0)force-=1250*over+17*v;
+  v+=force*LID_STEP;a+=v*LID_STEP;
+  if(a<0){a=0;v=Math.max(0,v)}
+  if(a>=1&&!hit)hit=u;
+  vy+=(-w*w*y-2*.2*w*vy-force*13)*LID_STEP;y+=vy*LID_STEP;
+  lid[i]=a;car[i]=y;
+ }
+ return {lid,car,hit:hit||seconds};
+}
+let thrown:ReturnType<typeof throwLid>|undefined;
+function lidAt(u:number){
+ if(!thrown){
+  // Find the strut force that brings the lid to its stop just ahead of the drop, so the picture lands on the beat.
+  let lo=5,hi=60;
+  for(let i=0;i<24;i++){const mid=(lo+hi)/2;if(throwLid(mid,2).hit>ARRIVE)lo=mid;else hi=mid}
+  thrown=throwLid(hi,6);
+ }
+ if(u<=0)return {angle:0,body:0};
+ const x=Math.min(thrown.lid.length-2,u/LID_STEP),i=Math.floor(x),k=x-i;
+ return {angle:mix(thrown.lid[i],thrown.lid[i+1],k),body:mix(thrown.car[i],thrown.car[i+1],k)};
+}
+export function fleetwoodMotion(seconds:number,bass:number,vibe:number,aspect:number,reduced:boolean,shove=0){
   const t=reduced?7:seconds;
   const hit=reduced?0:Math.min(1.15,Math.max(0,bass));
   const isHero=t<showTimes.lock;
@@ -14,15 +47,12 @@ export function fleetwoodMotion(seconds:number,bass:number,vibe:number,aspect:nu
   const r=step(.055,1.93,t);
   const dolly=.93*(1-(1-r)**1.6)+.07*step(0,2.34,t);
   const head=step(2.34,3.135,t);
-  const u=Math.max(0,t-3.01);
-  const unlatch=.058*step(0,.112,u)-.021*step(.112,.206,u);
-  const rise=step(.162,1.116,u);
-  const opening=unlatch+.963*(1-(1-rise)**1.19);
-  const end=Math.max(0,t-4.034);
-  const latch=reduced?0:.022*sin(end*22)*exp(-6.5*end);
-  const brake=step(2.325,2.406,t)*(1-step(2.81,3.14,t));
-  const weight=Math.max(0,t-2.34);
-  const settle=(reduced?0:sin(weight*13)*exp(-5.4*weight)*6.9);
+  const lid=reduced?{angle:1,body:0}:lidAt(t-showTimes.latch);
+  // Past the stop the rubber gives a little; that part is kept apart so the lid's lighting never overshoots.
+  const opening=Math.min(1,lid.angle),latch=lid.angle-opening;
+  // The brake lights have been on since the side shot; the driver lets go before the trunk pops.
+  const brake=1-step(2.81,3.14,t);
+  const settle=reduced?0:rideAt(DRIVE_IN+t).heave+rideAt(DRIVE_IN+t).pitch*428+lid.body;
   // The camera approaches the fifth wheel, then makes room above the
   // hinge. Keep the bumper on the street and all speakers reachable.
   const finalH=Math.max(1118,1620/aspect);
@@ -31,7 +61,7 @@ export function fleetwoodMotion(seconds:number,bass:number,vibe:number,aspect:nu
   const load=step(3.1,4.18,t);
   const height=isHero?mix(close,wide,dolly):Math.max(1092,1566/aspect,finalH*(1.061-.101*head+.040*load-.026*hit-.004*drift));
   const px=isHero?mix(-213,0,dolly)-19*sin(Math.PI*dolly):0;
-  const jolt=reduced?0:vibe*1.42+settle-1.7*hit;
+  const jolt=reduced?0:vibe*1.1+settle+shove;
   const down=(isHero ? .897 : .938)-.5-(isHero?338:503)/height;
   const gold=step(4.05,4.45,t);
   return {t,hit,brake,opening,latch,isHero,height,dolly,px,jolt,down,gold};
@@ -60,6 +90,8 @@ vec3 lightPearl=vec3(.68,.82,1.);
 const side=`
 // Long, narrow sodium reflection travelling over the crown and chrome.
 float fPass=smoothstep(.025,2.275,fTime);
+float fStop=focus713(fpx,vec2(952.,526.),vec2(25.,112.))+focus713(fpx,vec2(1494.,474.),vec2(17.,86.));
+diffuseColor.rgb+=vec3(.8,.045,.012)*fStop*fBrake;
 float fLine=fx-(-220.+1960.*fPass)+.36*(fy-490.)+.0007*(fy-490.)*(fy-490.);
 float fStrip=bell713(fLine/101.)*.13+bell713(fLine/17.)*.18;
 float fClear=smoothstep(.016,.32,fLum);
@@ -67,11 +99,6 @@ float fWaist=bell713((fy-505.-.112*(fx-800.))/219.);
 float fMetal=smoothstep(.055,.64,fLum)*smoothstep(565.,666.,fy);
 diffuseColor.rgb+=lightWarm*fStrip*(.042+fClear*.69+fMetal)*fWaist;
 diffuseColor.rgb+=lightPearl*bell713((fLine-120.)/260.)*.052*fClear;
-// Individual spokes catch a moving light across the stationary front rim.
-vec2 spoke=(fpx-vec2(568.,690.))/vec2(77.,127.);
-float fArc=dot(spoke,vec2(cos(4.12*fTime-.5),sin(4.12*fTime-.5)));
-float fWire=bell713((length(spoke)-.8)*3.2)*smoothstep(.29,1.,fArc);
-diffuseColor.rgb+=lightPearl*fWire*fClear*.31*(1.-smoothstep(1.33,1.96,fTime));
 `;
 const tail=`
 float fBrakeLens=focus713(fpx,vec2(269.,617.),vec2(33.,132.))+focus713(fpx,vec2(1265.,617.),vec2(33.,132.));

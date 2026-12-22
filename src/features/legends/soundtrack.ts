@@ -134,6 +134,8 @@ export class WinSoundtrack {
     void el.play().catch(() => { /* blocked by user gesture policy or offline */ });
     return s;
   }
+  /** True while a win song is playing and not on its way out. */
+  isPlaying() { return !!this.el && !this.el.paused && !this.fade; }
   fadeOut(ms = 600) {
     const el = this.el; if (!el) return;
     clearInterval(this.fade);

@@ -219,7 +219,7 @@ export function mountMoveDemo(root: HTMLElement) {
           const ticket = wheelClaims.claim(crypto.randomUUID(),target,wins,'test');
           if (ticket) { lines.clear(); closeWheel = openWheel(root,sample,{ticket,reduced:still,sound,index:3,onDone:()=>{closeWheel=undefined;stop();}}); return; }
         }
-        show.play(wins,{reducedMotion:still,big:major,onStrike:strike,onStep:w=>{
+        show.play(wins,{reducedMotion:still,big:major,onStrike:strike,onBust:power=>sound.bust(power),onStep:w=>{
           lines.focus(w);
           if (w.type==='bonus' || w.type==='sweep' || (w.type==='line' && (w.count??0)>=5)) { impacts.burst(w.cells,still); sound.explode(); }
         },onDone:()=>{

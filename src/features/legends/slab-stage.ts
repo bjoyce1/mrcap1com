@@ -1,7 +1,9 @@
 import * as T from 'three';
 import {buildFleetwood} from './fleetwood';
 import {showTimes} from './fleetwood-motion';
-import {buildApproach,roadMotion,DRIVE_IN} from './fleetwood-drive';
+import {buildApproach} from './fleetwood-drive';
+import {buildRoad} from './fleetwood-road';
+import {BRAKE_AT,DRIVE_IN,METRE,REST_AT,roadMotion} from './road-motion';
 export {preloadFleetwood} from './fleetwood';
 export {showTimes} from './fleetwood-motion';
 
@@ -9,10 +11,9 @@ const ease=(x:number)=>{const t=Math.min(1,Math.max(0,x));return t*t*(3-2*t)};
 const fade=(x:number,a:number,b:number)=>ease((x-a)/(b-a));
 // The stage keeps the scene clock, cues and speaker pulses; the Fleetwood rig owns the car, the camera and its shot change.
 type Cue=keyof typeof showTimes;
-// The drive-in's own moments, read off its speed curve so the sound follows the picture: when the brakes come
-// on, when the car stands still, and when the idle fades (the latch, on the shifted clock).
-const when=(test:(t:number)=>boolean)=>{let t=0;while(t<DRIVE_IN&&!test(t))t+=.01;return +t.toFixed(2)};
-export const driveTimes={brake:when(t=>roadMotion(t).accel>0)-.01,rest:when(t=>roadMotion(t).speed<=0),end:DRIVE_IN+showTimes.latch};
+// The arrival's own moments, so the sound follows the picture: when the brakes come on, when the wheels stop, and
+// when the idle fades (the latch, on the shifted clock).
+export const driveTimes={brake:BRAKE_AT,rest:REST_AT,end:DRIVE_IN+showTimes.latch};
 type SlabOpts={reduced:boolean;images:HTMLImageElement[];onCue?:(cue:Cue)=>void;onFailure?:()=>void};
 export function mountSlab(host:HTMLElement,opts:SlabOpts){
  // The drawing buffer is kept between frames, so a resize or a recomposite never shows a cleared canvas.
@@ -26,7 +27,8 @@ export function mountSlab(host:HTMLElement,opts:SlabOpts){
  const parked=new T.Group();scene.add(parked);
  const frame=buildFleetwood(parked,camera,host,opts.images);
  const approach=buildApproach(scene,camera,opts.images[3]);
- const shot=(driving:boolean)=>{approach.car.visible=driving;parked.visible=!driving};
+ const road=buildRoad(scene);
+ const shot=(driving:boolean)=>{approach.car.visible=driving;parked.visible=!driving;road.mesh.visible=driving};
  let box={w:1,h:1,top:0,stage:1,base:0},curb=false;
  // The parked 3/4 shot sees the street from higher up. Its backdrop is the same picture (curb at .56 of 1672x941)
  // sized to cover and placed so the curb sits just behind the far front tire, following the dolly.
@@ -40,6 +42,25 @@ export function mountSlab(host:HTMLElement,opts:SlabOpts){
    host.style.setProperty('--fw-bk',(b/box.base).toFixed(5));
   }
   if(on!==curb){curb=on;host.style.setProperty('--fw-hero',on?'1':'0')}
+ }
+ // Where the backdrop's own street begins, as a fraction of the stage, matching how pop-trunk.css sizes the picture.
+ function horizon(){
+  const slim=window.innerWidth<=750&&box.h>=501;
+  const y=slim?box.top+.6*box.stage+.013*box.h:box.h*.5+.06*Math.max(box.h,box.w*941/1672);
+  return T.MathUtils.clamp((box.h*.5+(y-box.h*.5)*1.06-box.top)/box.stage,.2,.8);
+ }
+ const LENS=2600;
+ function sideRoad(m:ReturnType<typeof approach.frame>){
+  const w=m.height*camera.aspect,deep=Math.max(40,(.897-horizon())*m.height),side=LENS/METRE;
+  road.frame({x:-w/2,y:0,w,h:m.height,lens:[0,horizon()*m.height,LENS,deep/METRE],axis:[-1,0],
+   travel:(m.travel+m.offset)/METRE,speed:m.speed/METRE,car:side,lane:side-1.05,deep,poles:1,fade:1},el.width,el.height);
+ }
+ // The low shot's ground, measured from its plate: the sills and tire marks meet at x -232 on a horizon at 440.
+ function lowRoad(t:number,m:{height:number;px:number;down:number}){
+  const at=roadMotion(DRIVE_IN+t),w=m.height*camera.aspect;
+  road.mesh.visible=true;
+  road.frame({x:768+m.px-w/2,y:512-(.5+m.down)*m.height,w,h:m.height,lens:[768,440,1030,.86],axis:[-.69,.724],
+   travel:at.travel/METRE,speed:at.speed/METRE,car:-1.22,lane:-.5,deep:408,poles:0,fade:1},el.width,el.height);
  }
  function size(){
   const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);
@@ -60,7 +81,7 @@ export function mountSlab(host:HTMLElement,opts:SlabOpts){
  function warm(){
   const hidden:T.Object3D[]=[],maps=new Set<T.Texture>([approach.map]);
   // The drive-in first, at rest in frame, so its plate and both shaders are compiled and uploaded.
-  shot(true);approach.frame(DRIVE_IN);
+  shot(true);sideRoad(approach.frame(DRIVE_IN));
   renderer.initTexture(approach.map);renderer.compile(scene,camera);renderer.render(scene,camera);
   // Then both parked shots with every part shown, in the open pose, which is the frame that is read back.
   shot(false);frame(showTimes.ready+2,0,0,false);
@@ -99,21 +120,25 @@ export function mountSlab(host:HTMLElement,opts:SlabOpts){
    if(cue==='drop'||cue==='answer')kick(cue==='drop'?1.14:.87);
    if(!opts.reduced||cue==='ready')opts.onCue?.(cue);
   }
-  let bass=0,vibe=0;
+  let bass=0,vibe=0,shove=0;
   for(let i=pulses.length-1;i>=0;i--){
    const p=pulses[i],u=(now-p.time)/1000;
-   if(u<0)continue;if(u>.82){pulses.splice(i,1);continue}
+   if(u<0)continue;if(u>1.6){pulses.splice(i,1);continue}
+   // Each hit also shoves the whole body down on its springs, which then rocks at its own slow rate.
+   shove-=p.power*7*Math.exp(-2.6*u)*Math.sin(8.6*u);
+   if(u>.82)continue;
    const amp=p.power*(1-Math.exp(-138*u))*Math.exp(-6.1*u);
    bass+=amp*(1.26+.27*Math.sin(62*u));vibe+=amp*Math.sin(83*u);
   }
   bass=Math.min(1.15,bass);
   // The parked rig still runs under the drive-in so the tap geometry is published; the drive then takes the camera.
-  shot(driving);const m=frame(t,bass,vibe,opts.reduced);
+  shot(driving);const m=frame(t,bass,vibe,opts.reduced,Math.max(-15,shove));
   street(!driving&&m.isHero,m.height);
-  if(driving)approach.frame(elapsed);
+  if(driving)sideRoad(approach.frame(elapsed));else if(m.isHero)lowRoad(t,m);
   renderer.render(scene,camera);
   host.style.setProperty('--pt-bass',bass.toFixed(3));
-  host.style.setProperty('--pt-pan',(1-track).toFixed(4));
+  // The skyline slides past slowly while the camera travels with the car.
+  host.style.setProperty('--pt-pan',(driving?1.25-1.25*elapsed/DRIVE_IN:(1-track)*.25).toFixed(4));
  }
  function loop(now:number){
   if(stopped)return;

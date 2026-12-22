@@ -2,11 +2,14 @@
 // The cut between focal lengths is at the brake cue. All panel UV coordinates
 // refer to the three matching 1536 x 1024 transparent automotive plates.
 import * as T from 'three';
-import heroURL from './fleetwood-hero.png';
+// The low shot's plate with the still wheels lifted out; the turning ones are built in fleetwood-wheel.ts.
+import heroURL from './fleetwood-rolling.webp';
 import openURL from './fleetwood-open.png';
 import closedURL from './fleetwood-closed.png';
-import {fleetwoodMotion,installFleetwoodLights} from './fleetwood-motion';
+import {fleetwoodMotion,installFleetwoodLights,showTimes} from './fleetwood-motion';
 import {preloadApproach} from './fleetwood-drive';
+import {buildSwanga} from './fleetwood-wheel';
+import {DRIVE_IN,rideAt,roadMotion} from './road-motion';
 
 export const fleetwoodStill=openURL;
 type Plate=[number,number,number,number];
@@ -26,6 +29,34 @@ function make<TG extends T.BufferGeometry,TM extends T.Material>(p:T.Object3D,g:
  const o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o;
 }
 function paint(tex:T.Texture){return new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,alphaTest:.44,toneMapped:false})}
+// The body rides on its springs while the tires stay on the road: each plate lifts its painted body by "lift" and
+// leaves the tires, and everything bolted to the axles, where they are.
+type Lift={value:T.Vector2};
+const heroBody=`
+float carried(vec2 p){
+ float rear=min(length((p-vec2(563.,672.))/vec2(88.,166.)),length((p-vec2(626.,742.))/vec2(116.,108.)));
+ float front=min(length((p-vec2(86.,532.))/vec2(31.,93.)),length((p-vec2(118.,575.))/vec2(56.,56.)));
+ float caps=min(length(p-vec2(452.,688.))/25.,length(p-vec2(20.,531.))/14.);
+ return smoothstep(1.,1.3,min(min(rear,front),caps));
+}
+float lifted(vec2 p){return mix(uLift.x,uLift.y,(p.x-86.)/477.);}
+`;
+const tailBody=`
+float carried(vec2 p){
+ float side=smoothstep(190.,206.,p.x)*(1.-smoothstep(1330.,1346.,p.x));
+ float tire=max(1.-smoothstep(88.,104.,abs(p.x-288.)),1.-smoothstep(88.,104.,abs(p.x-1248.)));
+ return side*(1.-tire*smoothstep(905.,985.,p.y));
+}
+float lifted(vec2 p){return uLift.x;}
+`;
+function sprung(m:T.MeshBasicMaterial,lift:Lift,body:string){
+ m.onBeforeCompile=shader=>{
+  shader.uniforms.uLift=lift;
+  shader.fragmentShader='uniform vec2 uLift;\n'+body+shader.fragmentShader.replace('#include <map_fragment>',
+   'vec2 bp=vec2(vMapUv.x,1.-vMapUv.y)*vec2(1536.,1024.);\ndiffuseColor*=texture2D(map,vMapUv-vec2(0.,lifted(bp)*carried(bp)/1024.));');
+ };
+ return m;
+}
 function dye(color:string){return new T.MeshBasicMaterial({color,side:T.DoubleSide,toneMapped:false})}
 function surface(p:T.Object3D,material:T.MeshBasicMaterial,rect:Plate,z:number){
  const [x,y,r,b]=rect;
@@ -92,7 +123,16 @@ export function buildFleetwood(scene:T.Object3D,camera:T.PerspectiveCamera,host:
  oval(lead,'#08050e',772,705,-11,1880,360,.95);
  oval(lead,'#06040c',597,831,-3,563,78,.98);
  oval(lead,'#06040c',140,620,-3,310,53,.94);
- surface(lead,paint(hero),[0,0,W,H],0);
+ const heroLift:Lift={value:new T.Vector2()},tailLift:Lift={value:new T.Vector2()};
+ surface(lead,sprung(paint(hero),heroLift,heroBody),[0,0,W,H],0);
+ // Rear and front wheels at the places, sizes and axle angles measured from the plate.
+ const NEAR=200;
+ const wheels=([[569,672,156.2,.507,-131,-11,.36],[91,532,83.9,.317,-71,1,.36]] as const).map(([x,y,size,facing,ax,ay])=>{
+  const s=buildSwanga({lacing:true,cap:false}),reach=Math.sqrt(1-facing*facing)/Math.hypot(ax,ay);
+  s.hub.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),new T.Vector3(ax*reach,ay*reach,facing));
+  s.hub.scale.setScalar(size*(F-NEAR)/F);lead.add(s.hub);
+  return {...s,x:x-W/2,y:H/2-y};
+ });
  const glint=oval(lead,'#fff5dc',453,691,8,41,39,0);
  const sun=oval(lead,'#ffb269',295,484,8,220,9,0);
  // The body plate is a flat picture of a deep car: its cabin has to sit behind the raised lid, whose hinge is 388
@@ -102,9 +142,10 @@ export function buildFleetwood(scene:T.Object3D,camera:T.PerspectiveCamera,host:
  oval(back,'#05030c',768,974,-14,1560,179,.97);
  for(const x of [300,1236])oval(back,'#05030b',x,1012,-8,520,64,.95);
  // The matched body and rear glass remain stationary under the lid assembly.
- surface(back,paint(closed),[0,0,W,H],-4);
- const rack=surface(rear,paint(open),[307,427,1225,790],1);
- const inside=place(rear);const left=cone(inside,open,555),right=cone(inside,open,977);
+ surface(back,sprung(paint(closed),tailLift,tailBody),[0,0,W,H],-4);
+ const body=place(rear);
+ const rack=surface(body,paint(open),[307,427,1225,790],1);
+ const inside=place(body);const left=cone(inside,open,555),right=cone(inside,open,977);
  // The lenses themselves are lit on the plate by the motion shader; only their soft reflection on the street is added here.
  const roads=[269,1266].map(x=>{
   const road=oval(back,'#de1a3c',x,1001,-6,211,156,0);
@@ -112,7 +153,7 @@ export function buildFleetwood(scene:T.Object3D,camera:T.PerspectiveCamera,host:
   return road;
  });
  const leds=Array.from({length:13},(_,i)=>make(inside,new T.BoxGeometry(4.3,1,2),dye(i%4===0?'#ff7336':'#ffd37c'),(i-6)*6,-150,9));
- const hinge=place(rear,0,91,-388);
+ const hinge=place(body,0,91,-388);
  // Outside skin on the vertical return. The quilted interior runs along
  // the underside of the deck at 90 degrees and pivots into view.
  // The outer skin and its backing hang from the lid's rear edge as one lip. Flat boxes behind a curved lid show as
@@ -142,16 +183,17 @@ export function buildFleetwood(scene:T.Object3D,camera:T.PerspectiveCamera,host:
  const up=new T.Vector3(0,1,0);
  // One set of lights per rig, installed before the first render. All timing below comes from fleetwoodMotion.
  const light=installFleetwoodLights(scene,hero,closed,open);
- return (time:number,bass:number,vibe:number,reduced:boolean)=>{
-  const m=fleetwoodMotion(time,bass,vibe,Math.max(.19,camera.aspect),reduced);
+ return (time:number,bass:number,vibe:number,reduced:boolean,shove=0)=>{
+  const m=fleetwoodMotion(time,bass,vibe,Math.max(.19,camera.aspect),reduced,shove);
   const {t,hit:a,opening,latch,isHero,height,dolly,px,jolt,down}=m;
   light(m);
   lead.visible=isHero;rear.visible=!isHero;
 
   rack.visible=opening>.001;inside.visible=opening>.245;
-  hinge.rotation.x=-PI*.5*(opening+latch)+vibe*.003;
+  hinge.rotation.x=-PI*.5*(opening+latch)+vibe*.0055;
   for(const f of arms)f(hinge.rotation.x);
-  const fold=1-T.MathUtils.smoothstep(opening,.7,.985);lip.visible=fold>.012;lip.scale.y=Math.max(.012,fold);
+  // Once the lid has reached its stop the lip stays folded, so a bounce never flashes its edge.
+  const fold=t>showTimes.drop-.06?0:1-T.MathUtils.smoothstep(opening,.7,.985);lip.visible=fold>.012;lip.scale.y=Math.max(.012,fold);
   for(const road of roads)road.material.opacity=.04+.2*m.brake+.06*a;
   const activity=.5+.5*sin(t*12);
   if(inside.visible){
@@ -163,12 +205,20 @@ export function buildFleetwood(scene:T.Object3D,camera:T.PerspectiveCamera,host:
   }
   camera.up.copy(up);camera.position.set(px,0,F);camera.lookAt(px,0,0);
   camera.fov=2*Math.atan(height/(2*F))*180/PI;camera.near=F-1000;camera.far=F+1300; // a tight depth range: the lid's skin, lining and sign sit only a few units apart
-  camera.updateProjectionMatrix();camera.projectionMatrix.elements[9]+=2*(down+jolt/height);
+  camera.updateProjectionMatrix();camera.projectionMatrix.elements[9]+=2*down;
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   glint.material.opacity=.9*exp(-(((t-.49)/.088)**2));
   sun.material.opacity=.45*sin(PI*dolly);sun.position.x=mix(-620,-350,dolly);
 
-  rear.position.y=jolt;
+  // Low shot: the wheels keep turning by the same distance the road moves, and the body leans on its springs.
+  // The near rear corner is about 1.45 times the side plate's scale, the far front corner about .75.
+  if(isHero){
+   const at=DRIVE_IN+t,road=roadMotion(at),ride=rideAt(at);
+   heroLift.value.set((ride.heave-ride.pitch*428)*.75,(ride.heave+ride.pitch*428)*1.45+vibe);
+   const k=(F-NEAR)/F;
+   for(const w of wheels){w.hub.position.set(w.x*k+px*(1-k),w.y*k,NEAR);w.spin.rotation.z=road.radians}
+  }
+  tailLift.value.set(jolt,0);body.position.y=jolt;
   const center=.5+down+105/height;
   host.style.setProperty('--pt-sink',((down)*100).toFixed(3)+'%');
   host.style.setProperty('--fw-center',(center*100).toFixed(3)+'%');

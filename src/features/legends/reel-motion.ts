@@ -1,18 +1,21 @@
 // The regular reels' motion, taken from the promo: six contacts on 96 BPM eighth notes, one strip speed, one brake and
 // one recoil. Pure numbers only, so the real spin, every preview and the tests read the same clock. Never sees a board.
 export const BEAT_MS=312.5,FIRST_MS=750,TEASE_MS=700;
-export const WIND_MS=90,ACCEL_MS=160,BRAKE_MS=190,RECOIL_MS=190;
+export const WIND_MS=90,ACCEL_MS=140,BRAKE_MS=170,RECOIL_MS=230;
 /** In tiles: the small pull back before the roll, and how far a reel runs past its stop before it comes back. */
-export const WIND=.1,RECOIL=.084;
-/** Tiles per second the strip aims for; each reel lands within a few percent of it so it travels whole tiles. */
-export const SPEED=6.7;
+export const WIND=.24,RECOIL=.17;
+/** Tiles per second the strip aims for; each reel lands close to it so it travels whole tiles. */
+export const SPEED=10.5;
 /** A winning tile's forward spring: its peak this long after contact, back to rest by SPRING_MS. */
-export const POP_MS=55,SPRING_MS=260,POP_SCALE=1.1;
+export const POP_MS=70,SPRING_MS=340,POP_SCALE=1.24;
 
+/** Fast reels (the player's own switch): the same stops in the same order, closer together. */
+export const FAST_FIRST_MS=480,FAST_BEAT_MS=110,FAST_TEASE_MS=420;
 /** When each reel makes contact, in ms from the start of motion. An anticipating reel and those after it wait longer. */
-export function contactTimes(anticipate:readonly unknown[]=[]){
+export function contactTimes(anticipate:readonly unknown[]=[],fast=false){
   let extra=0;
-  return Array.from({length:6},(_,i)=>{if(anticipate[i])extra+=TEASE_MS;return FIRST_MS+i*BEAT_MS+extra;});
+  const [first,beat,tease]=fast?[FAST_FIRST_MS,FAST_BEAT_MS,FAST_TEASE_MS]:[FIRST_MS,BEAT_MS,TEASE_MS];
+  return Array.from({length:6},(_,i)=>{if(anticipate[i])extra+=tease;return first+i*beat+extra;});
 }
 /** Whole tiles a reel travels to reach `contact` at close to SPEED, and the exact speed that makes it so. */
 export function reelPlan(contact:number){
@@ -52,7 +55,7 @@ export function projectDeck(w:number,h:number,cam:Pick<DeckCamera,'x'|'y'|'z'|'p
  * bounds plus a small margin of cabinet padding. */
 export function deckCamera(width:number,height:number):DeckCamera{
   const k=Math.max(0,Math.min(1,(width-340)/420));
-  const cam={y:5.5+3*k,x:2.5+1.5*k,z:-(.9+.6*k),perspective:Math.max(900,width*1.9),scale:1,margin:Math.min(20,width*.028)};
+  const cam={y:6.5+3.5*k,x:3.5+2*k,z:-(1.2+.9*k),perspective:Math.max(900,width*1.9),scale:1,margin:Math.min(20,width*.028)};
   for(let i=0;i<4;i++){
     const over=Math.max(...projectDeck(width,height,cam).map(([x,y])=>Math.max(Math.abs(x)/(width/2+cam.margin),Math.abs(y)/(height/2+cam.margin))));
     cam.scale/=over;

@@ -44,7 +44,7 @@ export function hitSchedule(
 }
 
 /** How long one cell's own presentation runs before the next step may start. */
-export const STEP_HOLD = Object.freeze({ artist: HIT_STEP_MS, vinyl: 1450 + 220, flat: 880, none: 560 });
+export const STEP_HOLD = Object.freeze({ artist: HIT_STEP_MS, vinyl: 1450 + 220, flat: 1450, none: 680 });
 export type FreshStep = HitStep & { fresh: HitCell[]; hold: number };
 
 /**

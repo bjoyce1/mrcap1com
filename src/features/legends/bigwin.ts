@@ -4,6 +4,7 @@ import { countUpMs, tiersFor } from "./fx";
 import type { SynthSound } from "./motion";
 import type { Layers } from "./layers";
 import { playSignature } from "./signature-player";
+import { kickFrames } from "./blast-physics";
 
 type Coin = { x: number; y: number; vx: number; vy: number; r: number; spin: number; spinV: number; age: number; life: number };
 
@@ -21,10 +22,11 @@ class CoinShower {
   start(level: number) { this.size(); this.raining = level; this.last = performance.now(); if (!this.raf) this.raf = requestAnimationFrame(this.loop); }
   stopRain() { this.raining = 0; }
   burst(level: number) {
-    const n = Math.round([0, 26, 46, 80][level] * this.scale());
+    const n = Math.round([0, 60, 100, 160][level] * this.scale());
     for (let i = 0; i < n; i++) {
-      const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.9, speed = 7 + Math.random() * 9;
-      this.coins.push(this.coin(this.w / 2 + (Math.random() - 0.5) * 60, this.h * 0.55, Math.cos(a) * speed, Math.sin(a) * speed));
+      // Two cannons in the bottom corners fire across the screen, and every third coin goes straight up the middle.
+      const lane = i % 3, side = lane === 0 ? 1 : lane === 1 ? -1 : 0, lift = Math.sqrt(this.h) * (0.62 + Math.random() * 0.36);
+      this.coins.push(this.coin(side ? (side > 0 ? -10 : this.w + 10) : this.w / 2 + (Math.random() - 0.5) * 90, this.h * (side ? 1.02 : 0.7), side ? side * this.w * (0.004 + Math.random() * 0.011) : (Math.random() - 0.5) * 9, -lift));
     }
   }
   private coin(x: number, y: number, vx: number, vy: number): Coin {
@@ -56,6 +58,7 @@ class CoinShower {
 
 export class BigWin {
   private stopPortrait?: () => void;
+  private slams: Animation | null = null;
   el: HTMLDivElement; private coins: CoinShower; private resolve: (() => void) | null = null;
   private counting = false; private finishNow: (() => void) | null = null; private timer = 0; private raf = 0;
   constructor(host: HTMLElement, private sound: SynthSound) {
@@ -100,6 +103,7 @@ export class BigWin {
         tierEl.textContent = t.label; this.el.dataset.level = String(reached);
         tierEl.classList.remove("slam"); void tierEl.offsetWidth; tierEl.classList.add("slam");
         this.coins.start(reached); this.coins.burst(reached);
+        this.slams?.cancel(); this.slams = this.q<HTMLElement>(".bigwin-core").animate?.(kickFrames(1, 900, reached % 2 ? 1 : -1), { duration: 560, composite: "add" }) ?? null;
         this.sound.tier(reached); this.sound.feel(reached === 3 ? [60, 40, 120] : [40]);
       }
     };

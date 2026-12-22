@@ -5,6 +5,8 @@ import {freshSteps,hitSchedule,isArtist,type FreshStep,type HitWin} from './hits
 import {layerTextures,type LayerTextures} from './layers';
 import {beginCrew,cheerCrew,tapCrew} from './crew-stage';
 import {playSignature, TILE_GESTURE_MS} from './signature-player';
+import { blastFor, type Blast } from './blast';
+import { force } from './blast-physics';
 import { useAudioAnalyzerStore } from '@/stores/audioAnalyzerStore';
 import kRinoPortrait from '@/assets/legends/k-rino-portrait.webp.asset.json';
 import murderOnePortrait from '@/assets/legends/murder-one-portrait.webp.asset.json';
@@ -23,7 +25,7 @@ export type ReelControl={skip?:(()=>void)|null};
 export type Win={type:string;payline?:number;count?:number;symbol?:string;cells:string[];inspectionRejected?:boolean};
 /** Per reel: false, or which tease lengthens and lights it ('bonus': two 713s landed; 'sweep': one artist on every reel so far). */
 export type Tease=false|'bonus'|'sweep';
-type ReelOptions={reducedMotion?:boolean;anticipate?:(Tease|boolean)[];/** Confirmed winning cells ('col:row'), when the caller already has them: those tiles land with a stronger spring. */hits?:readonly string[];teaseColor?:string;control?:ReelControl;onReady?:()=>void;onStop?:(reel:number)=>void;onAnticipate?:(kind:Tease)=>void};
+type ReelOptions={reducedMotion?:boolean;/** Shorter spin, same stops and same result. */fast?:boolean;anticipate?:(Tease|boolean)[];/** Confirmed winning cells ('col:row'), when the caller already has them: those tiles land with a stronger spring. */hits?:readonly string[];teaseColor?:string;control?:ReelControl;onReady?:()=>void;onStop?:(reel:number)=>void;onAnticipate?:(kind:Tease)=>void};
 export const symbolUrl=(id:string)=>PORTRAITS[id]??`/games/spc-legends/symbols/${id}.webp`;
 // Tile art that is loaded and decoded, by address. A reel strip only uses filler art from this set, and a spin waits a
 // bounded moment for its landing art, so a moving reel never shows an empty frame where a picture is still arriving.
@@ -176,9 +178,9 @@ export function renderBoard(container,board,hits=[]){
  * those already confirmed cells land harder. The deck's camera bank is a transform on `container` alone: tile pitch
  * is measured before it starts and it is gone before this resolves, so everything measured afterwards is square.
  */
-export async function animateReels(container:HTMLElement,previous:string[][],target:string[][],{reducedMotion=false,anticipate=[],hits=[],teaseColor='',control={},onReady=()=>{},onStop=()=>{},onAnticipate=()=>{}}:ReelOptions={}){
+export async function animateReels(container:HTMLElement,previous:string[][],target:string[][],{reducedMotion=false,fast=false,anticipate=[],hits=[],teaseColor='',control={},onReady=()=>{},onStop=()=>{},onAnticipate=()=>{}}:ReelOptions={}){
   // The crew stage reacts to reels as they land. It is handed the reel number only, never the board.
-  const crew=beginCrew(container);
+  const crew=beginCrew(container),blast=reducedMotion?null:blastFor(container);
   if(reducedMotion){renderBoard(container,target);for(let i=0;i<6;i++){onStop(i);crew.land(i);}crew.finish();return;}
   container.setAttribute('aria-busy','true');
   container.classList.remove('has-wins');
@@ -195,7 +197,7 @@ export async function animateReels(container:HTMLElement,previous:string[][],tar
   // and never hides its tile: the reel lands on the real symbol either way.
   await whenArt(target.flat());
   const known=[...new Set([...from.flat(),...target.flat()])];
-  const contacts=contactTimes(anticipate),winners=new Set(hits);
+  const contacts=contactTimes(anticipate,fast),winners=new Set(hits);
   const reels=[];
   for(let col=0;col<6;col++){
     const contact=contacts[col];
@@ -221,12 +223,15 @@ export async function animateReels(container:HTMLElement,previous:string[][],tar
   // Height-only resizes (mobile URL bar collapsing while scrolling) leave tile sizes alone and are ignored.
   const startWidth=innerWidth,onResize=()=>{if(innerWidth!==startWidth)finishAll();};
   addEventListener('resize',onResize);
+  // Anything left over from the last show lets go, so the deck is measured standing still.
+  blast?.reset();
   // Every pitch is read on the square deck, before the camera moves it.
   const pitches=reels.map(({track})=>{const first=track.firstElementChild!,second=first.nextElementSibling!;return second.getBoundingClientRect().top-first.getBoundingClientRect().top;});
   const deck=container.getBoundingClientRect(),world=container.closest('.legends-world');
   world?.classList.add('reels-rolling');
   const camera=deck.width>0&&container.animate?container.animate(cameraKeyframes(deck.width,deck.height,contacts[5]),{duration:contacts[5]}):null;
   if(camera){running.push(camera);if(skipped)camera.finish();}
+  let teased=false;
   const tasks=reels.map(async item=>{
     const {reel,track,col,contact}=item,pitch=pitches[col];
     // Small wind-up, steady travel, one decisive brake that ends a little past the stop.
@@ -247,14 +252,20 @@ export async function animateReels(container:HTMLElement,previous:string[][],tar
     if(!skipped){
       recoil=track.animate([{transform:`translate3d(0,${(-pitch*RECOIL).toFixed(3)}px,0)`},{transform:'translate3d(0,0,0)'}],{duration:RECOIL_MS,easing:'cubic-bezier(.22,.7,.3,1)'});
       running.push(recoil);
-      stopSparks(reel);stopSweep(reel);
-      for(let row=0;row<3;row++)if(winners.has(`${col}:${row}`))landHit(track.children[row] as HTMLElement,row);
+      const won=[0,1,2].map(row=>winners.has(`${col}:${row}`));
+      if(blast)blast.land(reel,col,won.some(Boolean));else stopSparks(reel);
+      stopSweep(reel);
+      for(let row=0;row<3;row++){const tile=track.children[row] as HTMLElement;if(won[row])landHit(tile,row);else squash(tile);}
     }
     onStop(col);crew.land(col);
-    const teasing=reels.filter(r=>!r.stopped&&anticipate[r.col]);
-    if(!skipped&&teasing.length&&!teasing.some(r=>r.reel.classList.contains('anticipate'))){
-      teasing.forEach(r=>{r.reel.classList.add('anticipate');if(anticipate[r.col]==='sweep'){r.reel.classList.add('sweep-tease');r.reel.style.setProperty('--tease',teaseColor||'#ffd27a');}});
-      const kind=anticipate[teasing[0].col];onAnticipate(kind==='sweep'?'sweep':'bonus');
+    // Only the very next reel lights, once every reel before it has landed: the wait never gives away a later reel.
+    const next=reels[col+1],kind=next&&!next.stopped?anticipate[col+1]:false;
+    if(!skipped&&kind&&reels.every(r=>r.col>col||r.stopped)){
+      const sweep=kind==='sweep',first=!teased;teased=true;
+      next.reel.classList.add('anticipate');if(sweep){next.reel.classList.add('sweep-tease');next.reel.style.setProperty('--tease',teaseColor||'#ffd27a');}
+      blast?.stream(next.reel,sweep?teaseColor||'#ffd27a':'#ff4fd8');
+      if(first||sweep)blast?.tease(sweep?(col===4?'ONE MORE!':'HOLD UP!'):'ONE MORE 713!');
+      if(first)onAnticipate(sweep?'sweep':'bonus');
     }
     setTimeout(()=>reel.classList.remove('settle','landing'),520);
     // The reel counts as landed once it is back at exactly zero, so win marks are measured on resting tiles.
@@ -271,6 +282,10 @@ export async function animateReels(container:HTMLElement,previous:string[][],tar
 function stopSweep(reel:HTMLElement){
   const sweep=document.createElement('i');sweep.className='stop-sweep';sweep.setAttribute('aria-hidden','true');
   reel.append(sweep);sweep.addEventListener('animationend',()=>sweep.remove(),{once:true});setTimeout(()=>sweep.remove(),600);
+}
+/** Every other tile takes its weight too: squashed flat against the stop, then back to its own shape. */
+function squash(tile:HTMLElement){
+  tile.animate?.([{transform:'none'},{transform:'scale(1.035,.9)',offset:.22,easing:'cubic-bezier(.3,0,.3,1)'},{transform:'scale(.985,1.035)',offset:.55},{transform:'none'}],{duration:SPRING_MS});
 }
 /** A confirmed winning tile's contact: a short forward spring that peaks POP_MS after it lands, with a glint and its
  * gold edge. The outer rows grow inward so nothing is cut by the reel window. */
@@ -356,21 +371,23 @@ export class PaylineOverlay {
 export class HitShow {
   board:HTMLElement;layer:HTMLDivElement;timers:ReturnType<typeof setTimeout>[]=[];
   private generation=0;
+  private blast:Blast|null=null;
+  private onBust:(power:number)=>void=()=>{};
   private stopPortraits:(()=>void)[]=[];
   constructor(board:HTMLElement){
     this.board=board;this.layer=document.createElement('div');this.layer.className='hit-layer';this.layer.setAttribute('aria-hidden','true');board.append(this.layer);preloadVinylSpin();
   }
   clear(){
-    this.generation++;
+    this.generation++;this.blast?.leave();
     this.stopPortraits.splice(0).forEach(stop=>stop());
     this.timers.forEach(clearTimeout);this.timers=[];this.layer.replaceChildren();
-    this.board.querySelectorAll('.popping').forEach(el=>el.classList.remove('popping'));this.board.classList.remove('lg-shake','hit-striking');
+    this.board.querySelectorAll('.popping').forEach(el=>el.classList.remove('popping'));this.board.classList.remove('hit-striking');
     // Every latched edge lets go in the same moment, so the win eases out as one.
     this.board.querySelectorAll('.latched').forEach(el=>el.classList.remove('latched'));
   }
-  /** `onStrike` fires as each confirmed cell latches (index counts strikes in this show). `latchOnly` strikes and
+  /** `onBust` fires as a win's Legend and its words slam down (0 to 1, how hard). `onStrike` fires as each confirmed cell latches (index counts strikes in this show). `latchOnly` strikes and
    * latches the cells without their feature pops, for a scene that takes over straight after. */
-  play(wins:HitWin[],{reducedMotion=false,big=false,latchOnly=false,onStep=(_win:HitWin)=>{},onStrike=(_strike:{col:number;index:number})=>{},onDone=()=>{}}={}){
+  play(wins:HitWin[],{reducedMotion=false,big=false,latchOnly=false,onStep=(_win:HitWin)=>{},onStrike=(_strike:{col:number;index:number})=>{},onBust=(_power:number)=>{},onDone=()=>{}}={}){
     this.clear();
     // Reels have settled and these wins are confirmed: the crew answers once, also when motion is reduced.
     cheerCrew(this.board,wins);
@@ -380,8 +397,9 @@ export class HitShow {
     if(wins.some(w=>w.type==='sweep'))for(let i=steps.length-1;i>0;i--)if(!steps[i].fresh.length)steps.splice(i,1);
     if(!steps.length){onDone();return;}
     // Edges arrive with each strike instead of all at once; the plaque carries a sweep's weight, so it gets no shake.
-    this.board.classList.add('hit-striking');this.strikes=0;this.onStrike=onStrike;
-    if(big&&!wins.some(w=>w.type==='sweep')){this.board.classList.add('lg-shake');this.later(520,()=>this.board.classList.remove('lg-shake'));}
+    this.board.classList.add('hit-striking');this.strikes=0;this.onStrike=onStrike;this.onBust=onBust;
+    this.blast=blastFor(this.board);this.blast?.measure();steps.forEach(s=>this.blast?.warm(s.win.symbol));
+    if(big&&!wins.some(w=>w.type==='sweep'))this.blast?.shake(1);
     // Count each step from paint readiness. A cold decode must not take time
     // away from the sixth portrait. clear() also cancels pending continuations.
     const advance=async(index:number)=>{
@@ -399,8 +417,8 @@ export class HitShow {
   private onStrike:(strike:{col:number;index:number})=>void=()=>{};
   /** The tactile moment a confirmed cell joins the win: its real tile takes the fine edge and keeps it, the seat over
    * that reel answers, and the caller adds its accent. One per reel per step, so a column never double-taps. */
-  private strike(tile:HTMLElement,col:number,first:boolean){
-    tile.classList.add('latched');
+  private strike(tile:HTMLElement,col:number,first:boolean,power:number){
+    tile.classList.add('latched');this.blast?.strike(tile,power);
     if(!first)return;
     tapCrew(this.board,col);
     this.onStrike({col,index:this.strikes++});
@@ -410,10 +428,15 @@ export class HitShow {
     const generation=this.generation;
     this.stopPortraits.splice(0).forEach(stop=>stop());
     this.layer.replaceChildren();this.board.querySelectorAll('.popping').forEach(el=>el.classList.remove('popping'));
+    // Once the last tile of the win has struck, the payoff busts out of it.
+    if(!latchOnly){
+      const end=step.cells.at(-1),lead=end?this.board.querySelector<HTMLElement>(`.reels [data-cell="${end.key}"]`):null;
+      this.later((step.fresh.length?Math.max(...step.fresh.map(c=>c.delay))+150:0),()=>void this.blast?.bust(step,lead,()=>this.onBust(power)));
+    }
     const box=this.board.getBoundingClientRect();
     const prepared:{pop:HTMLDivElement;tile:HTMLElement;delay:number;id:string;textures:LayerTextures|null;vinyl:VinylSpin|null}[]=[];
-    const reels=new Set<number>();
-    const latch=(tile:HTMLElement,cell:{col:number;delay:number})=>{const first=!reels.has(cell.col);reels.add(cell.col);this.later(cell.delay,()=>this.strike(tile,cell.col,first));};
+    const reels=new Set<number>(),power=force(step.win);
+    const latch=(tile:HTMLElement,cell:{col:number;delay:number})=>{const first=!reels.has(cell.col);reels.add(cell.col);this.later(cell.delay,()=>this.strike(tile,cell.col,first,power));};
     for(const cell of step.fresh){
       const tile=this.board.querySelector<HTMLElement>(`.reels [data-cell="${cell.key}"]`);if(!tile)continue;
       latch(tile,cell);
@@ -423,7 +446,7 @@ export class HitShow {
       const mult=step.win.type==='multiplier'||id==='double-wild';
       const wild=id==='wild'||id==='double-wild';
       pop.className=`hit-pop${isArtist(id)?' is-char':''}${wild?' is-wild':''}${id==='bonus'?' is-bonus':''}${mult?' is-mult':''}${step.win.type==='sweep'?' is-sweep':''}`;
-      pop.style.cssText=`left:${r.left-box.left}px;top:${r.top-box.top}px;width:${r.width}px;height:${r.height}px;--d:${cell.delay}ms;--sym:${SYMBOL_MAP[id]?.color||'#ffd27a'}`;
+      pop.style.cssText=`left:${r.left-box.left}px;top:${r.top-box.top}px;width:${r.width}px;height:${r.height}px;--d:${cell.delay}ms;--tilt:${(cell.col%2?1:-1)*(3+cell.row)}deg;--sym:${SYMBOL_MAP[id]?.color||'#ffd27a'}`;
       // A loaded Legend performs on a canvas drawn from the cached layer images. Everything else keeps the flat pop.
       const textures=isArtist(id)?layerTextures(id):null;
       pop.append(textures?makeSignatureHost(id):makeTile(id));
@@ -543,6 +566,13 @@ export class SynthSound {
     osc.connect(vol);vol.connect(this.master??this.ctx.destination);osc.start(t);osc.stop(t+.45);
     this.noise(.16,700,90,.05);this.feel([28,18,40]);
   }
+  /** A Legend busting out: a hard crack, the plaque's low hit and a gold stab. `power` 0 to 1 opens it up. */
+  bust(power=.6){
+    this.noise(.06,6200,2600,.045+.03*power);this.noise(.34,1500,120,.05+.03*power);this.bass();
+    [262,392,523,784].slice(0,2+Math.round(power*2)).forEach((note,i)=>this.tone(note,.34,{wave:'sawtooth',gain:.013,delay:.02+i*.022}));
+  }
+  /** A coin dropping into the XP counter. */
+  coin(){[1568,2093].forEach((note,i)=>this.tone(note,.14,{wave:'triangle',gain:.02,delay:i*.06}));}
   /** A short pitch-dropping bass hit, the "thump" of a reel landing. */
   thump(){
     if(!this.enabled||!this.ctx)return;

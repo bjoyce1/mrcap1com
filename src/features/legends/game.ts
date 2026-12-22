@@ -2,10 +2,10 @@
 // inside one container, so the game can mount and unmount with its React page. Spins, outcomes and balances
 // come from the server; this file only animates and displays them.
 import {ALL_SYMBOL_MAP,ARTISTS,HOUSTON_HOODS,MUSIC,SPECIAL,SYMBOL_LORE,SYMBOL_MAP,XP_TABLE,GAME_CONFIG} from './config';
-import {createBoard,anticipationReels} from './engine';
+import {createBoard,anticipationReels,localDay} from './engine';
 import {activePool,totalSpins,type Balance} from './balance';
 import {loadProfile,loadHistory,loadSweeps,loadBlessed,requestSpin,startCheckout,capturePack,paypalClientId,type HistoryItem,type SpinWin,type SpinResult} from './account';
-import {renderBoard,animateReels,animateCounter,SynthSound,PaylineOverlay,HitShow,floatText,symbolUrl,type ReelControl,type Tease} from './motion';
+import {renderBoard,animateReels,animateCounter,SynthSound,PaylineOverlay,HitShow,symbolUrl,type ReelControl,type Tease} from './motion';
 import {BigWin} from './bigwin';
 import {SweepFinale} from './sweep-finale';
 import {playSignature} from './signature-player';
@@ -29,9 +29,15 @@ import {createPurchaseButton} from './purchase-button';
 import {renderSupremePrize} from './supreme-prize';
 import {WinSoundtrack,winningArtist} from './soundtrack';
 import {ImpactEffects} from './impact-effects';
+import {blastFor} from './blast';
 import {openWheel} from './breakthrough-wheel';
 import {WheelClaims,type WheelTicket} from './wheel-rule';
 import {readPendingSpin,writePendingSpin} from './pending-spin';
+import {emptyCareer,foldSpin,momentsBetween,type Career,type Moment} from './career';
+import {loadCareer} from './career-store';
+import {CareerBanner,markRecord,renderCareer,renderSpotlightRecord} from './career-view';
+import {AUTO_SPINS,MIN_SPIN_GAP_MS,autoAllowance,autoStops} from './auto-spin';
+import {mountShare,type ShareWin} from './share-card';
 
 type PayPalButtons={render:(el:HTMLElement)=>Promise<void>;close?:()=>Promise<void>};
 type PayPalNamespace={Buttons:(options:Record<string,unknown>)=>PayPalButtons};
@@ -59,6 +65,14 @@ const wheelClaims=new WheelClaims();
 function releaseWheel(){closeWheel?.();closeWheel=null;wheelTicket=null;root.classList.remove('bw-reserved');}
 // The memorial card unlocks once a player has been blessed; the last blessing can be replayed (no XP).
 let guardianMet=false,lastBlessing:BlessingWin|null=null,blessingClearTimer=0;
+// Rank, gold records, today's set and the streak: read from saved spins, shown only. Null while they load.
+let career:Career|null=null,moments:Moment[]=[];
+const banner=new CareerBanner(root,m=>{if(m.kind==='goal')audio.strike(5);else audio.unlock();});
+const share=mountShare(root);let lastWin:ShareWin|null=null;
+// Auto spin runs on free spins only and stops itself; autoLeft counts what is still to come, auto is the running session.
+let auto=0,autoLeft=0,lastCommit=0,spinResult:SpinResult|null=null;
+const fastKey='spc-legends-fast-reels';
+let fastReels=(()=>{try{return localStorage.getItem(fastKey)==='on';}catch{return false;}})();
 // Artists collected on the latest spin get a card flip in the collection panel.
 let justFound=new Set<string>();
 let userId:string|null=null,loading=true,busy=false,userReducedMotion=respectsReduced.matches;
@@ -78,7 +92,9 @@ function setPendingSpin(key:string|null){
 function restorePendingSpin(id:string|null){
   try{return id?readPendingSpin(window.sessionStorage,id):null;}catch{return null;}
 }
-let unmounted=false;
+let unmounted=false,autoRuns=0;
+// A win worth posting: a Big Win or better, about one spin in ten.
+const SHARE_XP=1000;
 let confirmingPayment=false,accountRevision=0;
 let paypalButtons:PayPalButtons|null=null;
 const pendingOrderKey=(id:string)=>`legends-approved-order:${id}`;
@@ -108,18 +124,24 @@ function buttonState(){
   const left=totalSpins(balance);
   const button=$('spin') as HTMLButtonElement;
   const state=confirmingPayment||loading?'loading':busy?(reelControl.skip?'stop':'checking'):accountNeedsRefresh&&userId?'checking':pendingKey&&userId?'retry':!userId?(guestLeft()?'ready':'signin'):left?'ready':'refill';
-  const label=state==='loading'?'LOADING…':state==='stop'?(guardian.isRunning()?'TAP TO SKIP':'TAP TO STOP'):state==='checking'?(busy?'PLEASE WAIT…':'CHECK ACCOUNT'):state==='retry'?'RETRY SPIN':state==='signin'?'SIGN IN TO SPIN':state==='refill'?'GET MORE SPINS':'SPIN THE MIX';
-  button.disabled=!!wheelTicket||!!closeWheel||confirmingPayment||loading||(busy&&!reelControl.skip);
-  button.dataset.spinState=state;
+  const label=auto?`STOP AUTO${autoLeft?` (${autoLeft} LEFT)`:''}`:state==='loading'?'LOADING…':state==='stop'?(guardian.isRunning()?'TAP TO SKIP':'TAP TO STOP'):state==='checking'?(busy?'PLEASE WAIT…':'CHECK ACCOUNT'):state==='retry'?'RETRY SPIN':state==='signin'?'SIGN IN TO SPIN':state==='refill'?'GET MORE SPINS':'SPIN THE MIX';
+  button.disabled=auto?false:!!wheelTicket||!!closeWheel||confirmingPayment||loading||(busy&&!reelControl.skip);
+  button.dataset.spinState=auto?'auto':state;
   button.setAttribute('aria-busy',String(loading||busy||confirmingPayment));
   $('spin-label').textContent=label;
+  const autoButton=$('auto') as HTMLButtonElement;
+  autoButton.hidden=!userId;autoButton.setAttribute('aria-pressed',String(!!auto));
+  autoButton.disabled=!auto&&(loading||busy||confirmingPayment||!!pendingKey||accountNeedsRefresh||!autoAllowance(balance));
+  autoButton.title=auto?'Stop auto spin':autoAllowance(balance)?`Take up to ${AUTO_SPINS} free spins in a row`:'Auto spin uses free spins only';
+  $('fast').setAttribute('aria-pressed',String(fastReels));
 }
+function renderProgress(){renderCareer(root,{xp,career,today:localDay(),account:!!userId});}
 function renderCollection(){
   const ids=new Set(collection);
   $('collection').replaceChildren(...ARTISTS.map(a=>{
     const gold=swept.has(a.id);
     const element=document.createElement('div');element.className=`collection-tile${ids.has(a.id)?'':' locked'}${justFound.has(a.id)?' just-found':''}${gold?' swept':''}`;element.dataset.label=a.name;element.dataset.symbolId=a.id;element.title=gold?`${a.name}: gold Legend card (Legend Sweep) — tap for bio`:ids.has(a.id)?`${a.name} discovered — tap for bio`:`${a.name} — tap to preview`;
-    const img=document.createElement('img');img.src=symbolUrl(a.id);img.alt='';img.loading='lazy';element.append(img);return element;
+    const img=document.createElement('img');img.src=symbolUrl(a.id);img.alt='';img.loading='lazy';element.append(img);if(career&&ids.has(a.id))markRecord(element,a.id,career.plays[a.id]??0);return element;
   }));
   // A.C. Chill's memorial card: shown once he is on the reels here or has blessed this player. Not part of the count.
   const shelf=$('guardian-shelf'),slot=$('guardian-slot');shelf.hidden=!(guardianMet||guardianOnGuestReels());slot.replaceChildren();
@@ -138,7 +160,7 @@ function renderCollection(){
   const count=ARTISTS.length;
   $('collection-count').textContent=`${ids.size} / ${count}`;$('collected').textContent=`${ids.size} / ${count}`;$('found').textContent=`${ids.size}/${count}`;
   $('completion').textContent=`${Math.round(ids.size/count*100)}%`;$('collection-progress').style.width=`${ids.size/count*100}%`;
-  $('collection-note').textContent=ids.size===count?'Complete! Every Legend unlocked.':'Collect every Legend as they hit your reels, or add one from the Vault.';
+  $('collection-note').textContent=ids.size===count?'All collected. Now press them: 50 plays goes gold, 200 platinum, 750 diamond.':'Collect every Legend as they hit your reels, or add one from the Vault.';
 }
 /** Total multiplier from Double and Triple Bonus wins (1 when none landed). */
 const multiplierOf=(wins:{type:string;multiplier?:number}[])=>wins.filter(w=>w.type==='multiplier').reduce((m,w)=>m*(w.multiplier??1),1);
@@ -157,10 +179,12 @@ function renderBalance(){
   $('mode').textContent=userId?'Account':'Guest';
   $('balance-summary').textContent=userId?`${balance.welcomeLeft} welcome · ${balance.dailyLeft} free today · ${balance.paidSpins} paid · ${totalSpins(balance)} total spins`:`${guestLeft()} free tr${guestLeft()===1?'y':'ies'} left · Sign in for ${GAME_CONFIG.welcomeSpins} free spins, ${GAME_CONFIG.dailySpins} more every day, and saved XP, coins and Legends`;
 }
+/** The XP counter waits for the coins of a win to reach it; calling this lands them at once. */
+let settleXp:(()=>void)|null=null;
 function refresh(animateFrom:number|null=null){
   if(animateFrom!==null)animateCounter($('xp'),animateFrom,xp,{reducedMotion:userReducedMotion});else $('xp').textContent=xp.toLocaleString();
   $('best').textContent=best.toLocaleString();$('total-spins').textContent=spinsTaken.toLocaleString();
-  renderBalance();renderCollection();renderHistory();buttonState();
+  renderBalance();renderCollection();renderHistory();renderProgress();buttonState();
   $('supreme-badge').hidden=!badges.includes('supreme-legends');
   renderSupremePrize(root,badges,!!userId,supremeLookEnabled);
   $('shop-open').hidden=!userId;
@@ -183,9 +207,13 @@ let winningTimer=0;
 function flashMarquee(ms:number){root.classList.add('lg-winning');clearTimeout(winningTimer);winningTimer=window.setTimeout(()=>root.classList.remove('lg-winning'),ms);}
 const wait=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms));
 
+/** Call out what the last spin reached, once its win show is over or the next spin starts. */
+function callOut(){if(moments.length)banner.add(moments);moments=[];}
+
 async function spin(){
   if(closeTrunk||wheelTicket||closeWheel)return;
   if(busy){reelControl.skip?.();return;}
+  spinResult=null;
   if(loading)return;
   if(confirmingPayment)return;
   const player=userId;
@@ -194,14 +222,18 @@ async function spin(){
   if(!userId&&!guestLeft()){askToSignIn();return;}
   root.dispatchEvent(new CustomEvent('lg-lines-result',{detail:null}));
   let confirmed:SpinResult|null=null;
+  lastWin=null;$('share').hidden=true;callOut();
   const run=++showRun;
   busy=true;
   try{
-  buttonState();paylines.clear();hits.clear();impacts.clear();bigWin.close();sweepFinale.close();guardian.clear();screw.stop();clearTimeout(blessingClearTimer);$('blessing-replay').hidden=true;attract.poke();soundtrack.fadeOut();$('spin').classList.add('is-spinning');root.classList.add('lg-spinning');audio.feel(8);
+  settleXp?.();buttonState();paylines.clear();hits.clear();impacts.clear();bigWin.close();sweepFinale.close();guardian.clear();screw.stop();clearTimeout(blessingClearTimer);$('blessing-replay').hidden=true;attract.poke();if(!auto)soundtrack.fadeOut();$('spin').classList.add('is-spinning');root.classList.add('lg-spinning');audio.feel(8);
   stage.set('spin-start');audio.spinStart();
   setResult('CUTTING THE MIX…','Each reel stops in order. Good luck finding your legends!','SPINNING');
     const retrying=!!player&&!!pendingKey;
     const key=pendingKey??crypto.randomUUID();if(player)setPendingSpin(key);
+    // Fast reels can finish inside the server's 1.2 second limit: wait out the rest rather than be refused.
+    const early=MIN_SPIN_GAP_MS-(performance.now()-lastCommit);
+    if(player&&lastCommit&&early>0){await wait(early);if(unmounted||userId!==player)return;}
     let answer=player?await requestSpin(key):guestSpin(collection);
     if(!player)useGuestTry();
     // The server allows one spin every 1.2 seconds; a quick tap after "tap to stop" waits and retries the same key.
@@ -214,7 +246,7 @@ async function spin(){
       setResult(answer.error==='cooldown'?'PLEASE WAIT A MOMENT':'SPIN NOT CONFIRMED','Retry this same spin to check its result. The existing request key is reused; no new spin is requested.','TRY AGAIN');return;
     }
     if(unmounted||userId!==player)return;
-    confirmed=answer;setPendingSpin(null);
+    confirmed=answer;lastCommit=performance.now();setPendingSpin(null);
     if(retrying&&player){
       // The initial profile may already include the replayed spin (after a reload).
       // Reconcile from the server rather than applying any cached XP or balance twice.
@@ -237,7 +269,7 @@ async function spin(){
     const bonusTease=anticipationReels(target),sweepHint=sweepTease(target);
     const anticipate:Tease[]=target.map((_,i)=>sweepHint.reels[i]?'sweep':bonusTease[i]?'bonus':false);
     stage.set('spinning');
-    await animateReels($('reels'),prior,target,{reducedMotion:userReducedMotion,anticipate,hits:outcome.hitCells,teaseColor:sweepHint.artist?SYMBOL_MAP[sweepHint.artist]?.color:'',control:reelControl,onReady:buttonState,onStop:i=>{audio.stop(i);if(i===0)stage.set('stopping');},onAnticipate:kind=>{
+    await animateReels($('reels'),prior,target,{reducedMotion:userReducedMotion,fast:fastReels,anticipate,hits:outcome.hitCells,teaseColor:sweepHint.artist?SYMBOL_MAP[sweepHint.artist]?.color:'',control:reelControl,onReady:buttonState,onStop:i=>{audio.stop(i);if(i===0)stage.set('stopping');},onAnticipate:kind=>{
       audio.tease();
       if(kind==='sweep')setResult('LEGEND SWEEP INCOMING…',`${SYMBOL_MAP[sweepHint.artist as string]?.name} has landed on every reel so far.`,'HOLD UP');
       else setResult('TWO 713s LANDED…','One more 713 anywhere unlocks the Houston bonus.','HOLD UP');
@@ -248,6 +280,11 @@ async function spin(){
     const oldXP=xp;
     xp+=outcome.xp;best=Math.max(best,outcome.xp);spinsTaken+=1;activeBoard=target;balance=answer.balance;
     collection=[...new Set([...collection,...answer.newCharacters])];
+    if(career){
+      const day=localDay(),before={career,xp:oldXP};
+      career=foldSpin(career,{day,xp:outcome.xp,wins:outcome.wins,board:target});
+      moments=momentsBetween(before,{career,xp},day);
+    }
     history=[{xp:outcome.xp,wins:outcome.wins},...history].slice(0,6);
     const sweeps=outcome.wins.filter(w=>w.type==='sweep').map(w=>w.symbol as string),sweep=sweeps[0]??null;
     // The Legacy Blessing has its own show; the regular win show, its tiers and the Big Win use the spin's other wins.
@@ -283,22 +320,28 @@ async function spin(){
     }
     // Screw Time: the song starts with the win; the turntable waits for the hit show and any Big Win to close.
     const artistHit=outcome.hitCells.some(key=>{const [col,row]=key.split(':').map(Number);return isArtist(target[col][row]);});
-    const screwed=screwTriggered(outcome.xp),screwTicket=screwed?screw.cue({music:musicOn}):0;
+    const bigNight=screwTriggered(outcome.xp),screwed=bigNight&&!auto,screwTicket=screwed?screw.cue({music:musicOn}):0;
     wheelTicket=wheelClaims.claim(key,target,baseWins,'confirmed');
     if(wheelTicket)root.classList.add('bw-reserved');
     paylines.show(baseWins,{reducedMotion:userReducedMotion,autoCycle:false});
     // The celebration level comes from the real outcome; the cabinet stays lit until the hit show and any Big Win close.
     const level=celebrationLevel(spinOutcome),hit=celebrationHit(spinOutcome);
     if(level){stage.set('celebrating',level,hit);if(level>1)audio.stinger(level);}else if(blessing)stage.set('idle');
-    hits.play(baseWins,{reducedMotion:userReducedMotion,big:isMajor,onStrike:strike=>audio.strike(strike.index),onStep:w=>{paylines.focus(w);stage.setHit(hitKindForWin(w),SYMBOL_MAP[w.symbol as string]?.color);if(w.type==='bonus'||w.type==='sweep'||w.type==='unity'||w.type==='vertical'||(w.type==='line'&&(w.count??0)>=5)){impacts.burst(w.cells,userReducedMotion,w.type==='vertical');audio.explode(w.type==='vertical');}},onDone:()=>{stage.setHit(hit);
+    hits.play(baseWins,{reducedMotion:userReducedMotion,big:isMajor,onStrike:strike=>audio.strike(strike.index),onBust:power=>audio.bust(power),onStep:w=>{paylines.focus(w);stage.setHit(hitKindForWin(w),SYMBOL_MAP[w.symbol as string]?.color);if(w.type==='bonus'||w.type==='sweep'||w.type==='unity'||w.type==='vertical'||(w.type==='line'&&(w.count??0)>=5)){impacts.burst(w.cells,userReducedMotion,w.type==='vertical');audio.explode(w.type==='vertical');}},onDone:()=>{stage.setHit(hit);
       paylines.cycle();
       // A Legend Sweep gets one continuous payoff on the board with the XP already decided; other 1,000+ XP spins keep the Big Win show.
       const sweepWin=sweep?baseWins.find(w=>w.type==='sweep'):undefined;
       if(sweepWin)paylines.clear();
       void (sweepWin
         ?sweepFinale.play($('board'),{cells:sweepWin.cells,name:SYMBOL_MAP[sweep!]?.name??'',xp:spinXp,note:'Virtual XP · Tap to continue',reducedMotion:userReducedMotion})
-        :bigWin.play({xp:spinXp,kicker:unity?'SPC UNITY':'',art:'',layers:null,reducedMotion:userReducedMotion}))
-        .then(()=>{if(stage.get()==='celebrating')stage.set('idle');
+        :bigWin.play({xp:spinXp,kicker:unity?'SPC UNITY':'',art:'',layers:starLayers(baseWins),reducedMotion:userReducedMotion}))
+        // The coins reach the counter before a trunk, wheel or turntable takes the screen.
+        .then(()=>new Promise<void>(next=>{
+          const fx=run===showRun&&settleXp?blastFor($('board')):null;
+          if(!fx){if(run===showRun)settleXp?.();next();return;}
+          fx.collect($('xp'),outcome.xp,()=>{settleXp?.();window.setTimeout(next,450);});
+        }))
+        .then(()=>{if(stage.get()==='celebrating')stage.set('idle');if(run===showRun)callOut();
           // A new spin, another account or leaving the page voids the ticket, so a late turntable never appears.
           const live=()=>!unmounted&&userId===player&&run===showRun;
           const deck=()=>{if(screwed&&live()&&screw.current(screwTicket))screw.show({reducedMotion:userReducedMotion,xp:outcome.xp,artistXP:artistHit?outcome.xp:undefined});};
@@ -321,9 +364,6 @@ async function spin(){
     const fresh=answer.newCharacters.length;
     if(fresh)window.setTimeout(()=>audio.unlock(),450);
     if(outcome.xp>0){
-      // A sweep's amount is read once, on its plaque.
-      if(!sweep)floatText($('board'),`+${outcome.xp.toLocaleString()} XP`,{reducedMotion:userReducedMotion,signature:artistHit});
-      if(!userReducedMotion)retrigger($('xp').closest('.hud-block'),'bump');
       const top=baseWins.filter(w=>w.type!=='multiplier').sort((a,b)=>b.xp-a.xp)[0],lines=outcome.wins.filter(w=>w.type==='line').length;
       const description=sweep?`${sweeps.map(id=>SYMBOL_MAP[id]?.name).join(' and ')} on all six reels! ${XP_TABLE.sweep.toLocaleString()} XP + a gold Legend card.${supreme?' Supreme title + Gold Cabinet unlocked.':''}`:unity?`SPC Unity: six different SPC artists connected across the reels! ${XP_TABLE.unity} base XP${supreme?` + Supreme Legendary ${XP_TABLE.supreme} base XP`:''}.`:supreme?`Six reels of Legends! ${XP_TABLE.supreme} base XP + Supreme Legendary badge, player title and Gold Cabinet unlock.`:top?.type==='bonus'?'Three or more 713 symbols unlocked the Houston bonus.':top?.type==='line'?`${top.count} ${SYMBOL_MAP[top.symbol as string]?.name||'symbol'} symbols connected${top.wildMultiplier&&top.wildMultiplier>1?` (×${top.wildMultiplier} DOUBLE WILD)`:''}.`:'';
       const stacks=vertical.length?`${vertical.length>1?`${vertical.length} vertical stacks`:'Vertical stack'}: ${vertical.map(v=>`${SYMBOL_MAP[v.symbol as string]?.name} down reel ${v.reel+1}`).join(', ')}`:'';
@@ -332,13 +372,23 @@ async function spin(){
       setResult(`+${outcome.xp.toLocaleString()} LEGENDS XP`,[description,stacks].filter(Boolean).join(' • ')+boost+blessed+(lines>1?` • ${lines} paylines hit`:'')+(fresh?` • ${fresh} new character${fresh>1?'s':''}!`:''),sweep?'LEGEND SWEEP!':unity?'SPC UNITY!':blessing?'LEGACY BLESSING!':vertical.length?'VERTICAL STACK!':supreme?'SUPREME LEGENDARY!':m>1?`×${m} MULTIPLIER`:'YOU HIT A MIX');
       if(blessing)$('blessing-replay').hidden=false;
       audio.win(isMajor);
-      if(screwed&&!screwMet){screwMet=true;renderCollection();}
-      const track=screwed?(musicOn?SCREW_SONG:null):soundtrack.play({supreme,unity,sweep:!!sweep,major:isMajor||m>1,bonus:top?.type==='bonus',xp:spinXp,artist:winningArtist(outcome.wins,target)},musicOn);
+      if(bigNight&&!screwMet){screwMet=true;renderCollection();}
+      // On auto the song that is on keeps playing through later wins, like a record left to run.
+      const track=screwed?(musicOn?SCREW_SONG:null):auto&&soundtrack.isPlaying()?null:soundtrack.play({supreme,unity,sweep:!!sweep,major:isMajor||m>1,bonus:top?.type==='bonus',xp:spinXp,artist:winningArtist(outcome.wins,target)},musicOn);
       if(track&&musicOn){const sub=$('result').querySelector('span');if(sub)sub.textContent+=` • NOW PLAYING: ${track.title}`;}
     }else{
       setResult('KEEP THE MIX GOING',fresh?`${fresh} new legend${fresh>1?'s':''} collected, even without a matching line.`:!userId||totalSpins(balance)?'No payline match on this spin. Spin again!':'No payline match. That was your last spin for now.','SPIN COMPLETE');
     }
-    refresh(oldXP);
+    spinResult=answer;
+    if(outcome.xp>=SHARE_XP){
+      lastWin={board:target,hitCells:outcome.hitCells,xp:outcome.xp,title:sweep?`${SYMBOL_MAP[sweep]?.name} Legend Sweep`:unity?'SPC Unity':vertical.length?'Vertical Stack':supreme?'Supreme Legendary':'Big Win'};
+      $('share').hidden=false;
+    }
+    if(outcome.xp>0&&blastFor($('board'))){
+      // The counter holds the old total until the coins land, then climbs to the confirmed one.
+      refresh();$('xp').textContent=oldXP.toLocaleString();
+      const total=xp;settleXp=()=>{settleXp=null;audio.coin();animateCounter($('xp'),oldXP,total,{duration:900});retrigger($('xp').closest('.hud-block'),'bump');};
+    }else refresh(oldXP);
     root.dispatchEvent(new CustomEvent('lg-lines-result',{detail:{board:target,wins:outcome.wins,xp:outcome.xp}}));
     if(userId&&!totalSpins(balance))openShop(true);
     if(!player&&!guestLeft())setTimeout(()=>{if(!userId&&!busy)askToSignIn(false);},2600);
@@ -359,8 +409,35 @@ async function spin(){
       setResult('SPIN NOT CONFIRMED',player&&pendingKey?'Retry to check the same spin without creating a new request.':'Please try again. No result has been confirmed.','TRY AGAIN');
     }
   }
-  finally{audio.endSpin();busy=false;reelControl.skip=null;$('spin').classList.remove('is-spinning');root.classList.remove('lg-spinning');attract.poke();buttonState();if(stage.get()!=='celebrating')stage.set('idle');}
+  finally{if(!spinResult)callOut();audio.endSpin();busy=false;reelControl.skip=null;$('spin').classList.remove('is-spinning');root.classList.remove('lg-spinning');attract.poke();buttonState();if(stage.get()!=='celebrating')stage.set('idle');}
 }
+
+// ----- Auto spin: free spins only, one run at a time, and any tap, big moment or hidden tab ends it -----
+/** A scene is still on: the reels wait for it before the next automatic spin. */
+const showing=()=>!bigWin.el.hidden||sweepFinale.open||!!closeTrunk||!!closeWheel||!!wheelTicket||guardian.isRunning()||root.classList.contains('screw-time')||stage.get()==='celebrating';
+/** The Legend whose line or stack paid most stands behind the Big Win number, when his cut-outs are loaded. */
+const starLayers=(wins:SpinWin[])=>{const top=wins.filter(w=>(w.type==='line'||w.type==='vertical')&&isArtist(w.symbol as string)).sort((a,b)=>b.xp-a.xp)[0];return top?layersReady(top.symbol as string):null;};
+/** A scene owns the screen, so keys belong to it. */
+const covered=()=>!bigWin.el.hidden||sweepFinale.open||!!closeTrunk||!!closeWheel||root.inert||share.isOpen()||!$('spotlight').hidden||!$('install-sheet').hidden;
+function stopAuto(){if(!auto)return;auto=0;autoLeft=0;if(!unmounted)buttonState();}
+async function startAuto(){
+  if(auto||busy||loading||confirmingPayment||!userId||pendingKey||accountNeedsRefresh||covered())return;
+  const session=auto=++autoRuns;autoLeft=Math.min(AUTO_SPINS,autoAllowance(balance));
+  const on=()=>auto===session&&!unmounted;
+  while(on()&&autoLeft>0){
+    autoLeft--;await spin();
+    if(!on())return;
+    if(!spinResult||document.hidden||autoStops(spinResult.outcome.wins,balance)||wheelTicket||closeWheel)break;
+    // Fast reels move on after a short look at an everyday win; anything bigger gets its whole show.
+    const quick=fastReels&&!tiersFor(spinResult.outcome.xp).length,landed=performance.now();
+    do{await wait(quick?750:250);}while(on()&&showing()&&!quick&&performance.now()-landed<30000);
+    if(on()&&(document.hidden||covered()))break;
+    if(on()&&!quick)await wait(350);
+  }
+  if(auto===session)stopAuto();
+}
+/** The big button: starts a spin, stops the reels, or ends an auto run. */
+function pressSpin(){if(auto){stopAuto();reelControl.skip?.();return;}void spin();}
 
 // ----- Spin packs (packs.ts): $1 to $100 through the site's PayPal account, at most $100 a day -----
 function askToSignIn(scroll=true){
@@ -425,7 +502,7 @@ async function confirmPayment(orderID:string){
 /** Opens the spin store and renders the PayPal buttons. Resolves true once they are on screen. */
 async function openShop(scrollTo=false):Promise<boolean>{
   if(!userId)return false;
-  $('shop').hidden=false;$('shop-open').setAttribute('aria-expanded','true');
+  stopAuto();$('shop').hidden=false;$('shop-open').setAttribute('aria-expanded','true');
   if(scrollTo)$('shop').scrollIntoView({block:'nearest',behavior:userReducedMotion?'auto':'smooth'});
   if(buttonsShown)return true;
   shopMessage('Loading PayPal…');
@@ -460,6 +537,7 @@ async function loadAccount(nextUser:string|null){
   root.dispatchEvent(new CustomEvent('lg-lines-result',{detail:null}));
   const revision=++accountRevision;
   if(nextUser!==userId){
+    stopAuto();career=null;moments=[];lastCommit=0;lastWin=null;$('share').hidden=true;
     releaseWheel();
     pendingKey=restorePendingSpin(nextUser);accountNeedsRefresh=false;
     badges=[];supremeLookEnabled=true;
@@ -469,6 +547,7 @@ async function loadAccount(nextUser:string|null){
   }
   userId=nextUser;loading=!!nextUser;history=[];
   if(!nextUser){
+    career??=emptyCareer();
     xp=0;best=0;spinsTaken=0;collection=[];badges=[];swept=new Set();guardianMet=false;lastBlessing=null;balance={welcomeLeft:0,dailyLeft:0,paidSpins:0};
     $('shop').hidden=true;refresh();
     if(guestLeft())setResult('THE SOUTH SIDE IS CALLING.',`Take ${guestLeft()} free tr${guestLeft()===1?'y':'ies'} on us, then sign in for ${GAME_CONFIG.welcomeSpins} free spins and ${GAME_CONFIG.dailySpins} more every day.`,'FREE TRIES');
@@ -476,6 +555,8 @@ async function loadAccount(nextUser:string|null){
     return;
   }
   refresh();
+  // Progress is a keepsake: it loads beside the account and never holds up a spin.
+  const progress=loadCareer(nextUser).then(c=>c,error=>{console.warn('Could not load Legends progress',error);return null;});
   try{
     // Gold cards are a nice-to-have: if that read fails, the game still loads.
     const [profile,recent,sweptIds,blessedBefore]=await Promise.all([loadProfile(nextUser),loadHistory(),loadSweeps().catch(()=>[] as string[]),loadBlessed().catch(()=>false)]);
@@ -491,7 +572,19 @@ async function loadAccount(nextUser:string|null){
     if(unmounted||userId!==nextUser||revision!==accountRevision)return;
     console.error('Could not load Legends account',error);accountNeedsRefresh=true;
     setResult('COULD NOT LOAD YOUR GAME','Press CHECK ACCOUNT to reload your saved progress before starting another spin.','TRY AGAIN');
-  }finally{if(!unmounted&&userId===nextUser&&revision===accountRevision){loading=false;refresh();}}
+  }finally{
+    if(!unmounted&&userId===nextUser&&revision===accountRevision){
+      loading=false;refresh();
+      const spun=spinsTaken;
+      void progress.then(async loaded=>{
+        // A spin taken while this was loading may be missing from it: read once more, so nothing is lost or counted twice.
+        if(loaded&&(busy||spinsTaken!==spun)&&!unmounted&&userId===nextUser){while(busy&&!unmounted)await wait(200);loaded=await loadCareer(nextUser).catch(()=>null);}
+        if(unmounted||userId!==nextUser)return;
+        if(!loaded){$('set-count').textContent='Not available';return;}
+        career=loaded;renderProgress();renderCollection();
+      });
+    }
+  }
 }
 
 /** The library mirrors the symbol sheet: character, Houston hoods, special, and music and Houston groups. */
@@ -509,7 +602,7 @@ function populateLibrary(){
 }
 let stopSpotlight:(()=>void)|undefined;
 function openSpotlight(id:string){
-  stopSpotlight?.();stopSpotlight=undefined;
+  stopAuto();stopSpotlight?.();stopSpotlight=undefined;
   const sym=ALL_SYMBOL_MAP[id];const modal=$('spotlight');if(!sym||!modal)return;
   const lore=SYMBOL_LORE[id]??{role:'SPC LEGENDS SYMBOL',hood:'Houston, TX (713)',bio:'Official high-resolution symbol from the South Park Coalition arcade cabinet.'};
   modal.style.setProperty('--sym',sym.color||'#ffd27a');
@@ -518,7 +611,7 @@ function openSpotlight(id:string){
   const role=$('spotlight-role');if(role)role.textContent=lore.role;
   const hood=$('spotlight-hood');if(hood)hood.textContent=lore.hood;
   const bio=$('spotlight-bio');if(bio)bio.textContent=lore.bio;
-  modal.hidden=false;
+  renderSpotlightRecord(root,id,career);modal.hidden=false;
   if(!userReducedMotion&&isArtist(id)&&img?.parentElement)stopSpotlight=playSignature(img.parentElement,id,{delay:230});
 }
 function closeSpotlight(){
@@ -535,9 +628,17 @@ const onRootClick=(e:MouseEvent)=>{
     if(reelTile?.dataset.symbol)openSpotlight(reelTile.dataset.symbol);
   }
 };
-const onKeyDown=(e:KeyboardEvent)=>{if(e.key==='Escape')closeSpotlight();};
+const onKeyDown=(e:KeyboardEvent)=>{
+  if(e.key==='Escape'){closeSpotlight();stopAuto();return;}
+  // Space spins while the reels are on screen, unless a control or a scene is using the keyboard.
+  if(e.code!=='Space'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented||covered())return;
+  if((e.target as HTMLElement|null)?.closest?.('a,button,input,select,textarea,summary,[contenteditable],[role="dialog"]'))return;
+  const box=($('board') as HTMLElement).getBoundingClientRect();if(box.bottom<=0||box.top>=innerHeight)return;
+  e.preventDefault();pressSpin();
+};
 const onInspectLine=(event:Event)=>{
   if(busy)return;
+  stopAuto();
   const win=(event as CustomEvent<SpinWin & {inspectionRejected?:boolean}>).detail;
   hits.clear();impacts.clear();bigWin.close();sweepFinale.close();if(stage.get()==='celebrating')stage.set('idle');
   const selected=new Set(win.cells);
@@ -557,7 +658,12 @@ root.addEventListener('lg-music-duck',onDuck);
 root.addEventListener('lg-inspect-line',onInspectLine);
 root.addEventListener('click',onRootClick);
 document.addEventListener('keydown',onKeyDown);
-$('spin').addEventListener('click',spin);
+$('spin').addEventListener('click',pressSpin);
+$('auto').addEventListener('click',()=>{if(auto)stopAuto();else void startAuto();});
+$('fast').addEventListener('click',()=>{fastReels=!fastReels;try{localStorage.setItem(fastKey,fastReels?'on':'off');}catch{/* the choice lasts this visit */}buttonState();});
+$('share').addEventListener('click',()=>{if(!lastWin)return;stopAuto();share.open(lastWin);});
+$('set-jump').addEventListener('click',()=>$('set-panel').scrollIntoView({block:'center',behavior:userReducedMotion?'auto':'smooth'}));
+$('play-now').addEventListener('click',()=>{root.querySelector('.hud')!.scrollIntoView({block:'end',behavior:userReducedMotion?'auto':'smooth'});($('spin') as HTMLElement).focus({preventScroll:true});});
 $('blessing-replay').addEventListener('click',()=>{
   if(busy||!lastBlessing||guardian.isRunning())return;
   clearTimeout(blessingClearTimer);guardian.clear();
@@ -596,7 +702,7 @@ const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
   if(event==='INITIAL_SESSION'||next!==userId)setTimeout(()=>{if(!unmounted)void loadAccount(next);},0);
 });
 return ()=>{
-  stopSpotlight?.();unmounted=true;sweepFinale.destroy();releaseWheel();closeTrunk?.();closeTrunk=null;root.removeEventListener('lg-music-duck',onDuck);clearTimeout(blessingClearTimer);guardian.destroy();screw.destroy();soundtrack.stopNow();gestures.forEach(type=>document.removeEventListener(type,startSound,{capture:true}));audio.destroy();impacts.destroy();subscription.unsubscribe();buyButton.destroy();bigWin.destroy();removeMarquee();attract.stop();stopWatching();stopTempo();stopCrew();clearTimeout(winningTimer);
+  stopSpotlight?.();unmounted=true;auto=0;autoLeft=0;banner.destroy();share.destroy();sweepFinale.destroy();releaseWheel();closeTrunk?.();closeTrunk=null;root.removeEventListener('lg-music-duck',onDuck);clearTimeout(blessingClearTimer);guardian.destroy();screw.destroy();soundtrack.stopNow();gestures.forEach(type=>document.removeEventListener(type,startSound,{capture:true}));audio.destroy();impacts.destroy();subscription.unsubscribe();buyButton.destroy();bigWin.destroy();removeMarquee();attract.stop();stopWatching();stopTempo();stopCrew();clearTimeout(winningTimer);
   root.removeEventListener('lg-inspect-line',onInspectLine);
   void paypalButtons?.close?.().catch(()=>undefined);
   root.removeEventListener('click',onRootClick);

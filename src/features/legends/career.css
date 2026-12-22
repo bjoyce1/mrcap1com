@@ -1,0 +1,126 @@
+/* Career: spin modes, the rank strip, today's set, gold records, the banner and the share sheet. See career-view.ts,
+   auto-spin.ts and share-card.ts. Everything moves with transform or opacity only. Loaded last. */
+
+/* ---- Spin modes, under the big button ---- */
+.legends-world .spin-modes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;width:100%;margin-top:14px}
+.legends-world .spin-modes button{min-height:44px;padding:6px 8px;border:2px solid #8a5f2a;border-radius:11px;background:#1b0f2c;color:#ffe3a0;font:400 13px/1.15 var(--lg-display);letter-spacing:.03em;transition:background .16s ease,border-color .16s ease,transform .12s ease}
+.legends-world .spin-modes button[hidden]{display:none}
+.legends-world .spin-modes button:not(:disabled):hover{background:#2c1846}
+.legends-world .spin-modes button:not(:disabled):active{transform:scale(.97)}
+.legends-world .spin-modes button:before{content:'';display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#4a3560;vertical-align:.06em}
+.legends-world .spin-modes button[aria-pressed="true"]{border-color:#ffd76a;background:#32194f;color:#fff4d4}
+.legends-world .spin-modes button[aria-pressed="true"]:before{background:#7df0b8}
+.legends-world .hud-main .spin-button[data-spin-state="auto"]{font-size:clamp(14px,6.4cqi,25px)}
+
+/* ---- Rank strip ---- */
+.legends-world .career-strip{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);margin:16px 0 12px;border:2px solid #8a5f2a;border-radius:14px;background:#150b24;overflow:hidden}
+.legends-world .career-rank,.legends-world .career-day{display:flex;align-items:center;gap:14px;min-width:0;padding:12px 16px;text-align:left}
+.legends-world .career-day{border:0;border-left:2px solid #4a3142;background:transparent;color:inherit}
+.legends-world .career-day:hover{background:#21123a}
+.legends-world .career-day:focus-visible{outline-offset:-4px}
+.legends-world .career-copy{display:grid;gap:4px;flex:1;min-width:0}
+.legends-world .career-copy small{font:700 11px/1.2 var(--font-body);letter-spacing:.08em;color:#c9b3dc}
+.legends-world .career-copy b{font:400 18px/1.15 var(--lg-display);color:#fff4d4;overflow-wrap:anywhere}
+.legends-world .career-copy>span:last-child{font-size:12px;line-height:1.35;color:#d3c3e2;font-variant-numeric:tabular-nums}
+.legends-world .career-track{display:block;height:7px;border-radius:9px;background:#3a2650;overflow:hidden}
+.legends-world .career-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#d39a34,#ffe28c);transform:scaleX(0);transform-origin:0 50%;transition:transform .7s var(--lg-ease)}
+.legends-world .set-pips{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.legends-world .set-pips i{height:7px;border-radius:9px;background:#3a2650;transition:background .3s ease}
+.legends-world .set-pips i.is-on{background:linear-gradient(90deg,#d39a34,#ffe28c)}
+
+/* ---- Records: one drawn disc in silver, gold, platinum or diamond ---- */
+.legends-world .rec-disc,.legends-world .rank-disc,.legends-world .week i{--a:#6b5a7c;--b:#392b48;display:block;flex:none;width:44px;aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle,#150a22 0 7%,transparent 8%),radial-gradient(circle,#f4ead2 0 24%,transparent 25%),repeating-radial-gradient(circle,transparent 0 6%,rgba(0,0,0,.24) 7% 8%),conic-gradient(from 25deg,var(--a),var(--b) 14%,var(--a) 27%,#fff 32%,var(--a) 38%,var(--b) 64%,var(--a) 77%,#fff 82%,var(--a) 88%)}
+.legends-world .rec-disc.is-silver{--a:#c9cede;--b:#767d98}
+.legends-world .rec-disc.is-gold{--a:#ffd76a;--b:#a56c17}
+.legends-world .rec-disc.is-platinum{--a:#e4ebf7;--b:#8593b4}
+.legends-world .rec-disc.is-diamond{--a:#a5f1ff;--b:#358bc4}
+.legends-world .rank-disc{--a:#ffd76a;--b:#a56c17;position:relative;display:grid;place-items:center;width:58px}
+.legends-world .rank-disc b{display:grid;place-items:center;width:46%;aspect-ratio:1;border-radius:50%;background:#1b0f2c;font:400 15px/1 var(--lg-display);color:#ffe3a0}
+.legends-world .collection-tile .rec-disc{position:absolute;top:4px;left:4px;z-index:4;width:30%;max-width:30px;box-shadow:0 0 0 1px #1b0b2b,0 2px 5px rgba(0,0,0,.6)}
+.legends-world .collection-tile .rec-track{position:absolute;left:0;right:0;bottom:0;z-index:4;height:5px;background:rgba(18,8,32,.86)}
+.legends-world .collection-tile .rec-track i{display:block;height:100%;background:linear-gradient(90deg,#d39a34,#ffe28c);transform-origin:0 50%}
+.legends-world .spotlight-record{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 12px;width:100%;margin-top:8px;padding-top:14px;border-top:1px solid #4a3560;text-align:left}
+.legends-world .spotlight-record[hidden]{display:none}
+.legends-world .spotlight-record .rec-disc{grid-row:1/3}
+.legends-world .spotlight-record b{font:400 16px/1.2 var(--lg-display);color:#fff4d4}
+.legends-world .spotlight-record .rec-plays{font-size:13px;color:#d3c3e2}
+.legends-world .spotlight-record .career-track{grid-column:1/-1;margin-top:8px}
+
+/* ---- Today's set ---- */
+.legends-world .set-panel h3{margin:18px 0 10px;font:400 15px/1.2 var(--lg-display);color:#ffe3a0}
+.legends-world .set-panel ol{margin:0;padding:0;list-style:none}
+.legends-world .star-card{width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center;gap:14px;cursor:pointer}
+.legends-world .star-card img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:2px solid #d39a34}
+.legends-world .star-card b{display:block;margin:4px 0;font:400 24px/1.1 var(--lg-display);color:#fff4d4}
+.legends-world .star-card small{display:block;font-size:12px;line-height:1.45;color:#cdbbe0}
+.legends-world .star-card:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:10px}
+.legends-world .goals{display:grid;gap:13px}
+.legends-world .goals li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;font-size:13px;line-height:1.35;color:#f0e6fa}
+.legends-world .goals .career-track{grid-column:1/-1}
+.legends-world .goals .goal-count{color:#ffd98a;font-variant-numeric:tabular-nums}
+.legends-world .goals li.is-done .goal-count{color:#7df0b8}
+.legends-world .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.legends-world .week li{display:grid;justify-items:center;gap:5px;font-size:12px;color:#bda9cf}
+.legends-world .week i{width:100%;max-width:32px}
+.legends-world .week .is-played i{--a:#c9cede;--b:#767d98}
+.legends-world .week .is-set i{--a:#ffd76a;--b:#a56c17}
+.legends-world .week :is(.is-missed,.is-today) i{background:none;border:2px dashed #59446d}
+.legends-world .week .is-now{color:#fff;font-weight:800}
+.legends-world .week .is-today i{border-color:#ffd76a}
+
+/* ---- Banner over the crew: a record slides out of its sleeve ---- */
+.legends-world .career-banner{position:absolute;left:50%;top:8px;z-index:8;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 24px);padding:10px 20px 10px 10px;border:2px solid #f0c869;border-radius:14px;background:#1b0d2e;box-shadow:0 10px 24px rgba(0,0,0,.55);opacity:0;visibility:hidden;transform:translate(-50%,-14px);transition:opacity .22s ease,transform .45s var(--lg-spring),visibility 0s .22s;pointer-events:none}
+.legends-world .career-banner.is-open{opacity:1;visibility:visible;transform:translate(-50%,0);transition-delay:0s}
+.legends-world .career-banner .rec-disc{width:52px;transform:rotate(-200deg) translateX(-10px);transition:transform .9s var(--lg-ease)}
+.legends-world .career-banner.is-open .rec-disc{transform:none}
+.legends-world .cb-copy{display:grid;gap:2px;min-width:0;text-align:left}
+.legends-world .cb-copy small{font-size:11px;font-weight:700;color:#d9c3ec}
+.legends-world .cb-copy b{font:400 18px/1.15 var(--lg-display);color:#ffe3a0}
+.legends-world .cb-copy span{font-size:12px;color:#eadcf6}
+
+/* ---- Share ---- */
+.legends-world .share-win{display:block;min-height:46px;margin:12px auto 0;padding:0 26px;border:1px solid #fff0b5;border-radius:12px;background:var(--lg-gold);color:#2a1606;font:400 15px/1 var(--lg-display)}
+.legends-world .share-win[hidden]{display:none}
+.legends-world .share-sheet{position:fixed;inset:0;z-index:116;display:grid;place-items:center;padding:16px max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.legends-world .share-sheet[hidden]{display:none}
+.legends-world .share-card{position:relative;z-index:1;display:grid;gap:14px;justify-items:center;width:min(420px,100%);max-height:100%;padding:18px;border:2px solid #f5c475;border-radius:18px;background:#160b26}
+.legends-world .share-frame{width:min(100%,calc((100dvh - 230px)*.8));aspect-ratio:4/5;border-radius:10px;overflow:hidden;background:#24123c}
+.legends-world .share-frame img{width:100%;height:100%;object-fit:cover}
+.legends-world .share-frame img:not([src]){visibility:hidden}
+.legends-world .share-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}
+.legends-world .share-actions :is(button,a){display:grid;place-items:center;flex:1 1 120px;min-height:46px;padding:0 12px;border:1px solid #8a5f2a;border-radius:11px;background:#28163f;color:#ffe3a0;font:400 13px/1 var(--lg-display)}
+.legends-world .share-actions [hidden]{display:none}
+.legends-world .share-actions .is-main{border-color:#fff0b5;background:var(--lg-gold);color:#2a1606}
+.legends-world .share-card p{min-height:18px;margin:0;font-size:13px;color:#d3c3e2}
+
+/* ---- Getting to the reels ---- */
+.legends-world .play-now{display:inline-grid;place-items:center;min-height:52px;margin-top:18px;padding:0 38px;border:2px solid #fff0b5;border-radius:14px;background:var(--lg-gold);box-shadow:0 5px 0 #5a3509;color:#2a1606;font:400 20px/1 var(--lg-display)}
+.legends-world .play-now:active{transform:translateY(3px);box-shadow:0 2px 0 #5a3509}
+.legends-world .hud{scroll-margin-bottom:20px}
+@media(min-width:941px){.legends-world .mq-logo img{width:auto;max-width:100%;max-height:44vh;margin-inline:auto}}
+
+@media(max-width:620px){
+  /* The reels and the spin button belong on the first screen of a phone, above the site's bottom bar. */
+  .legends-world .hero{padding:22px 0 6px}
+  .legends-world :is(.hero-copy,.hero-tags,.hero-road,.play-now){display:none}
+  .legends-world .mq-logo{width:min(66%,calc((100dvh - 500px)*1.15));min-width:170px;margin-inline:auto}
+  .legends-world .spin-modes{margin-top:9px}
+  .legends-world .career-rank,.legends-world .career-day{gap:10px;padding:11px 10px}
+  .legends-world .rank-disc{width:44px}
+  .legends-world .rank-disc b{font-size:13px}
+  .legends-world .career-copy b{font-size:15px}
+  .legends-world .career-banner{top:4px;padding:7px 14px 7px 8px}
+  .legends-world .career-banner .rec-disc{width:42px}
+  .legends-world .cb-copy b{font-size:15px}
+}
+@media(max-width:620px) and (max-height:720px){
+  /* Short phones: the board and SPIN come before the crew and the kicker. */
+  .legends-world :is(.hero-kicker,.lg-crew){display:none}
+  .legends-world .hero{padding:10px 0 2px}
+  /* The empty stage must not clip the rank banner, which drops over the board instead. */
+  .legends-world .cab-header.has-crew{overflow:visible;margin:0;z-index:9}
+  .legends-world .cab-header.has-crew:before,.legends-world .has-crew .lw-fireworks{display:none}
+}
+.legends-world.reduce-motion :is(.career-track i,.career-banner,.career-banner .rec-disc,.spin-modes button){transition:none}
+@media(prefers-reduced-motion:reduce){.legends-world :is(.career-track i,.career-banner,.career-banner .rec-disc,.spin-modes button){transition:none}}

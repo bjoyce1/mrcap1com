@@ -3,7 +3,9 @@ import { DEMO_WEDGES, pickWedge, prizeLabel, recordDemoPrize, wedgeAtPointer } f
 import { prepareReactions } from './wheel-reactions';
 import type { WheelTicket } from './wheel-rule';
 import type { SynthSound } from './motion';
-import { ARRIVE_SECONDS, ROCK_SECONDS, SPIN_SECONDS, arriveDeg, crossings, easeOutBack, easeOutCubic, flipperDeg, project, rotorDeg, settleRock, spinCamera, spinTurns } from './wheel-motion';
+import { ARRIVE_SECONDS, PRESS_THROW, arriveDeg, createPointer, createWheel, easeOutBack, easeOutCubic, planSpin, project, smoothstep, spinCamera, wedgeOf } from './wheel-motion';
+import type { Plan } from './wheel-motion';
+import { angularDelta } from './screw-interaction';
 import './breakthrough-wheel.css';
 
 // The nine layers exported from the promo renderer, used exactly as supplied. Rotor and frame share one square plane.
@@ -43,7 +45,8 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
   void warmWheelArt();
   const doc = board.ownerDocument, win = doc.defaultView ?? window;
   let closed = false, frame = 0, phase: Phase = 'reaction', result = false, dressed = false, fallback = false;
-  let t0 = 0, tBreak = 0, tSpin = 0, previous = 0, pegs = 0, lastClick = -1, lastTurns = 0, arrivePeg = 10;
+  let t0 = 0, tBreak = 0, previous = 0, rest = 0, tEnd = 0, plan: Plan | null = null, smear: HTMLCanvasElement | null = null;
+  const wheel = createWheel(), pointer = createPointer();
   const plates: { canvas: HTMLCanvasElement; key: ArtKey; span: number }[] = [];
   let W = 1, H = 1, d = 300, cx = 0, cy = 0, safeTop = 10, ox = 0, oy = 0, dpr = 1;
   let reactions: Awaited<ReturnType<typeof prepareReactions>> | undefined;
@@ -107,7 +110,7 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
       if (!canvas.getContext('2d')) { host.innerHTML = before + img(key); return; }
       host.innerHTML = before; host.append(canvas); plates.push({ canvas, key, span });
     };
-    plate(rotor, 'rotor', 1); plate(fixed, 'frame', 1); plate(hub, 'hub', 1 / 3, '<i></i>'); plate(flipper, 'flipper', .2084);
+    plate(rotor, 'rotor', 1); smear = doc.createElement('canvas'); smear.className = 'bw-smear'; rotor.append(smear); plate(fixed, 'frame', 1); plate(hub, 'hub', 1 / 3, '<i></i>'); plate(flipper, 'flipper', .2084);
     plate(q<HTMLElement>('.bw-night'), 'night', 0); paintPlates();
     words[0].innerHTML = img('breakthrough', 'Breakthrough') + `<i style="-webkit-mask-image:url(${url('breakthrough')});mask-image:url(${url('breakthrough')})"></i>`;
     words[1].innerHTML = img('bonus', 'Bonus') + `<i style="-webkit-mask-image:url(${url('bonus')});mask-image:url(${url('bonus')})"></i>`;
@@ -123,7 +126,14 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
       p.canvas.width = w; p.canvas.height = h;
       const c = p.canvas.getContext('2d'); if (!c) continue;
       c.imageSmoothingQuality = 'high'; c.drawImage(art, 0, 0, w, h); p.canvas.dataset.done = '1';
+      if (p.key === 'rotor') paintSmear(p.canvas);
     }
+  }
+  /** The rotor as a shutter sees it at full speed: the same art averaged over the angle it covers in one exposure. */
+  function paintSmear(face: HTMLCanvasElement) {
+    const size = Math.min(640, face.width), c = smear?.getContext('2d'); if (!smear || !c || reduced) return;
+    smear.width = smear.height = size; c.translate(size / 2, size / 2);
+    for (let i = 0; i < 18; i++) { c.save(); c.rotate((i / 17 - .5) * 15 * Math.PI / 180); c.globalAlpha = 1 / (i + 1); c.drawImage(face, -size / 2, -size / 2, size, size); c.restore(); }
   }
   /** Real viewport measurements size everything: a stacked arrangement, or wheel between two columns on short wide screens. */
   function layout() {
@@ -153,8 +163,16 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
     paintPlates();
   }
   const pose = (x: number, y: number, rz: number, ry: number, rx: number, scale: number) => { rig.style.transform = `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) rotateZ(${rz.toFixed(3)}deg) rotateY(${ry.toFixed(3)}deg) rotateX(${rx.toFixed(3)}deg) scale(${scale.toFixed(4)})`; };
-  const turn = (deg: number) => { rotor.style.transform = `rotate(${deg.toFixed(3)}deg)`; };
-  function click(now: number, pace: number, gain: number) { lastClick = now; sound.ratchet(pace, gain); }
+  const point = () => { flipper.style.transform = `translateZ(calc(var(--bw-d)*.04)) rotate(${pointer.deg.toFixed(2)}deg)`; };
+  /** Turns the dial and lets its pegs work the pointer. Clicks come from pegs that really slipped past, at their real speed. */
+  function turn(deg: number, dt = 0, quiet = 1) {
+    rotor.style.transform = `rotate(${deg.toFixed(3)}deg)`;
+    if (!dt) return;
+    const speed = Math.abs(deg - turned) / dt, pegs = pointer.move(deg, dt); turned = deg; point();
+    if (pegs) sound.ratchet(clamp01(speed / 900), (speed > 300 ? .006 : .006 + .008 * (1 - speed / 300)) * quiet);
+    if (smear) { const k = smoothstep(260, 820, speed); if (Math.abs(k - smeared) > .01) { smeared = k; smear.style.opacity = k.toFixed(2); } }
+  }
+  let turned = 0, smeared = 0;
 
   // The hit, in place on the real cells: a gold tracer runs the qualifying records, then angular cracks branch from them.
   function hit() {
@@ -222,46 +240,50 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
     shatter(); cracks.style.opacity = '0'; stage.classList.add('is-through');
     sound.bass(); message.textContent = 'The wheel breaks through.';
     later(210, () => words[0].classList.add('is-on')); later(390, () => words[1].classList.add('is-on'));
-    arrive(0);
+    turned = 450; arrive(0, 0);
   }
-  function arrive(a: number) {
+  function arrive(a: number, dt: number) {
     const e = clamp01(a / ARRIVE_SECONDS), p = easeOutCubic(e), k = easeOutBack(e);
     pose(ox * (1 - p), oy * (1 - p) - Math.sin(Math.PI * e) * d * .05, -150 * (1 - k), -26 * (1 - k), 58 * (1 - k), .05 + .95 * k);
-    const deg = arriveDeg(a); turn(deg);
-    const peg = Math.floor(deg / 45 + .5);
-    if (peg !== arrivePeg) { arrivePeg = peg; if (a > 0) click(performance.now(), 1 - e, .006); }
+    turn(arriveDeg(a), dt, .8);
   }
   function ready() {
-    phase = 'ready'; stage.dataset.phase = 'ready'; rig.style.transform = ''; turn(0); flipper.style.transform = '';
+    phase = 'ready'; stage.dataset.phase = 'ready'; rig.style.transform = ''; wheel.hold(0); wheel.throwBy(0); turn(0); turned = 0; pointer.rest(); point(); if (smear) smear.style.opacity = '0'; smeared = 0;
     reactions?.destroy(); reactions = undefined; animations.forEach((a) => a.cancel()); animations.length = 0; cracks.replaceChildren();
     words.forEach((w) => w.classList.add('is-on'));
-    message.textContent = 'Tap the hub, press Spin It, or swipe the rim.'; spin.disabled = false; hub.disabled = false; skip.textContent = 'Skip wheel';
+    message.textContent = 'Grab the rim and throw it, or press Spin It.'; spin.disabled = false; hub.disabled = false; skip.textContent = 'Skip wheel';
     spin.focus({ preventScroll: true });
   }
-  function start() {
-    if (closed || phase !== 'ready') return;
+  /** `thrown` is the speed the player let go at, in degrees a second. Without one the wheel is pressed: it pulls back, then goes. */
+  function start(thrown = 0) {
+    if (closed || phase !== 'ready') return; grab = null; stage.classList.remove('is-held');
+    plan = planSpin(index, thrown ? { from: wheel.angle, velocity: thrown } : { from: wheel.angle, velocity: -PRESS_THROW, press: true }); rest = plan.rest;
     phase = 'spinning'; stage.dataset.phase = 'spinning'; spin.disabled = true; hub.disabled = true; hub.classList.add('is-dip'); later(170, () => hub.classList.remove('is-dip'));
     message.textContent = 'Demo wheel spinning. No account rewards.'; skip.textContent = 'Skip spin'; stage.focus({ preventScroll: true });
-    pegs = 0; lastTurns = 0; tSpin = performance.now(); sound.thump();
+    if (plan.press) wheel.press(plan.velocity); else wheel.throwBy(plan.velocity);
+    tEnd = 0; sound.thump();
     if (reduced) resultNow();
   }
+  /** Before the throw the wheel is live: it follows a hand on the rim and swings back to a wedge when let go. */
+  function readyFrame(dt: number) {
+    if (grab) { wheel.hold(wheel.angle + (grab.angle - wheel.angle) * (1 - Math.exp(-dt * 45))); turn(wheel.angle, dt); }
+    else if (!wheel.still || Math.abs(pointer.deg) > .05) { wheel.advance(dt); turn(wheel.angle, dt); }
+  }
   function spinFrame(now: number, dt: number) {
-    const s = (now - tSpin) / 1000, at = Math.min(s, SPIN_SECONDS), turns = spinTurns(index, at);
-    turn(rotorDeg(index, at) + (s > SPIN_SECONDS ? settleRock(s - SPIN_SECONDS) : 0));
-    // One click and one kick of the pointer per real peg crossing; a frame that spans several (a delayed tab) still clicks once.
-    const n = crossings(index, at);
-    if (n !== pegs) { pegs = n; click(now, clamp01((turns - lastTurns) / Math.max(.001, dt) / 2.4), s > 3.3 ? .012 : .007); }
-    lastTurns = turns;
-    const cam = spinCamera(s), tip = project(cam, 0, -.52, .04, PERSPECTIVE), py = cy + tip.y * d, px = cx + tip.x * d, edge = Math.min(34, W * .08);
+    if (!plan) return;
+    wheel.advance(dt); turn(wheel.angle, dt); const s = wheel.still ? plan.seconds : wheel.time;
+    const cam = spinCamera(s, plan), tip = project(cam, 0, -.52, .04, PERSPECTIVE), py = cy + tip.y * d, px = cx + tip.x * d, edge = Math.min(34, W * .08);
     // Width-aware framing: the push-ins may crop the outer rim, never the pointer.
     if (py < safeTop) cam.y += (safeTop - py) / d;
     if (px < edge) cam.x += (edge - px) / d; else if (px > W - edge) cam.x -= (px - (W - edge)) / d;
     pose(cam.x * d, cam.y * d, cam.rz, cam.ry, cam.rx, cam.scale);
-    if (s >= SPIN_SECONDS + ROCK_SECONDS) resultNow();
+    // A short beat on the stopped wheel before the amount lands.
+    if (wheel.still) { tEnd ||= now; if (now - tEnd > 240) resultNow(); }
   }
   function resultNow() {
     if (result || closed) return; result = true; phase = 'result';
-    const rest = rotorDeg(index, SPIN_SECONDS); turn(rest); rig.style.transform = ''; flipper.style.transform = ''; lastClick = -1;
+    if (wedgeOf(rest) !== index) rest = -index * 45;
+    turn(rest); pointer.rest(); point(); rig.style.transform = ''; if (smear) smear.style.opacity = '0';
     // Read back from the rotor's own resting angle, so the amount shown is the wedge under the pointer.
     const selected = wedgeAtPointer(rest), p = DEMO_WEDGES[selected], totals = recordDemoPrize(ticket.spinId, selected);
     rotor.querySelector(`[data-wedge="${selected}"]`)?.classList.add('is-result');
@@ -326,10 +348,10 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
       const t = now - t0; reactions?.draw(clamp01((t - 120) / 380));
       if (t >= BREAK_AT) breakThrough(now);
     } else if (phase === 'arrive') {
-      const a = (now - tBreak) / 1000; reactions?.draw(clamp01(1 - (a - .25) / .5)); arrive(a);
+      const a = (now - tBreak) / 1000; reactions?.draw(clamp01(1 - (a - .25) / .5)); arrive(a, dt);
       if (a >= ARRIVE_SECONDS) ready();
     } else if (phase === 'spinning') spinFrame(now, dt);
-    if (lastClick >= 0 && phase !== 'result') { const since = (now - lastClick) / 1000; if (since > .5) { lastClick = -1; flipper.style.transform = ''; } else flipper.style.transform = `translateZ(calc(var(--bw-d)*.04)) rotate(${flipperDeg(since).toFixed(2)}deg)`; }
+    else if (phase === 'ready' && !reduced) readyFrame(dt);
     drawFx(now, dt);
     frame = requestAnimationFrame(tick);
   }
@@ -361,11 +383,29 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
   const visibility = () => { previous = 0; };
   // A resize during the hit lands the wheel in place rather than breaking from stale cell positions.
   function resize() { layout(); if (phase === 'reaction' || phase === 'arrive') { if (phase === 'reaction') { dress(); stage.classList.add('is-through'); tBreak = performance.now(); } shards.length = 0; ready(); } }
-  let touch: { x: number; y: number } | null = null;
-  rigbox.addEventListener('pointerdown', (e) => { touch = { x: e.clientX, y: e.clientY }; });
-  rigbox.addEventListener('pointercancel', () => { touch = null; });
-  rigbox.addEventListener('pointerup', (e) => { if (touch && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 35) start(); touch = null; });
-  spin.addEventListener('click', start); hub.addEventListener('click', start); back.addEventListener('click', () => close());
+  // The rim follows the finger. Letting go while it moves throws the wheel at that speed, in that direction.
+  let grab: { id: number; last: number; angle: number; moved: number; x: number; y: number; trail: { at: number; angle: number }[] } | null = null;
+  const bearing = (e: PointerEvent) => Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI;
+  rigbox.addEventListener('pointerdown', (e) => {
+    if (phase !== 'ready' || grab || e.button > 0 || Math.hypot(e.clientX - cx, e.clientY - cy) < d * .17) return;
+    grab = { id: e.pointerId, last: bearing(e), angle: wheel.angle, moved: 0, x: e.clientX, y: e.clientY, trail: [{ at: e.timeStamp, angle: wheel.angle }] };
+    if (!reduced) wheel.hold(wheel.angle);
+    try { rigbox.setPointerCapture(e.pointerId); } catch { /* The pointer already left. */ }
+    stage.classList.add('is-held');
+  });
+  rigbox.addEventListener('pointermove', (e) => {
+    if (!grab || e.pointerId !== grab.id) return;
+    const a = bearing(e), step = angularDelta(grab.last, a); grab.last = a; grab.angle += step; grab.moved += Math.abs(step);
+    grab.trail.push({ at: e.timeStamp, angle: grab.angle }); while (grab.trail.length > 2 && e.timeStamp - grab.trail[0].at > 90) grab.trail.shift();
+  });
+  const letGo = (e: PointerEvent) => {
+    if (!grab || e.pointerId !== grab.id) return; const g = grab, first = g.trail[0]; grab = null; stage.classList.remove('is-held');
+    if (reduced) { if (e.type === 'pointerup' && Math.hypot(e.clientX - g.x, e.clientY - g.y) > 35) start(); return; }
+    const last = g.trail.at(-1)!, idle = e.timeStamp - last.at > 80, v = idle ? 0 : (last.angle - first.angle) / Math.max(.016, (last.at - first.at) / 1000);
+    if (e.type === 'pointerup' && g.moved > 8 && Math.abs(v) > 170) start(v); else wheel.throwBy(Math.max(-60, Math.min(60, v)));
+  };
+  rigbox.addEventListener('pointerup', letGo); rigbox.addEventListener('pointercancel', letGo);
+  spin.addEventListener('click', () => start()); hub.addEventListener('click', () => start()); back.addEventListener('click', () => close());
   skip.addEventListener('click', () => { if (phase === 'spinning') resultNow(); else close(); });
   doc.addEventListener('keydown', key, true); win.addEventListener('resize', resize); doc.addEventListener('visibilitychange', visibility);
   stage.addEventListener('wheel', hush, { passive: false }); stage.addEventListener('touchmove', hush, { passive: false });

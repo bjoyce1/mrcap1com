@@ -2,6 +2,7 @@
 // the supplied DJ Screw portrait, carried from the original tile to the label.
 import './screw-deck.css';
 import {attachVinyl} from './screw-interaction';
+import {createPlatter,needleHeight,songRide} from './deck-physics';
 
 type Pattern=readonly (readonly [number,number])[];
 const sat=(x:number)=>Math.max(0,Math.min(1,x));
@@ -66,7 +67,7 @@ export function deckClock(pattern:Pattern){
   };
 }
 
-export function mountDeck(parent:HTMLElement,art:string,pattern:Pattern,opts:{xp?:number;preview?:boolean;interactive?:boolean;reduced?:boolean;sound?:()=>boolean;onScratch?:()=>void;onChop?:()=>void;onMix?:(value:number)=>void;onSkip:()=>void}){
+export function mountDeck(parent:HTMLElement,art:string,pattern:Pattern,opts:{xp?:number;preview?:boolean;interactive?:boolean;reduced?:boolean;sound?:()=>boolean;onRide?:(ride:{rate:number;level:number}|null)=>void;onChop?:()=>void;onMix?:(value:number)=>void;onSkip:()=>void}){
  const clock=deckClock(pattern);
  const shell=document.createElement('section');
  shell.className='sd-cinema';
@@ -88,7 +89,7 @@ export function mountDeck(parent:HTMLElement,art:string,pattern:Pattern,opts:{xp
  detail.textContent=[opts.preview?'PREVIEW':'', 'SLOWED & CHOPPED',opts.xp?opts.xp.toLocaleString()+' XP':''].filter(Boolean).join('  •  ');
  // The matching B deck reuses the authored metalwork with namespaced SVG paint IDs.
  const b=document.createElement('div');b.className='sd-space sd-space-b';
- b.innerHTML='<div class="sd-table sd-table-b"><div class="sd-body"><div class="sd-case"></div><div class="sd-top">'+deckArt.replace(/sd-/g,'sdb-').replace('713 MIXHOUSE','713 MIXHOUSE B')+'</div><div class="sd-platter"><div></div></div></div><div class="sd-vinyl sd-disc-b">'+grooves+'<span>713<br>MIXHOUSE B</span></div><div class="sd-arm">'+armArt.replace(/sd-/g,'sdb-')+'</div></div>';
+ b.innerHTML='<div class="sd-table sd-table-b"><div class="sd-body"><div class="sd-case"></div><div class="sd-top">'+deckArt.replace(/sd-/g,'sdb-').replace('713 MIXHOUSE','713 MIXHOUSE B')+'</div><div class="sd-platter"><div></div></div></div><div class="sd-vinyl sd-disc-b">'+grooves+'<span><img src="/games/spc-legends/ui/713-mixhouse-label.webp" alt="713 MIXHOUSE" draggable="false"></span></div><div class="sd-arm">'+armArt.replace(/sd-/g,'sdb-')+'</div></div>';
  shell.append(b);
  const mixer=document.createElement('div');mixer.className='sd-mixer';
  mixer.innerHTML='<strong>713 MIXHOUSE</strong><label>Crossfader<input type="range" min="0" max="100" value="50" aria-label="Crossfader"></label><button type="button" class="sd-chop">CHOP</button><button type="button" class="sd-finish">Finish mix</button>';
@@ -102,9 +103,9 @@ export function mountDeck(parent:HTMLElement,art:string,pattern:Pattern,opts:{xp
  const skip=q('skip'),photo=q('photo');
  const oldFocus=document.activeElement as HTMLElement|null;
  const finish=mixer.querySelector<HTMLButtonElement>('.sd-finish')!,chop=mixer.querySelector<HTMLButtonElement>('.sd-chop')!;
- let chopAt=-1000,finishAt=0;
- const finishMix=()=>{if(!finishAt)finishAt=performance.now();finish.disabled=true;feedback.textContent='Finishing mix';};
- const hitChop=()=>{chopAt=performance.now();feedback.textContent='CHOP • triple repeat';scratches[0].chop();opts.onChop?.();};
+ let finishing=false;
+ const finishMix=()=>{finishing=true;finish.disabled=true;feedback.textContent='Finishing mix';};
+ const hitChop=()=>{feedback.textContent='CHOP • triple repeat';scratches[0].chop();opts.onChop?.();};
  const fader=mixer.querySelector<HTMLInputElement>('input')!;
  const crossfade=()=>{opts.onMix?.(Number(fader.value));feedback.textContent='Mix '+(Number(fader.value)<50?'A':'B')+' • '+fader.value+'%';};
  fader.addEventListener('input',crossfade);
@@ -135,41 +136,61 @@ export function mountDeck(parent:HTMLElement,art:string,pattern:Pattern,opts:{xp
  };
  resize();window.addEventListener('resize',resize);
  vinyl.dataset.deck='A';const discB=b.querySelector<HTMLElement>('.sd-disc-b')!;discB.dataset.deck='B';
- const interactionOpts={sound:opts.sound??(()=>false),feedback:(text:string)=>{feedback.textContent=text;},onScratch:opts.onScratch,reduced:!!opts.reduced};
+ const interactionOpts={sound:opts.sound??(()=>false),feedback:(text:string)=>{if(feedback.textContent!==text)feedback.textContent=text;},ready:()=>show>2400&&show<CLOSING,reduced:!!opts.reduced};
  const scratches=[attachVinyl(vinyl,interactionOpts),attachVinyl(discB,interactionOpts)];
- let raf=0,closed=false,lastReadout=-1,previousFrame=performance.now(),lastBase=0,baseA=0,baseB=0;
+ const total=clock(0).total,CLOSING=total-2300,HOLD_AT=6500,HOLD_MAX=8000;
+ const wheelA=createPlatter(),wheelB=createPlatter();
+ // `show` is the scene's own time. It waits while a hand is on a record, so scratching never eats the show.
+ let raf=0,closed=false,lastReadout=-1,previousFrame=performance.now(),show=0,extra=0,held=0,riding=false,lastBase=0,sway=0,lastArm=0;
  const started=performance.now();
  function frame(now:number){
    if(closed)return;
-   const elapsed=Math.max(0,now-started),duration=clock(0).total;
-   const ms=finishAt?duration-1200+now-finishAt:opts.reduced?4500:opts.interactive?Math.min(elapsed,6500):elapsed;
-   const dt=Math.min(40,Math.max(0,now-previousFrame));previousFrame=now;
-   const {angle:baseAngle,rpm,total}=clock(ms);
+   const past=Math.min(250,Math.max(0,now-previousFrame)),dt=Math.min(.1,past/1000);previousFrame=now;
+   const touching=scratches.some(s=>s.dragging());let move=past;
+   if(opts.reduced&&!finishing){move=0;show=4500;}
+   else if(finishing)move=past*1.7;
+   else if(touching&&held<HOLD_MAX){held+=past;move=0;}
+   else if(opts.interactive){move=Math.min(past,Math.max(0,HOLD_AT-show));if(show>=HOLD_AT)extra+=dt*wheelA.rpm*6;}
+   show=Math.min(total,show+move);
+   const ms=show,base=clock(ms).angle+extra,turning=dt?(base-lastBase)/dt:0;lastBase=base;
    const hands=step(ms,2400,3300);
-   const chopAge=now-chopAt,chopPulse=chopAge<340?Math.sin(chopAge/18)*12:0;
-   const drive=opts.reduced?0:baseAngle+(opts.interactive&&!finishAt?Math.max(0,elapsed-6500)*.1:0);
-   const delta=drive-lastBase;lastBase=drive;
-   if(!scratches[0].dragging())baseA+=delta;
-   if(!scratches[1].dragging())baseB+=delta*.83;
-   const restore=1-step(ms,total-1200,total-200);
-   const angle=baseAngle+(baseA-baseAngle+scratches[0].frame(dt))*restore+chopPulse;
-   const bAngle=baseAngle+(baseB-baseAngle+scratches[1].frame(dt))*restore+chopPulse;
+   // The motor runs steadily under the chops: they are done on the record, by hand, so the platter never stutters.
+   const motor=opts.reduced?0:(33.33-16*step(ms,3200,total-1050))*step(ms,1730,1760)*(1-step(ms,total-1500,total-1200));
+   wheelA.advance(dt,motor,scratches[0].dragging()?1:0);wheelB.advance(dt,motor*.83,scratches[1].dragging()?1:0);
+   if(ms>=CLOSING)scratches.forEach(s=>s.letGo());
+   const drive=opts.reduced?0:base;
+   const pace=opts.reduced?0:turning;
+   scratches[0].frame(dt,drive,pace,wheelA.rpm*6);scratches[1].frame(dt,drive*.83,pace*.83,wheelB.rpm*6);
+   const upright=sat((ms-CLOSING)/(total-250-CLOSING)),endAt=opts.reduced?0:clock(total).angle+extra;
+   scratches[0].record.settle(upright,endAt);scratches[1].record.settle(upright,endAt*.83);
+   const angle=scratches[0].record.angle,bAngle=scratches[1].record.angle,rpm=wheelA.rpm;
+   // The song is on deck A's record: it slows, stops and catches up with it.
+   const touched=scratches[0].touched();
+   if(touched){riding=true;opts.onRide?.(songRide(scratches[0].record.speed,scratches[0].dragging()?150:Math.max(60,turning)));}
+   else if(riding){riding=false;opts.onRide?.(null);feedback.textContent='Back in the mix';}
    const scale=Math.min((shell.clientWidth*(tight?.84:.90))/1110,(shell.clientHeight*.75)/855,1.23);
    stage.style.transform='translate(-50%,-50%) translate('+(tight?0:-shell.clientWidth*.23*hands)+'px,'+(tight?-shell.clientHeight*.10*hands:0)+'px) scale('+(scale*(1-(tight?.10:.36)*hands))+')';
    b.style.transform='translate(-50%,-50%) scale('+(scale*(tight?.48:.64))+')';
-   b.style.opacity=String(hands);mixer.style.opacity=String(hands);
+   b.style.opacity=String(hands);mixer.style.opacity=instructions.style.opacity=feedback.style.opacity=String(hands);
    b.style.pointerEvents=mixer.style.pointerEvents=hands>.9?'auto':'none';
    b.querySelector<HTMLElement>('.sd-table-b')!.style.transform='rotateX(27deg)';
    discB.style.transform='translateZ(45px) rotate('+bAngle+'deg)';
-   b.querySelector<HTMLElement>('.sd-platter > div')!.style.transform='rotate('+bAngle+'deg)';
+   b.querySelector<HTMLElement>('.sd-platter > div')!.style.transform='rotate('+wheelB.angle+'deg)';
    b.querySelector<HTMLElement>('.sd-arm')!.style.transform='translateZ(70px) rotateZ(28deg)';
    const entrance=step(ms,0,490),wrap=step(ms,800,1760),shrink=step(ms,1010,2000);
    const land=step(ms,1240,2230),follow=step(ms,2350,total-860);
    const lift=step(ms,total-1040,total-600),cue=step(ms,1960,2890)*(1-step(ms,total-700,total-180));
+   // The arm has its own weight: it lags its swing, rocks when it stops, and shivers when the groove is dragged under it.
+   const armGoal=1.5+cue*(30.5+11*follow),armStep=armGoal-lastArm;lastArm=armGoal;
+   sway+=armStep*-.35;sway*=Math.exp(-dt*5);const rock=sway*Math.cos(ms*.021);
+   const shiver=touched?Math.max(-1,Math.min(1,scratches[0].record.speed/900))*.55*Math.sin(now*.09):0;
+   const needle=ms<total-1040?needleHeight((ms-2690)/1000):lift,warp=(1-needle)*Math.sin(angle*Math.PI/180)*1.1;
    const back=step(ms,total-500,total);
    const close=step(ms,2380,5110)*(1-step(ms,total-2100,total-570));
    const punch=step(ms,30,480)*(1-step(ms,540,1240));
-   const depth=(1-land)*122+7*Math.sin(land*3.14159);
+   // The record is let go just above the platter: it falls the last part and gives one small bounce.
+   const drop=sat((ms-1240)/760),since=(ms-2000)/1000;
+   const depth=122*(1-drop*drop)+(since>0&&since<.2?4*9*(since/.2)*(1-since/.2):0);
    shell.style.opacity=String((1-back)*step(ms,0,200));
    deck.style.transform='translate3d('+(93*(1-land)+(tight?2:31)*close)+'px,'+(-18*land+25*back)+'px,0) rotateX('+(33*land+7*close-6*follow)+'deg) rotateZ('+(-6*land+10*follow)+'deg) scale('+(1+(tight?.04:.072)*close)+')';
    chassis.style.opacity=String(wrap); // flattening is safe until the case has landed
@@ -186,16 +207,16 @@ export function mountDeck(parent:HTMLElement,art:string,pattern:Pattern,opts:{xp
    // The punch zooms into the portrait, then the camera widens to the record.
    photo.style.transform='translateY('+(10*shrink)+'%) scale('+(1+.28*shrink)+')';
    pin.style.opacity=String(land);
-   platter.style.transform='rotate('+angle+'deg)';
+   platter.style.transform='rotate('+wheelA.angle+'deg)';
    arm.style.opacity=String(step(ms,1480,2010));
-   arm.style.transform='translateZ('+(69+36*(1-step(ms,2690,3050)+lift))+'px) rotateZ('+(1.5+cue*(30.5+11*follow))+'deg)';
+   arm.style.transform='translateZ('+(69+warp+36*needle)+'px) rotateZ('+(armGoal+rock+shiver)+'deg)';
    if(ms-lastReadout>60){
      speed.textContent=rpm.toFixed(1);
-     meters.forEach((m,i)=>{m.style.transform='scaleY('+(0.08+.87*sat(rpm/31)*(.72+.23*Math.cos(ms*.023+i)+.05*Math.sin(ms*.093)))+')'});
+     meters.forEach((m,i)=>{m.style.transform='scaleY('+(0.08+.87*sat(Math.abs(scratches[0].record.speed)/186)*(.72+.23*Math.cos(ms*.023+i)+.05*Math.sin(ms*.093)))+')'});
      lastReadout=ms;
    }
-   if(finishAt && ms>=total){opts.onSkip();return;}
-   if(opts.interactive||ms<total)raf=requestAnimationFrame(frame);
+   if(ms>=total){opts.onSkip();return;}
+   raf=requestAnimationFrame(frame);
  }
  frame(started);
  return ()=>{closed=true;cancelAnimationFrame(raf);window.removeEventListener('resize',resize);document.removeEventListener('keydown',escape,true);skip.removeEventListener('click',opts.onSkip);finish.removeEventListener('click',finishMix);chop.removeEventListener('click',hitChop);fader.removeEventListener('input',crossfade);scratches.forEach(s=>s.destroy());shell.remove();if(oldFocus?.isConnected)oldFocus.focus({preventScroll:true})};

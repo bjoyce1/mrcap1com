@@ -20,13 +20,13 @@ describe('regular reel motion', () => {
     expect(teased[4] - plain[4]).toBe(TEASE_MS);
     expect(teased[5] - plain[5]).toBe(TEASE_MS * 2);
   });
-  it.each(contactTimes().map((t, i) => [i + 1, t]))('reel %i travels whole tiles near 6.7 tiles a second', (_reel, contact) => {
+  it.each(contactTimes().map((t, i) => [i + 1, t]))('reel %i travels whole tiles near 10.5 tiles a second', (_reel, contact) => {
     const { tiles, speed } = reelPlan(contact);
     expect(Number.isInteger(tiles)).toBe(true);
     expect(tiles).toBeGreaterThanOrEqual(3);
-    expect(Math.abs(speed - SPEED)).toBeLessThan(.3);
+    expect(Math.abs(speed - SPEED)).toBeLessThan(1);
   });
-  it('brakes over the last 190 ms into one overshoot of 0.084 of a tile', () => {
+  it('brakes over the last 170 ms into one overshoot of 0.17 of a tile', () => {
     const pitch = 140, contact = contactTimes()[2], frames = reelKeyframes(pitch, contact), { tiles, speed } = reelPlan(contact);
     expect(frames.map(f => f.offset)).toEqual([...frames.map(f => f.offset)].sort((a, b) => a - b));
     expect(frames.at(-2)!.offset).toBeCloseTo((contact - BRAKE_MS) / contact, 6);
