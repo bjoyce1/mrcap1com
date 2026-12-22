@@ -85,6 +85,13 @@
       "when": 1796874988523,
       "tag": "0011_allow_psk13_vault_purchases",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797897600000,
+      "tag": "0012_legends_bonus_play",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,72 @@
+/* Bonus Play: the Free Spins Round over the reels, the jackpot cards and the power-up strip. Same candy purple, pink and
+   gold as the cabinet. Movement is transform and opacity only. */
+.legends-world .fs-card{position:absolute;inset:0;z-index:30;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;justify-items:center;align-items:center;gap:2%;padding:4% 5%;overflow:hidden;border-radius:inherit;text-align:center;cursor:pointer;
+  background:radial-gradient(ellipse at 50% 52%,#a01689 0,#5a1187 42%,#210839 100%);animation:fs-in .34s cubic-bezier(.16,1,.3,1)}
+.legends-world .fs-card[hidden],.legends-world .fs-bar[hidden]{display:none}
+.legends-world .fs-card[data-tier="mini"]{background:radial-gradient(ellipse at 50% 52%,#2f7fc4 0,#1d3d86 44%,#0d1233 100%)}
+.legends-world .fs-card[data-tier="major"]{background:radial-gradient(ellipse at 50% 52%,#e0127f 0,#8a0e6b 44%,#2b0630 100%)}
+.legends-world .fs-card[data-tier="grand"]{background:radial-gradient(ellipse at 50% 52%,#ffb52e 0,#c4580f 44%,#43100c 100%)}
+.legends-world .fs-title{font:400 clamp(24px,7cqi,66px)/1 var(--lg-display);color:#fff4d4;text-shadow:0 .05em 0 #7c1520,0 .12em .18em rgba(10,0,20,.7);animation:fs-slam .5s cubic-bezier(.16,1,.3,1) .08s backwards}
+.legends-world .fs-face{position:relative;display:grid;place-items:center;height:100%;aspect-ratio:1;min-height:0}
+.legends-world .fs-disc{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;animation:fs-turn 1.8s linear infinite;filter:brightness(.62)}
+.legends-world .fs-count{position:relative;font:400 clamp(56px,19cqi,170px)/1 var(--lg-display);color:#ffe05e;font-variant-numeric:tabular-nums;-webkit-text-stroke:.014em #fff9e2;
+  text-shadow:0 .025em 0 #ffab1f,0 .05em 0 #f47f12,0 .075em 0 #b0330f,0 .1em 0 #4d0a26,0 .18em .14em rgba(10,0,20,.8);animation:fs-slam .55s cubic-bezier(.16,1,.3,1) .2s backwards}
+.legends-world .fs-card[data-tier="total"] .fs-count{font-size:clamp(44px,14cqi,130px);white-space:nowrap}
+.legends-world .fs-unit{font:400 clamp(18px,4.6cqi,40px)/1.1 var(--lg-display);color:#fff}
+.legends-world .fs-note{font:600 clamp(13px,2.2cqi,18px)/1.35 var(--font-body);color:#ffe9b8;text-wrap:balance}
+.legends-world .reel-board{container-type:inline-size}
+
+/* The scoreboard: sits on the reel numbers and stands up over the foot of the crew stage. */
+.legends-world .fs-bar{position:absolute;left:10px;right:10px;top:var(--fs-top,34px);z-index:9;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:5px 14px;border:3px solid #ffd76a;border-radius:12px;background:#4a0d63;box-shadow:0 8px 18px rgba(8,0,20,.6);transform:translateY(-100%)}
+.legends-world .fs-bar>span{display:flex;align-items:baseline;gap:8px;min-width:0}
+.legends-world .fs-bar b{font:400 clamp(22px,4.4cqi,34px)/1 var(--lg-display);color:#ffe05e;font-variant-numeric:tabular-nums}
+.legends-world .fs-bar i{font:400 clamp(11px,1.9cqi,15px)/1.1 var(--lg-display);font-style:normal;color:#fff}
+.legends-world .fs-bar.is-more .fs-left b{animation:fs-bump .6s cubic-bezier(.16,1,.3,1)}
+.legends-world .cabinet-inset:has(.fs-bar:not([hidden])) .reel-headers{visibility:hidden}
+
+@keyframes fs-in{from{opacity:0;transform:scale(1.06)}}
+@keyframes fs-slam{from{opacity:0;transform:scale(2.4) rotate(-6deg)}}
+@keyframes fs-turn{to{transform:rotate(360deg)}}
+@keyframes fs-bump{30%{transform:scale(1.6)}}
+
+/* A whole reel of Wilds. */
+.legends-world .reel-window.is-wild-reel{box-shadow:0 0 0 3px #ffe08a,0 0 0 6px #e0127f,0 12px 22px rgba(8,0,20,.6);z-index:3}
+
+/* The power-up strip */
+.legends-world .power-strip{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);align-items:center;gap:12px 16px;margin:16px 0 0;padding:12px 16px;border:2px solid #8a5f2a;border-radius:14px;background:#150b24;text-align:left}
+.legends-world .power-strip[hidden]{display:none}
+@media(min-width:621px){.legends-world .power-strip{min-height:94px}}
+.legends-world .power-strip+.career-strip{margin-top:12px}
+.legends-world .power-meter{display:grid;gap:5px;min-width:0}
+.legends-world .power-meter b{font:400 18px/1.15 var(--lg-display);color:#fff4d4}
+.legends-world .power-meter span[data-lg="power-note"]{font-size:13px;line-height:1.35;color:#d3c3e2;font-variant-numeric:tabular-nums}
+.legends-world .power-track{display:block;height:12px;border-radius:9px;background:#3a2650;overflow:hidden}
+.legends-world .power-track i{display:block;height:100%;background:linear-gradient(90deg,#e0127f,#ff63c9);transform:scaleX(0);transform-origin:0 50%;transition:transform .5s var(--lg-ease)}
+.legends-world .power-picks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.legends-world .power-picks button{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:2px 10px;min-height:64px;padding:6px 10px 6px 6px;border:2px solid #59446d;border-radius:11px;background:#21123a;color:#fff4d4;text-align:left;transition:transform .12s ease,background .16s ease,border-color .16s ease}
+.legends-world .power-picks button:disabled{opacity:1}
+.legends-world .power-picks button:disabled img{filter:saturate(.35) brightness(.7)}
+.legends-world .power-picks button:disabled :is(b,span){color:#b9a6cb}
+.legends-world .power-picks img{grid-row:1/3;width:52px;height:52px;object-fit:cover;border-radius:8px}
+.legends-world .power-picks b{align-self:end;font:400 15px/1.1 var(--lg-display)}
+.legends-world .power-picks span{align-self:start;font-size:12px;line-height:1.3;color:#e6d8f2}
+.legends-world .power-strip[data-mode="ready"]{border-color:#ffd76a;background:#3a0f57}
+.legends-world .power-strip[data-mode="ready"] .power-picks button{border-color:#ffd76a;background:#5a1187}
+.legends-world .power-picks button:not(:disabled):hover{background:#7a18a8}
+.legends-world .power-picks button:not(:disabled):active{transform:scale(.97)}
+.legends-world .power-strip[data-mode="ready"] .power-picks button[aria-pressed="true"]{background:#e0127f;border-color:#fff4d4}
+.legends-world .power-strip[data-mode="running"]{grid-template-columns:minmax(0,1fr);border-color:#ff63c9;background:#4a0d4f}
+.legends-world .power-strip[data-mode="running"] .power-picks{display:none}
+/* Candy Paint puts a wet pink coat on the cabinet frame while it runs. */
+.legends-world[data-lg-power="candy"] .cabinet-inset{background:linear-gradient(180deg,#5c0a52,#22052c) padding-box,linear-gradient(120deg,#ff63c9,#ffd3f1 22%,#e0127f 46%,#8a0e6b 70%,#ff9ade) border-box}
+.legends-world[data-lg-power="wild-reel"] .cabinet-inset{background:linear-gradient(180deg,#3a2305,#120904) padding-box,linear-gradient(120deg,#ffd76a,#fff4d4 22%,#d98a1c 46%,#7c4208 70%,#ffe28c) border-box}
+
+@media(max-width:620px){
+  .legends-world .fs-bar{left:5px;right:5px;min-height:38px;padding:4px 10px;border-width:2px}
+  .legends-world .power-strip{grid-template-columns:minmax(0,1fr);padding:12px}
+  .legends-world .power-picks button{grid-template-columns:44px minmax(0,1fr);gap:2px 8px}
+  .legends-world .power-picks img{width:44px;height:44px}
+}
+.legends-world.reduce-motion :is(.fs-card,.fs-title,.fs-count,.fs-disc,.fs-bar b){animation:none!important}
+.legends-world.reduce-motion .power-track i{transition:none}
+@media(prefers-reduced-motion:reduce){.legends-world :is(.fs-card,.fs-title,.fs-count,.fs-disc,.fs-bar b){animation:none!important}.legends-world .power-track i{transition:none}}

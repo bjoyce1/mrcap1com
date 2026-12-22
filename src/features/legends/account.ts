@@ -2,17 +2,20 @@
 // Every outcome and balance comes from the server; the browser only animates what it is told.
 import { supabase } from "@/integrations/supabase/client";
 import { balanceFromRow, type Balance, type PlayerRow } from "./balance";
+import { BONUS_PLAY_LIVE, powerById, type BonusOutcome, type PowerId, type PowerState } from "../../../supabase/functions/_shared/legends/bonus-play";
 import { ownedLegends } from "../../../supabase/functions/_shared/legends/reel-access";
 
-export type Profile = { xp: number; best: number; totalSpins: number; collection: string[]; badges: string[]; lastBoard: string[][] | null; balance: Balance };
-export type HistoryItem = { xp: number; wins: { type: string; count?: number; symbol?: string | null; multiplier?: number; wildMultiplier?: number }[] };
-export type SpinWin = { type: string; payline?: number; count?: number; symbol?: string; multiplier?: number; wildMultiplier?: number; guardian?: string; xp: number; cells: string[] };
+export type Profile = { xp: number; best: number; totalSpins: number; collection: string[]; badges: string[]; lastBoard: string[][] | null; balance: Balance; /** The power-up meter; null while Bonus Play is off. */ power: PowerState | null };
+export type HistoryItem = { xp: number; wins: { type: string; count?: number; symbol?: string | null; multiplier?: number; wildMultiplier?: number; tier?: string; swept?: string[] }[] };
+export type SpinWin = { type: string; payline?: number; count?: number; symbol?: string; multiplier?: number; wildMultiplier?: number; guardian?: string; tier?: string; swept?: string[]; xp: number; cells: string[] };
 export type SpinResult = {
   board: string[][];
-  outcome: { wins: SpinWin[]; hitCells: string[]; xp: number; found: string[]; highest: number; multiplier?: number };
+  outcome: { wins: SpinWin[]; hitCells: string[]; xp: number; found: string[]; highest: number; multiplier?: number; /** The reel a Wild Reel power-up turned wild. */ wildReel?: number; /** The wheel, jackpots and Free Spins Round this spin won, already played and credited by the server. */ bonus?: BonusOutcome };
   newCharacters: string[];
   source: "welcome" | "daily" | "paid";
   balance: Balance;
+  /** The meter after this spin, while Bonus Play is on. */
+  power?: PowerState;
 };
 type Failure<E extends string> = { error: E; balance?: Balance };
 
@@ -23,12 +26,20 @@ async function failure(error: unknown): Promise<{ status: number; body: Record<s
   return { status: response.status, body: await response.json().catch(() => ({})) };
 }
 
+const PLAYER_COLUMNS = "welcome_left, paid_spins, spins_today, day, xp, best, total_spins, collection, unlocks, badges, last_board" as const;
+/** The meter's columns arrive with migration 0012, so they are read only once Bonus Play is live. */
+async function loadPower(userId: string): Promise<PowerState | null> {
+  if (!BONUS_PLAY_LIVE) return null;
+  const { data, error } = await supabase.from("legends_players").select("power_charge, power_active, power_left").eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return { charge: data?.power_charge ?? 0, active: powerById(data?.power_active)?.id ?? null, left: data?.power_left ?? 0 };
+}
+
 export async function loadProfile(userId: string): Promise<Profile> {
-  const { data, error } = await supabase
-    .from("legends_players")
-    .select("welcome_left, paid_spins, spins_today, day, xp, best, total_spins, collection, unlocks, badges, last_board")
-    .eq("user_id", userId)
-    .maybeSingle();
+  const [{ data, error }, power] = await Promise.all([
+    supabase.from("legends_players").select(PLAYER_COLUMNS).eq("user_id", userId).maybeSingle(),
+    loadPower(userId),
+  ]);
   if (error) throw error;
   return {
     xp: Number(data?.xp ?? 0),
@@ -38,14 +49,17 @@ export async function loadProfile(userId: string): Promise<Profile> {
     badges: data?.badges ?? [],
     lastBoard: (data?.last_board as string[][] | null) ?? null,
     balance: balanceFromRow(data as PlayerRow),
+    power,
   };
 }
 
 /** Artists this player has swept (same artist on all six reels), read from their own spin records. */
 export async function loadSweeps(): Promise<string[]> {
-  const { data, error } = await supabase.from("legends_spins").select("wins").filter("wins", "cs", JSON.stringify([{ type: "sweep" }]));
-  if (error) throw error;
-  const swept = (data ?? []).flatMap((row) => ((row.wins as HistoryItem["wins"]) ?? []).filter((w) => w.type === "sweep").map((w) => w.symbol as string));
+  // A sweep on the reels, or one inside a Free Spins Round (its Legends are listed in `swept`).
+  const having = (part: object) => supabase.from("legends_spins").select("wins").filter("wins", "cs", JSON.stringify([part]));
+  const [reels, rounds] = await Promise.all([having({ type: "sweep" }), having({ swept: [] })]);
+  if (reels.error ?? rounds.error) throw reels.error ?? rounds.error;
+  const swept = [...(reels.data ?? []), ...(rounds.data ?? [])].flatMap((row) => ((row.wins as HistoryItem["wins"]) ?? []).flatMap((w) => (w.type === "sweep" ? [w.symbol as string] : w.swept ?? [])));
   return [...new Set(swept)];
 }
 
@@ -62,9 +76,10 @@ export async function loadHistory(): Promise<HistoryItem[]> {
   return (data ?? []).map((row) => ({ xp: row.xp, wins: (row.wins as HistoryItem["wins"]) ?? [] }));
 }
 
-/** One spin, decided on the server. Retrying with the same key never spends a second spin. */
-export async function requestSpin(idempotencyKey: string): Promise<SpinResult | Failure<"cooldown" | "no_spins" | "signed_out" | "failed">> {
-  const { data, error } = await supabase.functions.invoke("legends-spin", { body: { idempotencyKey } });
+/** One spin, decided on the server. Retrying with the same key never spends a second spin. `power` is the power-up the
+ * player picked for a full meter; the server checks it against the saved one. */
+export async function requestSpin(idempotencyKey: string, power: PowerId | null = null): Promise<SpinResult | Failure<"cooldown" | "no_spins" | "signed_out" | "failed">> {
+  const { data, error } = await supabase.functions.invoke("legends-spin", { body: { idempotencyKey, ...(power ? { power } : {}) } });
   if (!error) return data as SpinResult;
   const { status, body } = await failure(error);
   if (status === 429) return { error: "cooldown" };

@@ -38,17 +38,25 @@ export function secureRandomInt(n){
   do{globalThis.crypto.getRandomValues(arr);}while(arr[0]>=limit);
   return arr[0]%n;
 }
-/** guardian: A.C. Chill joins the reels (Legacy Blessing switched on). His tickets go last, so every other symbol keeps its range. */
-export function weightedSymbol(randomInt=secureRandomInt,{guardian=false}={}){
-  const entries=Object.entries(SYMBOL_WEIGHTS);
+/** Each set of reel weights with its total, worked out once. */
+const WEIGHTS=new Map();
+function weightsFor(guardian,bonusWeight){
+  const key=`${guardian}:${bonusWeight}`,known=WEIGHTS.get(key);if(known)return known;
+  const entries=Object.entries({...SYMBOL_WEIGHTS,bonus:bonusWeight});
   if(guardian)entries.push([GUARDIAN.id,LEGACY_BLESSING.weight]);
-  const total=entries.reduce((acc,[,w])=>acc+w,0);
+  const made={entries,total:entries.reduce((acc,[,w])=>acc+w,0)};WEIGHTS.set(key,made);return made;
+}
+/** bonusWeight: the 713 Bonus lands more often while Bonus Play is on (bonus-play.ts); every other weight stays as it is.
+ * guardian: A.C. Chill joins the reels (Legacy Blessing switched on). His tickets go last, so every other symbol keeps its range. */
+export function weightedSymbol(randomInt=secureRandomInt,{guardian=false,bonusWeight=SYMBOL_WEIGHTS.bonus}={}){
+  const {entries,total}=weightsFor(guardian,bonusWeight);
   let choice=randomInt(total);
   for(const [id,weight] of entries){choice-=weight;if(choice<0)return id;}
   throw new Error('Invalid random symbol');
 }
+/** wildReel: the Wild Reel power-up turns this whole reel (0 to 5) into SPC Wilds. */
 export function createBoard(randomInt=secureRandomInt,options={}){
-  return Array.from({length:GAME_CONFIG.reels},()=>Array.from({length:GAME_CONFIG.rows},()=>weightedSymbol(randomInt,options)));
+  return Array.from({length:GAME_CONFIG.reels},(_,reel)=>Array.from({length:GAME_CONFIG.rows},()=>reel===options.wildReel?'wild':weightedSymbol(randomInt,options)));
 }
 export function validateBoard(board){
   return Array.isArray(board)&&board.length===6&&board.every(col=>Array.isArray(col)&&col.length===3&&col.every(id=>!!SYMBOL_MAP[id]));
@@ -108,9 +116,12 @@ export function verticalStacks(board){
     return [{type:'vertical',reel,symbol,count:3,xp:XP_TABLE.vertical[category],cells:[0,1,2].map(row=>cellKey(reel,row))}];
   });
 }
-export function evaluateBoard(board){
+/** wildReel: the reel a Wild Reel power-up turned wild. Its Wilds also stand in for a Legend in Supreme Legendary and SPC
+ * Unity, so the power-up never costs a player those. A Legend Sweep still needs six real ones. */
+export function evaluateBoard(board,{wildReel=null}={}){
   if(!validateBoard(board))throw new TypeError('Expected six reels with three valid symbols each');
   const wins=[],hits=new Set();let xp=0;
+  const legendAt=(col,id)=>artistIds.has(id)||(col===wildReel&&id==='wild');
   PAYLINES.forEach((line,index)=>{
     const symbols=line.map((row,col)=>board[col][row]);
     const matched=lineMatch(symbols);
@@ -132,13 +143,13 @@ export function evaluateBoard(board){
   // SPC Unity: six different artists along any connected route (one cell per reel, each step at most one row up or
   // down). Pays once per spin; its path is a straight row when there is one, else the first route found. Owner
   // decision, 2026-11-04: routes count, 500 XP.
-  const unity=UNITY_ROUTES.find(rows=>{const ids=rows.map((row,col)=>board[col][row]);return ids.every(id=>artistIds.has(id))&&new Set(ids).size===6;});
+  const unity=UNITY_ROUTES.find(rows=>{const ids=rows.map((row,col)=>board[col][row]);return ids.every((id,col)=>legendAt(col,id))&&new Set(ids).size===6;});
   if(unity){
     const cells=unity.map((row,col)=>cellKey(col,row)),straight=unity.every(row=>row===unity[0]);
     wins.push({type:'unity',...(straight?{row:unity[0]}:{}),rows:[...unity],xp:XP_TABLE.unity,cells});xp+=XP_TABLE.unity;cells.forEach(k=>hits.add(k));
   }
   // One Supreme path per board: a real artist on every reel, any row, repeats allowed.
-  const supremeRows=board.map(col=>col.findIndex(id=>artistIds.has(id)));
+  const supremeRows=board.map((col,x)=>col.findIndex(id=>legendAt(x,id)));
   if(supremeRows.every(row=>row>=0)){
     const cells=supremeRows.map((row,col)=>cellKey(col,row));
     wins.unshift({type:'supreme',count:6,xp:XP_TABLE.supreme,cells});

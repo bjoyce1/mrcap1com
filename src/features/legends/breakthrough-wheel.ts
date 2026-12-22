@@ -1,7 +1,6 @@
 import { wheelArt } from './wheel-art';
 import { DEMO_WEDGES, pickWedge, prizeLabel, recordDemoPrize, wedgeAtPointer } from './wheel-prizes';
 import { prepareReactions } from './wheel-reactions';
-import type { WheelTicket } from './wheel-rule';
 import type { SynthSound } from './motion';
 import { ARRIVE_SECONDS, PRESS_THROW, arriveDeg, createPointer, createWheel, easeOutBack, easeOutCubic, planSpin, project, smoothstep, spinCamera, wedgeOf } from './wheel-motion';
 import type { Plan } from './wheel-motion';
@@ -28,7 +27,9 @@ export function warmWheelArt() {
 }
 if (typeof window !== 'undefined' && typeof Image !== 'undefined' && import.meta.env?.MODE !== 'test') window.setTimeout(() => { void warmWheelArt(); }, 3200);
 
-type Options = { ticket: WheelTicket; reduced: boolean; sound: SynthSound; onDone: () => void; index?: number };
+/** `award`: this wheel was won. `index` is the wedge the server already chose and credited, so nothing here can change it,
+ * and leaving early shows it rather than losing it. Without it the wheel is a demonstration. */
+type Options = { ticket: { spinId: string; hit: { cells: readonly string[] } }; reduced: boolean; sound: SynthSound; onDone: () => void; index?: number; award?: boolean };
 type Phase = 'reaction' | 'arrive' | 'ready' | 'spinning' | 'result';
 type Shard = { img: HTMLImageElement; sx: number; sy: number; sw: number; sh: number; w: number; h: number; poly: number[][]; ox: number; oy: number; x: number; y: number; vx: number; vy: number; z: number; vz: number; rz: number; vrz: number; rx: number; vrx: number; ry: number; vry: number };
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; age: number; r: number };
@@ -38,10 +39,10 @@ const TRACE_AT = 90, TRACE_MS = 330, CRACK_AT = 430, CRACK_MS = 360, PAUSE_AT = 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 const SVG = 'http://www.w3.org/2000/svg';
 
-/** One presentation. Its only reward writer is recordDemoPrize, a separate in-memory demonstration ledger.
- * Account award consumption deliberately stays unimplemented until server economics are commissioned. */
+/** One presentation. It never credits anything: a won wheel shows what the server saved with the spin, and a demonstration
+ * writes only to recordDemoPrize, a separate in-memory ledger. */
 export function openWheel(root: HTMLElement, board: HTMLElement, options: Options) {
-  const { ticket, reduced, sound, onDone } = options;
+  const { ticket, reduced, sound, onDone, award = false } = options;
   void warmWheelArt();
   const doc = board.ownerDocument, win = doc.defaultView ?? window;
   let closed = false, frame = 0, phase: Phase = 'reaction', result = false, dressed = false, fallback = false;
@@ -59,21 +60,21 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
 
   const stage = doc.createElement('div');
   stage.className = 'bw-stage' + (reduced ? ' bw-reduced' : ''); stage.dataset.phase = 'reaction'; stage.tabIndex = -1;
-  stage.setAttribute('role', 'dialog'); stage.setAttribute('aria-modal', 'true'); stage.setAttribute('aria-label', 'Breakthrough Bonus Wheel demonstration');
+  stage.setAttribute('role', 'dialog'); stage.setAttribute('aria-modal', 'true'); stage.setAttribute('aria-label', award ? 'Breakthrough Bonus Wheel' : 'Breakthrough Bonus Wheel demonstration');
   stage.innerHTML = '<div class="bw-sky"><i class="bw-night"></i><i class="bw-mist is-a"></i><i class="bw-mist is-b"></i><i class="bw-beam is-a"></i><i class="bw-beam is-b"></i><i class="bw-dust is-a"></i><i class="bw-dust is-b"></i></div>'
     + '<svg class="bw-cracks" aria-hidden="true"></svg><i class="bw-pulse"></i>'
-    + `<div class="bw-brand" aria-hidden="true"><img src="${LOGO}" alt="" decoding="async"><span>Demo spin</span></div>`
+    + `<div class="bw-brand" aria-hidden="true"><img src="${LOGO}" alt="" decoding="async"><span>${award ? 'Bonus spin' : 'Demo spin'}</span></div>`
     + '<h2 class="bw-title"><span class="bw-word is-a"></span><span class="bw-word is-b"></span></h2>'
     + '<div class="bw-rigbox"><div class="bw-rig"><i class="bw-shadow"></i><i class="bw-rail"></i>' + [4, 3, 2, 1].map((k) => `<i class="bw-barrel" style="--k:${k}"></i>`).join('')
     + '<div class="bw-rotor"></div><i class="bw-win"></i><div class="bw-fixed"></div>'
     + '<div class="bw-lamps" aria-hidden="true">' + Array.from({ length: 32 }, (_, k) => { const a = k * 11.25 * Math.PI / 180; return `<i style="left:${(50 + 43.98 * Math.sin(a)).toFixed(3)}%;top:${(50 - 43.98 * Math.cos(a)).toFixed(3)}%;--n:${k}"></i>`; }).join('') + '</div>'
-    + '<button class="bw-hub" type="button" aria-label="Spin the demonstration wheel" disabled></button><span class="bw-flipper" aria-hidden="true"></span></div></div>'
+    + `<button class="bw-hub" type="button" aria-label="${award ? 'Spin the wheel' : 'Spin the demonstration wheel'}" disabled></button><span class="bw-flipper" aria-hidden="true"></span></div></div>`
     + '<canvas class="bw-fx" aria-hidden="true"></canvas>'
     + '<div class="bw-prize" hidden><b class="bw-amount"></b><span class="bw-kind"></span><small>Demo result</small></div>'
     + '<div class="bw-go"><i class="bw-chev is-l" aria-hidden="true"><b></b><b></b><b></b></i><button type="button" class="bw-spin" aria-label="Spin it" disabled></button><i class="bw-chev is-r" aria-hidden="true"><b></b><b></b><b></b></i></div>'
     + '<div class="bw-controls"><span class="bw-message" role="status" aria-live="polite">Pressure building beneath the records.</span>'
     + '<div class="bw-actions"><button type="button" class="bw-back" hidden>Back to reels</button><button type="button" class="bw-skip">Skip wheel</button></div>'
-    + '<small class="bw-note">Demo prizes only. Account XP and spins stay unchanged.</small></div>';
+    + `<small class="bw-note">${award ? 'Virtual XP only. Free spins play right away.' : 'Demo prizes only. Account XP and spins stay unchanged.'}</small></div>`;
   const q = <T extends Element>(s: string) => stage.querySelector<T>(s)!;
   const rigbox = q<HTMLElement>('.bw-rigbox'), rig = q<HTMLElement>('.bw-rig'), rotor = q<HTMLElement>('.bw-rotor'), fixed = q<HTMLElement>('.bw-fixed'), flipper = q<HTMLElement>('.bw-flipper');
   const hub = q<HTMLButtonElement>('.bw-hub'), spin = q<HTMLButtonElement>('.bw-spin'), skip = q<HTMLButtonElement>('.bw-skip'), back = q<HTMLButtonElement>('.bw-back');
@@ -259,7 +260,7 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
     if (closed || phase !== 'ready') return; grab = null; stage.classList.remove('is-held');
     plan = planSpin(index, thrown ? { from: wheel.angle, velocity: thrown } : { from: wheel.angle, velocity: -PRESS_THROW, press: true }); rest = plan.rest;
     phase = 'spinning'; stage.dataset.phase = 'spinning'; spin.disabled = true; hub.disabled = true; hub.classList.add('is-dip'); later(170, () => hub.classList.remove('is-dip'));
-    message.textContent = 'Demo wheel spinning. No account rewards.'; skip.textContent = 'Skip spin'; stage.focus({ preventScroll: true });
+    message.textContent = award ? 'The wheel is spinning.' : 'Demo wheel spinning. No account rewards.'; skip.textContent = 'Skip spin'; stage.focus({ preventScroll: true });
     if (plan.press) wheel.press(plan.velocity); else wheel.throwBy(plan.velocity);
     tEnd = 0; sound.thump();
     if (reduced) resultNow();
@@ -285,15 +286,29 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
     if (wedgeOf(rest) !== index) rest = -index * 45;
     turn(rest); pointer.rest(); point(); rig.style.transform = ''; if (smear) smear.style.opacity = '0';
     // Read back from the rotor's own resting angle, so the amount shown is the wedge under the pointer.
-    const selected = wedgeAtPointer(rest), p = DEMO_WEDGES[selected], totals = recordDemoPrize(ticket.spinId, selected);
+    const selected = wedgeAtPointer(rest), p = DEMO_WEDGES[selected], spins = p.kind === 'spins';
     rotor.querySelector(`[data-wedge="${selected}"]`)?.classList.add('is-result');
     q<HTMLElement>('.bw-amount').textContent = '+' + p.amount; q<HTMLElement>('.bw-kind').textContent = p.kind === 'xp' ? 'XP' : p.amount === 1 ? 'SPIN' : 'SPINS';
-    prize.hidden = false; prize.setAttribute('aria-label', 'Demo result: plus ' + prizeLabel(p));
-    message.textContent = `Demo +${prizeLabel(p)}. Visit demo total: ${totals.xp} XP, ${totals.spins} spins. Nothing credited to your account.`;
+    prize.hidden = false; prize.setAttribute('aria-label', (award ? 'You won ' : 'Demo result: plus ') + prizeLabel(p));
+    if (award) {
+      q<HTMLElement>('.bw-prize small').textContent = spins ? 'They play right now' : 'Added to your XP'; back.textContent = spins ? 'Play free spins' : 'Back to reels';
+      message.textContent = `You won ${prizeLabel(p)}.`;
+    } else {
+      const totals = recordDemoPrize(ticket.spinId, selected);
+      message.textContent = `Demo +${prizeLabel(p)}. Visit demo total: ${totals.xp} XP, ${totals.spins} spins. Nothing credited to your account.`;
+    }
     back.hidden = false; skip.hidden = true; spin.disabled = true; hub.disabled = true; stage.dataset.phase = 'result'; layout();
     sound.thump(); sound.tone(784, .3, { gain: .018 }); sound.tone(1175, .42, { gain: .012, delay: .1 });
     if (!reduced && !fallback && ctx) later(140, toss);
     back.focus({ preventScroll: true });
+  }
+  /** Leaving early. A demonstration just closes; a won wheel goes straight to the prize it already holds. */
+  function leave() {
+    if (phase === 'spinning') { resultNow(); return; }
+    if (!award || phase === 'result') { close(); return; }
+    if (phase === 'reaction') { dress(); layout(); stage.classList.add('is-through'); }
+    if (phase !== 'ready') { shards.length = 0; ready(); }
+    resultNow();
   }
   /** Gold records tossed up from behind the amount in tumbling arcs. */
   function toss() {
@@ -369,7 +384,7 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
     if (notify) onDone();
   }
   function key(e: KeyboardEvent) {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (phase === 'spinning') resultNow(); else close(); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); leave(); return; }
     if (e.key === 'Tab') {
       // Focus stays inside the scene, moving between whichever of its controls are usable right now.
       const items = Array.from(stage.querySelectorAll<HTMLButtonElement>('button')).filter((b) => !b.disabled && !b.hidden && b.getClientRects().length);
@@ -406,7 +421,7 @@ export function openWheel(root: HTMLElement, board: HTMLElement, options: Option
   };
   rigbox.addEventListener('pointerup', letGo); rigbox.addEventListener('pointercancel', letGo);
   spin.addEventListener('click', () => start()); hub.addEventListener('click', () => start()); back.addEventListener('click', () => close());
-  skip.addEventListener('click', () => { if (phase === 'spinning') resultNow(); else close(); });
+  skip.addEventListener('click', leave);
   doc.addEventListener('keydown', key, true); win.addEventListener('resize', resize); doc.addEventListener('visibilitychange', visibility);
   stage.addEventListener('wheel', hush, { passive: false }); stage.addEventListener('touchmove', hush, { passive: false });
   layout(); stage.focus({ preventScroll: true });

@@ -16,7 +16,7 @@ import komodoDbxPortrait from '@/assets/legends/komodo-dbx-portrait.webp.asset.j
 import { VINYL_ART } from './vinyl-art';
 import { TILE_THUMBS } from './tile-thumbs';
 import { prepareVinylSpin, preloadVinylSpin, type VinylSpin } from './vinyl-spin';
-import { POP_MS, POP_SCALE, RECOIL, RECOIL_MS, SPRING_MS, cameraKeyframes, contactTimes, reelKeyframes, reelPlan } from './reel-motion';
+import { POP_MS, POP_SCALE, RECOIL, RECOIL_MS, SPRING_MS, cameraKeyframes, contactTimes, reelKeyframes, reelPlan,type ReelPace} from './reel-motion';
 // Symbols whose approved artwork was replaced: every card, reel strip, book entry and preview reads the same hosted image.
 const PORTRAITS:Record<string,string>={'k-rino':kRinoPortrait.url,'murder-one':murderOnePortrait.url,'rapper-k':rapperKPortrait.url,'psk-13':psk13Portrait.url,'komodo-dbx':komodoDbxPortrait.url,vinyl:VINYL_ART.rest};
 /** Set by animateReels while reels move; calling skip() lands every reel at its final stop. */
@@ -25,7 +25,7 @@ export type ReelControl={skip?:(()=>void)|null};
 export type Win={type:string;payline?:number;count?:number;symbol?:string;cells:string[];inspectionRejected?:boolean};
 /** Per reel: false, or which tease lengthens and lights it ('bonus': two 713s landed; 'sweep': one artist on every reel so far). */
 export type Tease=false|'bonus'|'sweep';
-type ReelOptions={reducedMotion?:boolean;/** Shorter spin, same stops and same result. */fast?:boolean;anticipate?:(Tease|boolean)[];/** Confirmed winning cells ('col:row'), when the caller already has them: those tiles land with a stronger spring. */hits?:readonly string[];teaseColor?:string;control?:ReelControl;onReady?:()=>void;onStop?:(reel:number)=>void;onAnticipate?:(kind:Tease)=>void};
+type ReelOptions={reducedMotion?:boolean;/** Shorter spin, same stops and same result. */fast?:ReelPace;anticipate?:(Tease|boolean)[];/** Confirmed winning cells ('col:row'), when the caller already has them: those tiles land with a stronger spring. */hits?:readonly string[];teaseColor?:string;control?:ReelControl;onReady?:()=>void;onStop?:(reel:number)=>void;onAnticipate?:(kind:Tease)=>void};
 export const symbolUrl=(id:string)=>PORTRAITS[id]??`/games/spc-legends/symbols/${id}.webp`;
 // Tile art that is loaded and decoded, by address. A reel strip only uses filler art from this set, and a spin waits a
 // bounded moment for its landing art, so a moving reel never shows an empty frame where a picture is still arriving.
@@ -185,7 +185,8 @@ export async function animateReels(container:HTMLElement,previous:string[][],tar
   container.setAttribute('aria-busy','true');
   container.classList.remove('has-wins');
   // Stop requests are honoured from the first tap, even before the reels have started moving.
-  const running:Animation[]=[];let skipped=false;
+  // Turbo keeps the deck level and drops the landing extras: hundreds of banks and jolts in a row would be too much.
+  const turbo=fast==='turbo',running:Animation[]=[];let skipped=false;
   const finishAll=()=>{skipped=true;running.forEach(a=>{try{a.finish();}catch{/* already finished or cancelled */}});};
   control.skip=finishAll;onReady();
   // The board on screen stays exactly as it is until the strips are ready to move: its own painted tiles become the
@@ -229,7 +230,7 @@ export async function animateReels(container:HTMLElement,previous:string[][],tar
   const pitches=reels.map(({track})=>{const first=track.firstElementChild!,second=first.nextElementSibling!;return second.getBoundingClientRect().top-first.getBoundingClientRect().top;});
   const deck=container.getBoundingClientRect(),world=container.closest('.legends-world');
   world?.classList.add('reels-rolling');
-  const camera=deck.width>0&&container.animate?container.animate(cameraKeyframes(deck.width,deck.height,contacts[5]),{duration:contacts[5]}):null;
+  const camera=!turbo&&deck.width>0&&container.animate?container.animate(cameraKeyframes(deck.width,deck.height,contacts[5]),{duration:contacts[5]}):null;
   if(camera){running.push(camera);if(skipped)camera.finish();}
   let teased=false;
   const tasks=reels.map(async item=>{
@@ -253,8 +254,7 @@ export async function animateReels(container:HTMLElement,previous:string[][],tar
       recoil=track.animate([{transform:`translate3d(0,${(-pitch*RECOIL).toFixed(3)}px,0)`},{transform:'translate3d(0,0,0)'}],{duration:RECOIL_MS,easing:'cubic-bezier(.22,.7,.3,1)'});
       running.push(recoil);
       const won=[0,1,2].map(row=>winners.has(`${col}:${row}`));
-      if(blast)blast.land(reel,col,won.some(Boolean));else stopSparks(reel);
-      stopSweep(reel);
+      if(!turbo){if(blast)blast.land(reel,col,won.some(Boolean));else stopSparks(reel);stopSweep(reel);}
       for(let row=0;row<3;row++){const tile=track.children[row] as HTMLElement;if(won[row])landHit(tile,row);else squash(tile);}
     }
     onStop(col);crew.land(col);
@@ -269,7 +269,7 @@ export async function animateReels(container:HTMLElement,previous:string[][],tar
     }
     setTimeout(()=>reel.classList.remove('settle','landing'),520);
     // The reel counts as landed once it is back at exactly zero, so win marks are measured on resting tiles.
-    if(recoil)await recoil.finished.catch(()=>{});
+    if(recoil&&!turbo)await recoil.finished.catch(()=>{});
     under.remove();
   });
   try{await Promise.all(tasks);}

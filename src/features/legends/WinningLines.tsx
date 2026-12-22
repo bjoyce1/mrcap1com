@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { inspectWinningLines, type InspectedLine } from './unity-paths';
 import type { SpinWin } from './account';
 
-export type LinesResult = { board: string[][]; wins: SpinWin[]; xp: number };
+export type LinesResult = { board: string[][]; wins: SpinWin[]; xp: number; wildReel?: number };
 type Inspection = ReturnType<typeof inspectWinningLines>;
 export function WinningLines() {
   const host = useRef<HTMLDivElement>(null);
@@ -17,7 +17,7 @@ export function WinningLines() {
     if (!root) return;
     const update = (event: Event) => {
       const detail = (event as CustomEvent<LinesResult | null>).detail;
-      setResult(detail ? inspectWinningLines(detail.board, detail.wins, detail.xp) : null);
+      setResult(detail ? inspectWinningLines(detail.board, detail.wins, detail.xp, detail.wildReel) : null);
       setIndex(0); setSelected(false); setGroup('qualifying');
     };
     root.addEventListener('lg-lines-result', update);

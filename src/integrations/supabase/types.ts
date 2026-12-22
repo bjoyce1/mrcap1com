@@ -538,6 +538,9 @@ export type Database = {
           last_board: Json | null
           last_spin_at: string | null
           paid_spins: number
+          power_active: string | null
+          power_charge: number
+          power_left: number
           spins_today: number
           total_spins: number
           unlocks: string[]
@@ -556,6 +559,9 @@ export type Database = {
           last_board?: Json | null
           last_spin_at?: string | null
           paid_spins?: number
+          power_active?: string | null
+          power_charge?: number
+          power_left?: number
           spins_today?: number
           total_spins?: number
           unlocks?: string[]
@@ -573,6 +579,9 @@ export type Database = {
           last_board?: Json | null
           last_spin_at?: string | null
           paid_spins?: number
+          power_active?: string | null
+          power_charge?: number
+          power_left?: number
           spins_today?: number
           total_spins?: number
           unlocks?: string[]
@@ -1117,6 +1126,19 @@ export type Database = {
         Returns: boolean
       }
       legends_balance: { Args: { _user: string }; Returns: Json }
+      legends_commit_play: {
+        Args: {
+          _board: Json
+          _full: number
+          _key: string
+          _lasts: number
+          _outcome: Json
+          _picked: boolean
+          _power: string | null
+          _user: string
+        }
+        Returns: Json
+      }
       legends_commit_spin: {
         Args: { _board: Json; _key: string; _outcome: Json; _user: string }
         Returns: Json

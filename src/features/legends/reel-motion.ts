@@ -11,10 +11,13 @@ export const POP_MS=70,SPRING_MS=340,POP_SCALE=1.24;
 
 /** Fast reels (the player's own switch): the same stops in the same order, closer together. */
 export const FAST_FIRST_MS=480,FAST_BEAT_MS=110,FAST_TEASE_MS=420;
+/** The later spins of a long Free Spins Round: every reel all but together, as short as a reel can still brake. */
+export const TURBO_FIRST_MS=420,TURBO_BEAT_MS=36;
+export type ReelPace=boolean|'turbo';
 /** When each reel makes contact, in ms from the start of motion. An anticipating reel and those after it wait longer. */
-export function contactTimes(anticipate:readonly unknown[]=[],fast=false){
+export function contactTimes(anticipate:readonly unknown[]=[],fast:ReelPace=false){
   let extra=0;
-  const [first,beat,tease]=fast?[FAST_FIRST_MS,FAST_BEAT_MS,FAST_TEASE_MS]:[FIRST_MS,BEAT_MS,TEASE_MS];
+  const [first,beat,tease]=fast==='turbo'?[TURBO_FIRST_MS,TURBO_BEAT_MS,0]:fast?[FAST_FIRST_MS,FAST_BEAT_MS,FAST_TEASE_MS]:[FIRST_MS,BEAT_MS,TEASE_MS];
   return Array.from({length:6},(_,i)=>{if(anticipate[i])extra+=tease;return first+i*beat+extra;});
 }
 /** Whole tiles a reel travels to reach `contact` at close to SPEED, and the exact speed that makes it so. */

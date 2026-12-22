@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
 import { ARTISTS, MUSIC, HOUSTON_HOODS, XP_TABLE, MULTIPLIERS, PAYLINES } from "./config";
 import { symbolUrl } from "./motion";
+import { BONUS_COPY, bonusPlayOn } from "./bonus-on";
+import { BONUS_RULES, JACKPOTS, METER_FULL } from "../../../supabase/functions/_shared/legends/bonus-play";
 
 /** Read-only reward guide. Every number comes from the live game config, so it never drifts from scoring. */
 const fmt = (n: number) => n.toLocaleString();
@@ -50,6 +52,8 @@ function Card({ name, xp, how }: { name: string; xp: string; how: string }) {
   );
 }
 
+const bonusOn = bonusPlayOn();
+
 export default function LegendsRewardsPage() {
   return (
     <main className="min-h-screen bg-background px-4 pb-24 pt-28 md:px-8">
@@ -63,7 +67,7 @@ export default function LegendsRewardsPage() {
           <Link to="/legends" className="text-sm text-primary hover:underline">Back to the game</Link>
           <h1 className="font-serif text-4xl text-foreground md:text-5xl">SPC Legends Rewards</h1>
           <p className="max-w-2xl text-muted-foreground">
-            Every XP value in the game, so you can plan your spins. XP, collections and badges are virtual only and have no cash value. Wins never add spins.
+            Every XP value in the game, so you can plan your spins. XP, collections and badges are virtual only and have no cash value. {bonusOn ? BONUS_COPY.notSaved : "Wins never add spins."}
           </p>
         </header>
 
@@ -75,9 +79,21 @@ export default function LegendsRewardsPage() {
             <Card name="Supreme Legendary" xp={`${fmt(XP_TABLE.supreme)} XP`} how="Any Legend on every reel, any row, zigzags included. Paid once per board and unlocks the Supreme title and Gold Cabinet look." />
             <Card name="713 Bonus" xp={`+${fmt(XP_TABLE.bonus)} XP`} how="Three or more 713 Bonus emblems anywhere on the board." />
             <Card name="Multipliers" xp={`${MULTIPLIERS.double}x / ${MULTIPLIERS.triple}x / ${MULTIPLIERS.double * MULTIPLIERS.triple}x`} how="713 Double Bonus doubles a winning spin, SPC Triple Bonus triples it, both together multiply by six. Double Wild doubles the line it joins." />
-            <Card name="Vertical stack (preview)" xp={`${fmt(XP_TABLE.vertical.character)} / ${fmt(XP_TABLE.vertical.music)} XP`} how="Three matching tiles straight down one reel: Legend or studio and hood symbol. Shown as a preview only and not yet credited." />
+            <Card name="Vertical stack" xp={`${fmt(XP_TABLE.vertical.character)} / ${fmt(XP_TABLE.vertical.music)} XP`} how="Three matching tiles straight down one reel: a Legend, or a studio or hood symbol. Paid on top of any paylines." />
           </div>
         </section>
+
+        {bonusOn && (
+          <section className="space-y-4">
+            <h2 className="font-serif text-2xl text-foreground">Free spins, jackpots and power-ups</h2>
+            <div className="grid gap-4 md:grid-cols-2">
+              <Card name="Free Spins Round" xp={`${BONUS_RULES.freeSpins} or ${BONUS_RULES.freeSpinsMore} spins`} how={BONUS_COPY.freeSpins} />
+              {JACKPOTS.map((j) => <Card key={j.tier} name={j.name} xp={`${j.spins} spins`} how={j.how} />)}
+              <Card name="Bonus wheel" xp="XP or spins" how={BONUS_COPY.wheel} />
+              <Card name="Power-ups" xp={`${METER_FULL} spins`} how={BONUS_COPY.power} />
+            </div>
+          </section>
+        )}
 
         <Table title="Legend paylines" rows={[...ARTISTS]} xp={XP_TABLE.character} />
         <Table title="Studio symbol paylines" rows={[...MUSIC]} xp={XP_TABLE.music} />
@@ -85,7 +101,7 @@ export default function LegendsRewardsPage() {
 
         <section className="space-y-2 text-sm text-muted-foreground">
           <h2 className="font-serif text-2xl text-foreground">How lines pay</h2>
-          <p>There are {PAYLINES.length} paylines. A line pays when three or more matching symbols in a row start on reel 1. SPC Wild fills in for a Legend or studio symbol on a line but cannot replace a real Legend for Unity or Supreme.</p>
+          <p>There are {PAYLINES.length} paylines. A line pays when three or more matching symbols in a row start on reel 1. SPC Wild fills in for a Legend or studio symbol on a line but cannot replace a real Legend for Unity or Supreme.{bonusOn && " The one exception is the Wild Reel power-up: its reel counts as a Legend for both, but never for a Legend Sweep."}</p>
         </section>
       </div>
     </main>

@@ -9,6 +9,7 @@ export const MIN_SPIN_GAP_MS = 1260;
 
 export const autoAllowance = (b: Balance) => Math.max(0, b.welcomeLeft) + Math.max(0, b.dailyLeft);
 
-/** True when the run should end after a spin: the jackpot, the 713 Bonus, or no free spins left. */
+const STOPS = new Set(["sweep", "bonus", "wheel", "jackpot", "free_spins"]);
+/** True when the run should end after a spin: a jackpot, the 713 Bonus, the wheel, free spins won, or no free spins left. */
 export const autoStops = (wins: readonly { type: string }[], balance: Balance) =>
-  autoAllowance(balance) <= 0 || wins.some((w) => w.type === "sweep" || w.type === "bonus");
+  autoAllowance(balance) <= 0 || wins.some((w) => STOPS.has(w.type));

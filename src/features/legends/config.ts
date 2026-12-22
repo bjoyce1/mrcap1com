@@ -1,4 +1,6 @@
 import { SPC_FOUNDING_YEAR } from '../../content/spcHistory';
+import { bonusPlayOn } from './bonus-on';
+import { BONUS_RULES } from '../../../supabase/functions/_shared/legends/bonus-play';
 
 // Ported from the SPC Legends source package (src/game/config.mjs). Keep the two in step.
 /** Canonical game definitions. Changes to symbol weights affect random outcome frequency.
@@ -56,7 +58,7 @@ export const SYMBOL_LORE: Record<string, {role: string; hood: string; bio: strin
   'mcgregor-park': {role:'Houston Hood Symbol · 25–750 XP',hood:'MacGregor Way & MLK',bio:'The legendary Sunday gathering spot where custom slabs, gold spokes, and new SPC mixtapes debuted every weekend.'},
   'wild': {role:'Special Payline Wildcard',hood:'South Park Coalition',bio:'Substitutes for an Artist or Music symbol on any of the 26 matching paylines. A paid run needs at least three consecutive matching positions starting on reel 1. Wilds do not win alone and cannot replace a real artist for SPC Unity or Supreme Legendary.'},
   'double-wild': {role:'Wildcard + 2× Line Multiplier',hood:'713 Mixhouse',bio:'Substitutes for any Artist or Music symbol on a payline AND doubles (2×) the XP of every payline win it helps form (4× when two Double Wilds join the same line).'},
-  'bonus': {role:'Scatter Bonus Trigger',hood:'713 Area Code',bio:'Land 3 or more 713 Bonus emblems anywhere on the 6×3 board to trigger +300 Bonus XP and celebratory scatter hits.'},
+  'bonus': {role:'Scatter Bonus Trigger',hood:'713 Area Code',bio:'Land 3 or more 713 Bonus emblems anywhere on the 6×3 board to win 300 bonus XP.'+(bonusPlayOn()?' They also start a Free Spins Round: '+BONUS_RULES.freeSpins+' spins for three, '+BONUS_RULES.freeSpinsMore+' for four or more.':'')},
   'double': {role:'2× Board Multiplier',hood:'713 Mixhouse',bio:'Multiplies the entire winning spin’s XP by 2×. Combine with SPC Triple Bonus on the same spin for a 6× total multiplier.'},
   'triple': {role:'3× Board Multiplier',hood:'South Park Coalition',bio:'Multiplies the entire winning spin’s XP by 3×. Combine with 713 Double Bonus on the same spin for a 6× total multiplier.'},
   'mic': {role:'Studio Artifact · 25–750 XP',hood:'713 Vocal Booth',bio:'24K gold condenser microphone forged for late-night Southside vocal sessions.'},
@@ -108,5 +110,5 @@ export const PAYLINES=Object.freeze([
   [0,2,2,2,2,2], [1,2,2,2,2,2]
 ].map(line=>Object.freeze(line)));
 // supreme: an artist on every reel (about 45% of spins, so it pays little). sweep: the SAME artist on every reel
-// (about 1 in 4,200 spins), the game's jackpot. Owner decisions, 2026-11-01.
+// (about 1 in 7,300 spins), the game's jackpot. Owner decisions, 2026-11-01.
 export const XP_TABLE=Object.freeze({character:{3:50,4:150,5:500,6:1500},music:{3:25,4:75,5:250,6:750},hood:{3:25,4:75,5:250,6:750},vertical:{character:250,music:125,hood:125},unity:500,supreme:250,sweep:25000,bonus:300});

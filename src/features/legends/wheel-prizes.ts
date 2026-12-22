@@ -1,9 +1,7 @@
-/** Provisional, equal-size display wedges. These are NOT account entitlements or a production payout table. */
-export const DEMO_WEDGES = Object.freeze([
-  {kind:'xp',amount:100},{kind:'spins',amount:1},{kind:'xp',amount:250},{kind:'spins',amount:3},
-  {kind:'xp',amount:100},{kind:'spins',amount:1},{kind:'xp',amount:500},{kind:'spins',amount:5},
-] as const);
-export type DemoPrize = typeof DEMO_WEDGES[number];
+import { WHEEL_WEDGES, type Wedge } from '../../../supabase/functions/_shared/legends/bonus-play';
+/** The wedges painted on the wheel, shared with the server. A demo spin only shows one; a won wheel shows the server's. */
+export const DEMO_WEDGES = WHEEL_WEDGES;
+export type DemoPrize = Wedge;
 export const WEDGE_ANGLE = 360/DEMO_WEDGES.length;
 export const prizeLabel=(p:DemoPrize)=>p.amount+' '+(p.kind==='xp'?'XP':p.amount===1?'SPIN':'SPINS');
 export const pickWedge=(seed:number)=>((Math.trunc(seed)%DEMO_WEDGES.length)+DEMO_WEDGES.length)%DEMO_WEDGES.length;

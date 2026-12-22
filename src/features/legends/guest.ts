@@ -1,3 +1,6 @@
+import { playSpin, settleSpin } from '../../../supabase/functions/_shared/legends/bonus-play';
+import { bonusPlayOn } from './bonus-on';
+import { BONUS_ENGINE } from './bonus-preview';
 import { createBoard, evaluateBoard } from './engine';
 import type { SpinResult } from './account';
 
@@ -23,6 +26,15 @@ export function guestBoard(search = typeof location === 'undefined' ? '' : locat
   const on = guardianOnGuestReels(env);
   if (on && new URLSearchParams(search).has('blessing')) return BLESSING_PREVIEW_BOARD.map(col => [...col]);
   return createBoard(undefined, { guardian: on });
+}
+
+/** One guest try. With Bonus Play on it can win the same rounds, jackpots and wheel an account can, for this visit only;
+ * the power-up meter needs an account. */
+export function guestTry(collection: readonly string[], on = bonusPlayOn()): SpinResult {
+  if (!on) return guestSpin(collection);
+  const guardian = guardianOnGuestReels(), fixed = guardian && typeof location !== 'undefined' && new URLSearchParams(location.search).has('blessing');
+  const { board, outcome } = fixed ? settleSpin(BONUS_ENGINE, guestBoard()) : playSpin(BONUS_ENGINE, { guardian });
+  return { ...guestSpin(collection, board), outcome: outcome as SpinResult['outcome'], newCharacters: outcome.found.filter(id => !collection.includes(id)) };
 }
 
 /** Temporary guest play is session-only and never credits or spends account spins. */

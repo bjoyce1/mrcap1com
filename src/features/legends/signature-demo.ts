@@ -1,6 +1,7 @@
 import { ARTISTS, SYMBOL_MAP } from './config';
 import { openWheel } from './breakthrough-wheel';
 import { WheelClaims } from './wheel-rule';
+import { PRACTICE } from './bonus-preview';
 import { isLegendsReviewHost } from './review-host';
 import { preloadLayers, layersReady } from './layers';
 import { animateReels, HitShow, PaylineOverlay, renderBoard, symbolUrl, SynthSound, type ReelControl, type Tease } from './motion';
@@ -32,7 +33,10 @@ export function mountMoveDemo(root: HTMLElement) {
     '<div><label for="lg-try-artist">Legend</label><select id="lg-try-artist" data-try="artist">'+ARTISTS.map(a=>option(a.id,a.name)).join('')+'</select></div>'+
     '<div><label for="lg-try-kind">Win type</label><select id="lg-try-kind" data-try="kind">'+PREVIEW_WINS.map(w=>option(w.id,w.label)).join('')+'</select></div>'+
     '<button type="button" data-try="screw-spin">DJ Screw spin</button><button type="button" data-try="trunk">713 Pop the Trunk</button><button type="button" data-try="vinyl">Texas Vinyl</button><button type="button" data-try="wheel">Test Wheel</button><button type="button" data-try="reels">Test reels</button><button type="button" data-try="win">Play winning spin</button>'+
-    '<button type="button" data-try="all">Test all 12</button><button type="button" data-try="screw">Test DJ Screw</button><a href="/legends?signatures=1">Individual moves</a>';
+    '<button type="button" data-try="all">Test all 12</button><button type="button" data-try="screw">Test DJ Screw</button><a href="/legends?signatures=1">Individual moves</a>'+
+    PRACTICE.map(p=>'<button type="button" data-rehearse="'+p.kind+'">'+p.label+'</button>').join('');
+  // Bonus Play rehearsals run on the game's own reels, so game.ts plays them and puts the player's totals back.
+  bar.querySelectorAll<HTMLButtonElement>('[data-rehearse]').forEach(b=>b.addEventListener('click',()=>{ if(!cancel)root.dispatchEvent(new CustomEvent('lg-rehearse',{detail:b.dataset.rehearse})); }));
   // Above the header, so the crew stage sits directly on the reel numbers.
   root.querySelector('.cab-header')!.before(bar);
   const pick = <T extends HTMLElement>(name:string) => bar.querySelector<T>('[data-try="'+name+'"]')!;

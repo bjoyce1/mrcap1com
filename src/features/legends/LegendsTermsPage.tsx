@@ -3,6 +3,7 @@ import { Helmet } from "react-helmet-async";
 import { DAILY_SPEND_CAP_CENTS } from "../../../supabase/functions/_shared/legends/packs";
 import { VAULT_PRICE_CENTS } from "../../../supabase/functions/_shared/legends/vault";
 import { GAME_CONFIG } from "./config";
+import { BONUS_COPY, bonusPlayOn } from "./bonus-on";
 
 // Plain-language purchase terms for SPC Legends. Owner decision 2026-11-05; pending attorney review.
 const cap = DAILY_SPEND_CAP_CENTS / 100;
@@ -23,6 +24,15 @@ const SECTIONS: { title: string; body: string[] }[] = [
       "XP and coins are earned by playing. They can't be bought, and buying spins or Vault items never spends your XP or coins.",
     ],
   },
+  // Draft wording for Bonus Play: shown only once it is switched on, and not before the owner's attorney has read it.
+  ...(bonusPlayOn() ? [{
+    title: "Free spins, jackpots and power-ups",
+    body: [
+      BONUS_COPY.notSaved,
+      "Jackpots, the bonus wheel and power-ups pay only free spins and XP inside the game. They never pay cash, prizes, coins for sale or paid spins.",
+      "Free and paid spins have the same odds of winning them. Buying a spin pack never improves your odds.",
+    ],
+  }] : []),
   {
     title: "Purchases",
     body: [

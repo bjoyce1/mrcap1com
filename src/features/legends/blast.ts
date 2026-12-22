@@ -169,6 +169,11 @@ export class Blast {
     this.erupt(this.place(tile), SYMBOL_MAP[tile.dataset.symbol ?? '']?.color ?? '#ffd76a', power);
     this.shake(.22 + power * .3);
   }
+  /** Coins and stones out of a card that has just slammed onto the reels. */
+  pop(card: HTMLElement, color: string, power: number) {
+    const box = this.place(card), w = Math.min(150, box.w * .24);
+    for (const side of [.18, .5, .82]) this.erupt({ x: box.x + box.w * side - w / 2, y: box.y + box.h * .5 - w / 2, w, h: w }, color, power, side === .5);
+  }
   /** Get this symbol's cut-outs decoded, so its jump starts on the beat. */
   warm(id: string | undefined) {
     const cut = id ? layersFor(id) : null; if (cut) for (const src of [cut.char, cut.plate]) { const i = new Image(); i.src = src; void i.decode?.().catch(() => {}); }

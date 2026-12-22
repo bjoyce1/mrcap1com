@@ -1,4 +1,6 @@
 import { ARTISTS, GAME_CONFIG, PAYLINES } from '../legends/config';
+import { BONUS_COPY } from '../legends/bonus-on';
+import { BONUS_PLAY_LIVE } from '../../../supabase/functions/_shared/legends/bonus-play';
 import { breadcrumb, personRef } from '../../seo/builders';
 import { abs } from '../../seo/site';
 import type { SeoEntry } from '../../seo/types';
@@ -28,10 +30,10 @@ export const hubLinks = [
 ];
 export const FAQ = [
   { question: 'What is SPC Legends?', answer: 'SPC Legends: Spin the Mix is a browser-based, music-inspired arcade experience presented by 713MIXHOUSE / Mr. CAP. It celebrates South Park Coalition artists through character artwork, Houston symbols and win music.' },
-  { question: 'Is this a real-money gambling game?', answer: 'No. This is simulated slot-style entertainment. Spins, XP, coins, collections, skins and titles have no cash value and cannot be exchanged for money or real-world prizes. Optional purchases cost real money through PayPal. Wins never award extra spins.' },
+  { question: 'Is this a real-money gambling game?', answer: 'No. This is simulated slot-style entertainment. Spins, XP, coins, collections, skins and titles have no cash value and cannot be exchanged for money or real-world prizes. Optional purchases cost real money through PayPal. ' + (BONUS_PLAY_LIVE ? BONUS_COPY.notSaved : 'Wins never award extra spins.') },
   { question: 'How many free spins do I get?', answer: `Guests can try ${GAME_CONFIG.guestTries} spins in their browser. Accounts start with ${GAME_CONFIG.welcomeSpins.toLocaleString()} one-time welcome spins, then receive ${GAME_CONFIG.dailySpins} free spins each Houston calendar day. Paid packs are optional.` },
   { question: 'How do matching lines work?', answer: `The board has ${GAME_CONFIG.reels} reels and ${GAME_CONFIG.rows} rows. Standard wins start at reel one and need three consecutive matching symbols on one of ${PAYLINES.length} paylines. Vertical stacks are separate wins. The Winning Lines viewer shows the exact positions.` },
-  { question: 'Can a Wild count as an artist for SPC Unity?', answer: 'No. Wilds substitute in standard matching lines and vertical stacks, but SPC Unity and Supreme Legendary require actual artist tiles. Read the Rewards page and inspect your result for the credited rules.' },
+  { question: 'Can a Wild count as an artist for SPC Unity?', answer: 'No. Wilds substitute in standard matching lines and vertical stacks, but SPC Unity and Supreme Legendary require actual artist tiles.' + (BONUS_PLAY_LIVE ? ' The one exception is the Wild Reel power-up, whose reel counts as an artist for both.' : '') + ' Read the Rewards page and inspect your result for the credited rules.' },
   { question: 'Are all Legends available on account reels?', answer: 'Account reels use your owned collection and unlocks, with Mr. CAP as the starter. Buying a locked Legend makes that artist eligible for your reels and changes the available symbol pool. Guest tries use the full roster.' },
   { question: 'Where can I learn about the artists and the culture?', answer: 'Explore the roster directory, the South Park Coalition page, the Houston hip-hop history feature and Mr. CAP’s official biography and music catalog. Reviewed artist profiles will appear in the directory when approved.' },
   { question: 'What is the age requirement for purchases?', answer: 'Purchase checkout requires confirmation that you are 18 or older. The campaign is intended for adults and does not promise earnings or monetary rewards. See the game purchase terms before buying.' },
