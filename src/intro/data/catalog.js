@@ -53,15 +53,15 @@ export const TRACKS = [
   // ── 2025 singles
   T({
     id: '5426cb2f-6ec2-42bd-82ac-9afd27ae58d3', title: 'Put The Dope Down', slug: 'put-the-dope-down', ft: 'S.A.A.K. & Bosey-B', d: 192,
-    audio: 'singles/Put-The-Dope-Down.mp3', cover: '/intro/img/covers/put-the-dope-down.jpg', e: true, year: 2025, plays: 5,
+    audio: 'singles/Put-The-Dope-Down.mp3', cover: '/intro/img/covers/put-the-dope-down.jpg', e: true, year: 2012, plays: 5,
     apple: 'https://music.apple.com/us/album/put-the-dope-down-feat-saak-bosey-b-single/1684608469',
     story: 'Recorded during the C.U.S.H. era and re-released in 2025. A raw street anthem with heavy bass, sharp wordplay and storytelling from the trenches.',
   }),
   T({ id: '18deec88-3ae2-4a17-9e1f-32a0ea860da5', title: 'Panties on My Piano', slug: 'panties-on-my-piano', ft: 'Ciddi Boy P', d: 210, audio: 'singles/panties-on-my-piano.mp3', cover: '/intro/img/covers/panties-on-my-piano.webp', e: true, year: 2025, plays: 14, credits: 'Produced by Mr. CAP' }),
-  T({ id: 'e11f682c-7b9d-49f7-bec8-856fa047d3c1', title: 'Big Navi (L.A. Remix)', slug: 'big-navi-la-remix', ft: 'Big Prez', d: 338, audio: 'tracks/Big%20Navi%20remix.mp3', cover: '/intro/img/covers/big-navi-remix.webp', e: true, year: 2025, plays: 6, apple: 'https://music.apple.com/us/album/big-navi-feat-big-prez-l-a-remix-single/827108067' }),
+  T({ id: 'e11f682c-7b9d-49f7-bec8-856fa047d3c1', title: 'Big Navi (L.A. Remix)', slug: 'big-navi-la-remix', ft: 'Big Prez', d: 338, audio: 'tracks/Big%20Navi%20remix.mp3', cover: '/intro/img/covers/big-navi-remix.webp', e: true, year: 2014, plays: 6, apple: 'https://music.apple.com/us/album/big-navi-feat-big-prez-l-a-remix-single/827108067' }),
   // ── 2024 singles
-  T({ id: '09aa34c7-b890-4929-99a8-2e87c2b4aa26', title: 'Today Was a Great Day', slug: 'today-was-a-great-day', audio: 'tracks/today-was-a-great-day.mp3', cover: '/intro/img/covers/today-great-day.png', year: 2024, spotify: SP + '3a4JqImOyX4XZclqwu14fc', apple: 'https://music.apple.com/us/album/today-was-a-great-day-feat-paul-wall-lil-keke-lisa/1348973769' }),
-  T({ id: '57306f16-c41c-47bd-a770-cbec847fedbd', title: 'Unsolved Mysteries', slug: 'unsolved-mysteries', audio: 'tracks/unsolved-mysteries.mp3', cover: '/intro/img/covers/unsolved-mysteries.jpg', year: 2024, spotify: SP + '6yovVFcjPCu50pkbPp4Hyv' }),
+  T({ id: '09aa34c7-b890-4929-99a8-2e87c2b4aa26', title: 'Today Was a Great Day', slug: 'today-was-a-great-day', audio: 'tracks/today-was-a-great-day.mp3', cover: '/intro/img/covers/today-great-day.png', year: 2018, spotify: SP + '3a4JqImOyX4XZclqwu14fc', apple: 'https://music.apple.com/us/album/today-was-a-great-day-feat-paul-wall-lil-keke-lisa/1348973769' }),
+  T({ id: '57306f16-c41c-47bd-a770-cbec847fedbd', title: 'Unsolved Mysteries', slug: 'unsolved-mysteries', audio: 'tracks/unsolved-mysteries.mp3', cover: '/intro/img/covers/unsolved-mysteries.jpg', year: 2014, spotify: SP + '6yovVFcjPCu50pkbPp4Hyv' }),
   T({ id: '82718687-60a2-4170-96a0-eaa0cfd30f66', title: 'Social Media is a Ho Stroll', slug: 'social-media-is-a-ho-stroll', ft: "Ai'Eshsa", d: 215, cover: '/intro/img/covers/social-media-ho-stroll.jpg', year: 2024, spotify: 'https://open.spotify.com/album/4bsmgfprURANYz7rGGnXUu', apple: 'https://music.apple.com/us/album/social-media-is-a-ho-stroll-feat-aieshsa-single/1778566538' }),
   // ── 2023 / 2022 singles
   T({ id: '17a8cdb4-4773-445c-9e63-d99b58d8c095', title: 'Southern Sounds (Ultra ISM)', slug: 'southern-sounds-ultra-ism', ft: 'Venita Vyne', d: 235, cover: '/intro/img/covers/southern-sounds.webp', year: 2023, spotify: 'https://open.spotify.com/album/29ySLtV4S9h7VoUJu6MJkW', apple: 'https://music.apple.com/us/album/southern-sounds-ultra-ism-feat-venita-vyne-single/1716274688' }),
@@ -72,8 +72,8 @@ export const TRACKS = [
     story: 'Houston street culture meets emerging digital worlds: classic Southern swagger with the language of blockchain, NFTs and the new creative frontier.',
     credits: 'Written & produced by Mr. CAP · Executive produced by CAP Distributions',
   }),
-  T({ id: 'f42be915-7cae-4886-ac75-036ddaf0dbe0', title: 'Bout to Blow', slug: 'bout-to-blow', d: 205, cover: '/intro/img/covers/bout-to-blow.webp', year: 2022, spotify: SP + '1fJ6DPwYRmKLn0fHb0M1dv', apple: 'https://music.apple.com/us/album/im-bout-to-blow-single/1484204759' }),
-  T({ id: '1267dc13-3c4d-4b62-b6c2-82f44dc6472b', title: 'Limitless', slug: 'limitless', d: 230, audio: 'singles/limitless.mp3', cover: '/intro/img/covers/limitless.webp', year: 2022, spotify: SP + '6udpodXU5175FuC8t62rd0' }),
+  T({ id: 'f42be915-7cae-4886-ac75-036ddaf0dbe0', title: 'Bout to Blow', slug: 'bout-to-blow', d: 205, cover: '/intro/img/covers/bout-to-blow.webp', year: 2013, spotify: SP + '1fJ6DPwYRmKLn0fHb0M1dv', apple: 'https://music.apple.com/us/album/im-bout-to-blow-single/1484204759' }),
+  T({ id: '1267dc13-3c4d-4b62-b6c2-82f44dc6472b', title: 'Limitless', slug: 'limitless', d: 230, audio: 'singles/limitless.mp3', cover: '/intro/img/covers/limitless.webp', year: 2019, spotify: SP + '6udpodXU5175FuC8t62rd0' }),
 
   // ── The Ties That Bind Us (2024)
   ...[

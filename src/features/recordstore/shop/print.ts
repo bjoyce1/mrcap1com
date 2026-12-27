@@ -132,7 +132,7 @@ export function backTexture(s: Sleeve, img: CanvasImageSource | null, scale = 1)
   bg.addColorStop(1, k.deep);
   g.fillStyle = bg;
   g.fillRect(0, 0, S, S);
-  if (img && !s.cover?.includes("/recordstore/sleeves/")) { // a house sleeve has nothing on the front but its sticker
+  if (img) {
     g.globalAlpha = 0.2;
     g.drawImage(img, S * 0.3, S * 0.2, S * 0.95, S * 0.95);
     g.globalAlpha = 1;

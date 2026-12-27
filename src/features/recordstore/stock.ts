@@ -74,7 +74,7 @@ export function archiveSleeves(albums: Album[], tracks: Track[], singles: { year
     for (const s of list) {
       const same = tracks.filter((t) => (s.slug ? t.slug === s.slug : plain(t.title) === plain(s.title)));
       if (same.some((t) => !t.album_id)) continue; // already in the crate
-      const cover = s.cover ?? s.sleeve ?? null, print = { title: s.title, credit: house(s.artist), year: Number(year), label: s.label };
+      const cover = s.cover ?? null, print = { title: s.title, credit: house(s.artist), year: Number(year), label: s.label };
       const on = same[0], album = on && albums.find((a) => a.id === on.album_id);
       if (on) {
         out.push({ ...singleSleeve(on), ...print, cover: cover ?? on.cover_art_url, note: album && `Plays from the album ${album.title}.` });
