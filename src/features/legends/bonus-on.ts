@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { BONUS_PLAY_LIVE, BONUS_RULES, JACKPOTS, METER_FULL, POWERS, WHEEL_WEDGES } from "../../../supabase/functions/_shared/legends/bonus-play";
 
 const list = (items: readonly string[]) => `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`;

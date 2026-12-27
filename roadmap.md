@@ -1,3 +1,8 @@
+# Project monitoring: interrupted win shows
+
+- [x] Verify and fix XP settlement when inspecting a line during a win show. Moving guest blessing spin reached 775 XP after line inspection, without another spin.
+- [x] Preserve reserved Breakthrough Wheel continuations during line inspection. Three interruption regressions and all 450 Legends tests pass; build OK. No live account spin or naturally qualifying wheel was used. No publication.
+
 # Breakthrough Bonus playable promo motion (draft only)
 
 - [x] Rebuilt the Breakthrough Wheel as a full-screen scene from the nine supplied layers with the promo's spin and camera math, on both the natural trigger and Test Wheel. Test Wheel played at 393x852, 320x568, 844x390 and 1440x900 plus reduced motion, keyboard, hub, swipe and skip. The natural trigger shares the code but was not played, since no live spin was used. Not published, draft not accepted.

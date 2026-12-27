@@ -30,7 +30,8 @@ const PLAYER_COLUMNS = "welcome_left, paid_spins, spins_today, day, xp, best, to
 /** The meter's columns arrive with migration 0012, so they are read only once Bonus Play is live. */
 async function loadPower(userId: string): Promise<PowerState | null> {
   if (!BONUS_PLAY_LIVE) return null;
-  const { data, error } = await supabase.from("legends_players").select("power_charge, power_active, power_left").eq("user_id", userId).maybeSingle();
+  const { data, error } = await supabase.from("legends_players").select("power_charge, power_active, power_left").eq("user_id", userId).maybeSingle()
+    .overrideTypes<{ power_charge: number; power_active: string | null; power_left: number } | null, { merge: false }>();
   if (error) throw error;
   return { charge: data?.power_charge ?? 0, active: powerById(data?.power_active)?.id ?? null, left: data?.power_left ?? 0 };
 }

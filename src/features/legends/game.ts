@@ -735,9 +735,12 @@ const onKeyDown=(e:KeyboardEvent)=>{
   e.preventDefault();pressSpin();
 };
 const onInspectLine=(event:Event)=>{
-  if(busy||bonusRun)return;
+  // A reserved wheel owns the continuation of the hit show; inspection must not cancel it.
+  if(busy||bonusRun||wheelTicket||closeWheel)return;
   stopAuto();
   const win=(event as CustomEvent<SpinWin & {inspectionRejected?:boolean}>).detail;
+  // Ordinary line inspection ends the show early, but must still land its confirmed XP.
+  settleXp?.();
   hits.clear();impacts.clear();bigWin.close();sweepFinale.close();if(stage.get()==='celebrating')stage.set('idle');
   const selected=new Set(win.cells);
   $('reels').classList.toggle('has-wins',!win.inspectionRejected);
