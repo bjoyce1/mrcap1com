@@ -236,7 +236,7 @@ function AppRoutes() {
         <>
           <MobileBottomNav />
           {/* SPC Legends has its own motion switch; the floating pill would cover its HUD on phones. */}
-          {location.pathname !== "/legends" && !storeRoute && <MotionToggle />}
+          {location.pathname !== "/legends" && location.pathname !== "/music" && !storeRoute && <MotionToggle />}
         </>
       )}
       

@@ -19,16 +19,8 @@ import albumOneOnOne from "@/assets/album-one-on-one.webp";
 import capHeroPortrait from "@/assets/cap-hero-portrait.webp";
 import SEO from "@/components/SEO";
 import { routeSeo } from "@/seo/routes";
-import { FEATURED_SONG } from "@/content/pressKit";
+import { archiveSingles } from "@/content/discography";
 import FeaturedSongPlayer from "@/components/press/FeaturedSongPlayer";
-
-type SingleTrack = {
-  title: string;
-  artist: string;
-  label: string;
-  nft?: boolean;
-  cover?: string;
-};
 
 type Album = {
   title: string;
@@ -102,69 +94,7 @@ const studioAlbums: Album[] = [
   },
 ];
 
-const singlesData: { year: string; tracks: SingleTrack[] }[] = [
-  {
-    year: "2024",
-    tracks: [
-      { title: "Social Media is a Ho Stroll", artist: "Mr. CAP feat. Ai'Eshsa", label: "CAP Distributions" },
-      { title: "Bet'n On Me", artist: "South Park Coalition", label: "South Park Coalition LLC" },
-    ],
-  },
-  {
-    year: "2023",
-    tracks: [
-      { title: "Dippin Thru the Metaverse", artist: "Mr. CAP (prod. Ciddy Boi P)", label: "CAP Distributions" },
-      { title: "Southern Sounds (Ultra ISM)", artist: "Mr. CAP feat. Venita Vyne", label: "Power Camp" },
-      { title: "H-Town Represent", artist: "Mr. CAP feat. Ciddy Boi P", label: "CAP Distributions" },
-      { title: "Where the Bag At (Extended)", artist: "Mr. CAP feat. Devyn Kelly", label: "CAP Distributions" },
-    ],
-  },
-  {
-    year: "2021",
-    tracks: [{ title: "Limitless", artist: "Mr. CAP feat. K-Rino", label: "Independent", nft: true }],
-  },
-  { year: "2019", tracks: [{ title: "Limitless", artist: "Mr. CAP", label: "Independent" }] },
-  { year: "2018", tracks: [{ title: "Today Was A Great Day", artist: "Mr. CAP", label: "Independent" }] },
-  {
-    year: "2016",
-    tracks: [
-      {
-        title: "No More Bloodshed",
-        artist: "K-Rino / Big Deuce / Cl' Che' / Mr. Cap / Tommy-G",
-        label: "Gutterlife Records",
-      },
-    ],
-  },
-  { year: "2015", tracks: [{ title: "Capism", artist: "Mr. CAP", label: "CAP Distributions" }] },
-  {
-    year: "2014",
-    tracks: [
-      { title: "I Ain't F*n With You Devils", artist: "Mr. Cap feat. Herb Of The Dynamite Squad", label: "CAP Distributions" },
-      { title: "Big Navi L.A. Remix", artist: "Mr. Cap feat. Big Prez", label: "CAP Distributions" },
-      { title: "Unsolved Mysteries: The Single Pt. 1", artist: "Mr Cap & K-Rino", label: "ISM Muzik" },
-    ],
-  },
-  {
-    year: "2013",
-    tracks: [
-      { title: "I'm Bout To Blow", artist: "Mr. CAP", label: "Cap Records" },
-      { title: "2 Minute Flow", artist: "Mr. CAP", label: "CAP Distributions" },
-    ],
-  },
-  {
-    year: "2012",
-    tracks: [
-      { title: "Live My Life (We Hustle All Day, We Hustle All Night)", artist: "Mr. CAP", label: "CAP Distributions" },
-      { title: "Cap International", artist: "Mr. Cap feat. Big Prez & Alyssa Harris", label: "Fifth Amendment Entertainment", cover: FEATURED_SONG.cover },
-      {
-        title: "Pyrex (Egg Beater In Hand)",
-        artist: "Mr. Cap feat. Archie Lee, Rapsta Hoffa & Young Ray Ray",
-        label: "Cap Distributions",
-      },
-      { title: "Put The Dope Down", artist: "Mr. Cap feat. SAAK & Bosey-B", label: "CAP Distribution" },
-    ],
-  },
-];
+const singlesData = archiveSingles;
 
 /* ---------------- Decorative Soundwave (SVG) ---------------- */
 const Soundwave = ({ className = "" }: { className?: string }) => (

@@ -16,6 +16,8 @@ import BuyButton from "@/components/music/BuyButton";
 import { EarlyAccessNudge, earlyAccessSettled } from "@/components/music/EarlyAccess";
 
 const PREVIEW_SECONDS = 30;
+/** How far the record shop's tape deck pulls a song down, pitch and all. */
+const SLOWED_RATE = 0.82;
 const PROJECT_ID = import.meta.env.VITE_SUPABASE_PROJECT_ID;
 const PREVIEW_BASE = `https://${PROJECT_ID}.supabase.co/functions/v1/audio-preview`;
 
@@ -52,12 +54,14 @@ const StickyPlayer = () => {
     closePlayer,
     isQueueOpen,
     toggleQueue,
+    slowed,
+    setSlowed,
   } = usePlayerStore();
 
   // Ownership check + preview gating
   const ownsTrack = usePurchasesStore((s) => s.ownsTrack);
   const isOwned = currentTrack ? ownsTrack(currentTrack.id, currentTrack.album_id) : false;
-  const isPreview = !!currentTrack && !isOwned;
+  const isPreview = !!currentTrack && !isOwned && !currentTrack.free;
   const [previewBlocked, setPreviewBlocked] = useState(false);
   // early access prompt: once per visit, after a song or a preview plays through
   const [nudge, setNudge] = useState(false);
@@ -83,10 +87,10 @@ const StickyPlayer = () => {
       return;
     }
 
-    // Owners get the full track; everyone else gets the preview endpoint.
-    audio.src = isOwned
-      ? currentTrack.audio_url
-      : `${PREVIEW_BASE}?track_id=${encodeURIComponent(currentTrack.id)}`;
+    // Owners get the full track, and so does everyone on a free one; the rest get the preview endpoint.
+    audio.src = isPreview
+      ? `${PREVIEW_BASE}?track_id=${encodeURIComponent(currentTrack.id)}`
+      : currentTrack.audio_url;
     audio.volume = volume;
     if (isPlaying) {
       audio.play().catch(() => {});
@@ -98,7 +102,7 @@ const StickyPlayer = () => {
       album_id: currentTrack.album_id,
       page_path: window.location.pathname,
       source: "player",
-      preview: !isOwned,
+      preview: isPreview,
     });
   }, [currentTrack?.id, isOwned]);
 
@@ -121,6 +125,14 @@ const StickyPlayer = () => {
   useEffect(() => {
     if (audioRef.current) audioRef.current.volume = volume;
   }, [volume]);
+
+  // Slowed: a new src falls back to defaultPlaybackRate, so both are set
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.preservesPitch = !slowed;
+    audio.defaultPlaybackRate = audio.playbackRate = slowed ? SLOWED_RATE : 1;
+  }, [slowed, currentTrack?.id, isOwned]);
 
   // Wire audio analyzer — only once since the audio element never changes
   const { connect, startLoop, stopLoop } = useAudioAnalyzerStore();
@@ -190,7 +202,7 @@ const StickyPlayer = () => {
 
   // Qualified stream: fire once per track when 30s reached
   useEffect(() => {
-    if (!currentTrack) return;
+    if (!currentTrack || currentTrack.free) return; // free songs have no catalog row to count against
     const key = currentTrack.id;
     if (!qualifiedRef.current[key] && currentTime >= 30) {
       qualifiedRef.current[key] = true;
@@ -228,7 +240,7 @@ const StickyPlayer = () => {
     // If stored duration is 0, persist the real duration (only when owner is streaming
     // the full file — preview clips are short and would corrupt stored durations).
     const track = usePlayerStore.getState().currentTrack;
-    if (!isPreview && track && track.duration === 0 && realDuration > 0 && !syncedRef.current[track.id]) {
+    if (!isPreview && track && !track.free && track.duration === 0 && realDuration > 0 && !syncedRef.current[track.id]) {
       syncedRef.current[track.id] = true;
       supabase.functions.invoke("sync-track-duration", {
         body: { trackId: track.id, duration: realDuration },
@@ -267,6 +279,17 @@ const StickyPlayer = () => {
   };
 
   if (!isPlayerVisible || !currentTrack) return null;
+
+  const slowedChip = slowed && (
+    <button
+      type="button"
+      onClick={() => setSlowed(false)}
+      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-cap-gold px-2.5 text-xs font-bold text-black"
+      aria-label="Slowed is on. Play at normal speed"
+    >
+      Slowed <X className="h-3 w-3" aria-hidden />
+    </button>
+  );
 
   const hasNext = queueIndex < queue.length - 1 || (repeatMode === 'all' && queue.length > 1);
   const hasPrev = queueIndex > 0;
@@ -329,6 +352,7 @@ const StickyPlayer = () => {
               <p className="text-sm font-medium text-foreground truncate">{currentTrack.title}</p>
               <p className="text-xs text-muted-foreground truncate">{currentTrack.artist}</p>
             </div>
+            {slowedChip}
             <button onClick={togglePlay} disabled={noAudio} className="p-2 text-foreground hover:text-primary transition-colors disabled:opacity-30">
               {isPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
             </button>
@@ -352,7 +376,7 @@ const StickyPlayer = () => {
                 />
                 <div className="min-w-0">
                   <Link
-                    to={`/track/${currentTrack.slug}`}
+                    to={currentTrack.free ? "/mr-cap-discography" : `/track/${currentTrack.slug}`}
                     className="text-sm font-medium text-foreground hover:text-primary transition-colors truncate block"
                   >
                     {currentTrack.title}
@@ -362,6 +386,7 @@ const StickyPlayer = () => {
                     {currentTrack.featured_artists && ` ft. ${currentTrack.featured_artists}`}
                   </p>
                 </div>
+                {slowedChip}
               </div>
 
               {/* Controls + Scrubber */}

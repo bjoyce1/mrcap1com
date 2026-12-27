@@ -2,7 +2,6 @@ import { Link, useLocation } from "react-router-dom";
 import { Home, Music, Radio, ShoppingBag, MoreHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
-import { usePlayerStore } from "@/stores/playerStore";
 import ChromaGrid, { ChromaGridItem } from "@/components/ui/ChromaGrid";
 
 const primaryTabs = [
@@ -27,14 +26,11 @@ const moreLinks = [
 const MobileBottomNav = () => {
   const location = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
-  const { isPlayerVisible, currentTrack } = usePlayerStore();
 
   const isActive = (path: string) => {
     if (path === "/") return location.pathname === "/";
     return location.pathname.startsWith(path);
   };
-
-  const playerVisible = isPlayerVisible && !!currentTrack;
 
   const moreItems: ChromaGridItem[] = moreLinks.map((link, i) => ({
     title: link.label,
@@ -110,8 +106,7 @@ const MobileBottomNav = () => {
         className={cn(
           "fixed bottom-0 left-0 right-0 z-[65] lg:hidden",
           "bg-card/95 backdrop-blur-xl border-t border-border/50",
-          "pb-[env(safe-area-inset-bottom)]",
-          playerVisible && "bottom-16"
+          "pb-[env(safe-area-inset-bottom)]"
         )}
       >
         <div className="flex items-center justify-around h-16">

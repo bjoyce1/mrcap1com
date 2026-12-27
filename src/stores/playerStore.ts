@@ -21,6 +21,8 @@ export interface Track {
   apple_music_url?: string | null;
   isrc?: string | null;
   price_cents?: number;
+  /** not in the streaming catalog or for sale: `audio_url` is the full song and anyone can play it */
+  free?: boolean;
 }
 
 export interface Album {
@@ -51,6 +53,8 @@ interface PlayerStore {
   isShuffled: boolean;
   repeatMode: 'off' | 'all' | 'one';
   originalQueue: Track[];
+  /** the record shop's tape deck: plays the song slower and lower */
+  slowed: boolean;
 
   // Actions
   playTrack: (track: Track, queue?: Track[], queueIndex?: number) => void;
@@ -68,6 +72,7 @@ interface PlayerStore {
   closePlayer: () => void;
   isQueueOpen: boolean;
   toggleQueue: () => void;
+  setSlowed: (slowed: boolean) => void;
 }
 
 export const usePlayerStore = create<PlayerStore>()((set, get) => ({
@@ -84,6 +89,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => ({
   isShuffled: false,
   repeatMode: 'off',
   originalQueue: [],
+  slowed: false,
 
   playTrack: (track, queue, queueIndex) => {
     const newQueue = queue || [track];
@@ -186,6 +192,7 @@ export const usePlayerStore = create<PlayerStore>()((set, get) => ({
   setDuration: (duration) => set({ duration }),
   setVolume: (volume) => set({ volume }),
   setIsMinimized: (minimized) => set({ isMinimized: minimized }),
-  closePlayer: () => set({ isPlayerVisible: false, isPlaying: false, currentTrack: null, isQueueOpen: false }),
+  closePlayer: () => set({ isPlayerVisible: false, isPlaying: false, currentTrack: null, isQueueOpen: false, slowed: false }),
+  setSlowed: (slowed) => set({ slowed }),
   toggleQueue: () => set((state) => ({ isQueueOpen: !state.isQueueOpen })),
 }));
