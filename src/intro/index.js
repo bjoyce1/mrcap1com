@@ -25,18 +25,18 @@ import { createStations } from './ui/stations.js';
 import { createPlayer } from './ui/player.js';
 import { createModals } from './ui/modals.js';
 import { createNav } from './ui/nav.js';
-import { TOTAL, SCENE_SWITCH, MOMENTS, WORDS, STATIONS, range, smooth, clamp } from './core/timeline.js';
+import { TOTAL, SCENE_SWITCH, MOMENTS, WORDS, STATIONS, YEARS, range, smooth, clamp, lerp } from './core/timeline.js';
 import { TRACKS, ALBUMS, HERO_TRACK, LATEST, SINGLES, HOUSE_CHARTS, albumTracks, bySlug } from './data/catalog.js';
 import { CONTACT, TIMELINE } from './data/content.js';
 
 const SKELETON = /* html */ `
   <div class="loader" data-el="loader" role="dialog" aria-modal="true" aria-label="Mr. CAP intro">
     <div class="loader__inner">
-      <img class="loader__coin" src="/intro/img/brand/cap-coin.webp" alt="" width="120" height="120" />
+      <img class="loader__coin" src="/intro/img/brand/cap-coin@640.webp" alt="" width="120" height="120" />
       <div class="loader__bar" data-el="loader-bar" role="progressbar" aria-label="Loading the intro" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span data-el="loader-fill"></span></div>
       <p class="loader__label" aria-hidden="true"><span data-el="loader-text">Pressing the vinyl</span> · <span data-el="loader-pct">0%</span></p>
       <div class="loader__gate" data-el="gate" hidden>
-        <button class="btn btn--candy" data-enter="sound"><span class="i-sound" aria-hidden="true"></span>Enter with sound</button>
+        <button class="btn btn--gold" data-enter="sound"><span class="i-sound" aria-hidden="true"></span>Enter with sound</button>
         <button class="btn btn--ghost" data-enter="silent">Enter in silence</button>
         <p class="loader__hint">Headphones up.</p>
       </div>
@@ -46,7 +46,7 @@ const SKELETON = /* html */ `
   <canvas id="gl" aria-hidden="true"></canvas>
   <header class="topbar">
     <a class="brand" href="#top" data-goto="0" aria-label="Mr. CAP, back to the top of the intro">
-      <img src="/intro/img/brand/cap-coin.webp" alt="" width="36" height="36" />
+      <img src="/intro/img/brand/cap-coin@640.webp" alt="" width="36" height="36" />
       <span><b>MR. CAP</b><small>EST. HOUSTON TX</small></span>
     </a>
     <nav class="topbar__right" aria-label="Quick actions">
@@ -96,7 +96,7 @@ const coarse = matchMedia('(pointer: coarse)').matches;
 // phones load the @640 variants of the 3D textures (generated next to the originals)
 const sized = (url) => (coarse && url.startsWith('/intro/img/') ? url.replace(/(\.\w+)$/, '@640$1') : url);
 
-export async function mountIntro(host, { onEnter, onNavigate, insert, signal: outer } = {}) {
+export async function mountIntro(host, { onEnter, onNavigate, insert, track: report, signal: outer } = {}) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ac = new AbortController();
   const { signal } = ac;
@@ -118,7 +118,7 @@ export async function mountIntro(host, { onEnter, onNavigate, insert, signal: ou
   // Skip works from the very first frame — even if loading stalls or fails.
   let booted = false;
   host.addEventListener('click', (e) => {
-    if (!booted && e.target.closest('[data-action="enter-site"]')) { e.preventDefault(); onEnter?.(); }
+    if (!booted && e.target.closest('[data-action="enter-site"]')) { e.preventDefault(); report?.('intro_skipped', { at: 'loading', to: '/' }); onEnter?.(); }
   }, { signal });
 
   // ── loader ──────────────────────────────────────────────────────────────────
@@ -134,7 +134,17 @@ export async function mountIntro(host, { onEnter, onNavigate, insert, signal: ou
   const bootMgr = new THREE.LoadingManager();
   bootMgr.onProgress = (_, loaded, total) => setProgress(0.25 + 0.35 * (loaded / total));
   const bootLoader = new THREE.TextureLoader(bootMgr);
-  const lazyLoader = new THREE.TextureLoader();
+  // The world's pictures wait until the gate is up, so on a phone nothing competes with getting in the door.
+  const imageLoader = new THREE.ImageLoader(), waiting = [];
+  let doorOpen = false;
+  const lazyLoader = {
+    load(url, done, progress, fail) {
+      const t = new THREE.Texture();
+      const go = () => imageLoader.load(url, (img) => { t.image = img; t.needsUpdate = true; done?.(t); }, progress, fail);
+      if (doorOpen) go(); else waiting.push(go);
+      return t;
+    },
+  };
   const texCache = new Map();
   const makeTex = (loader, url) => {
     const key = sized(url);
@@ -193,6 +203,8 @@ export async function mountIntro(host, { onEnter, onNavigate, insert, signal: ou
     await engine.compile([booth.scene, universe.scene]).catch(() => {});
     checkAborted();
     setProgress(1);
+    doorOpen = true;
+    waiting.splice(0).forEach((go) => go());
   } catch (err) {
     const aborted = signal.aborted;
     if (!aborted) console.warn('[intro] could not start, continuing to the site', err);
@@ -225,13 +237,10 @@ export async function mountIntro(host, { onEnter, onNavigate, insert, signal: ou
   // Phones: a flick settles on the nearest beat (a card, a chapter word, a year, an album) instead of
   // stopping between them. Native proximity snapping, so it rides the phone's own momentum.
   const snapOn = coarse && !reduced && !(import.meta.env.DEV && new URLSearchParams(location.search).has('sc-verify'));
-  const [ta, tb] = STATIONS.timeline;
   const SNAP_U = [
-    (STATIONS.caption[0] + STATIONS.caption[1]) / 2,
-    (STATIONS.stepInside[0] + STATIONS.stepInside[1]) / 2,
     ...WORDS.map((w) => w.u[1]),
-    ...['who', 'blueprint', 'listening', 'latest', 'charts', 'first', 'book', 'receipts', 'screening', 'booking'].map((k) => (STATIONS[k][0] + STATIONS[k][1]) / 2),
-    ...TIMELINE.map((_, i) => ta + 0.4 + ((i + 0.5) / TIMELINE.length) * (tb - ta - 1.05)),
+    ...['caption', 'stepInside', 'who', 'latest', 'first', 'book', 'screening', 'booking', 'merch'].map((k) => (STATIONS[k][0] + STATIONS[k][1]) / 2),
+    ...TIMELINE.map((_, i) => YEARS.at(i, TIMELINE.length)),
     ...ALBUMS.map((_, i) => uForAlbum(i)),
   ];
   const snaps = snapOn ? SNAP_U.map((u) => {
@@ -291,18 +300,14 @@ export async function mountIntro(host, { onEnter, onNavigate, insert, signal: ou
   const player = createPlayer(el('player'), audio, { toast, defaultQueue: () => [HERO_TRACK, ...catalogQueue()] });
   const modals = createModals(el('modals'), { audio, lenis, toast, insert, signal });
   const nav = createNav(el('chapters'), { goto, fill: el('progress-fill') });
-  const measureMerch = () => {
-    const t = host.querySelector('.merch__track');
-    if (t) t.style.setProperty('--track-w', `${t.scrollWidth}px`);
-  };
-  measureMerch();
-
 
   // ── leaving the intro: a turntable power-off, a flare, then the site ──────────
-  let exiting = false, exitK = 0;
+  let exiting = false, exitK = 0, finished = false;
   exit = (path = '/') => {
     if (exiting) return;
     exiting = true;
+    // left before the end: say which stop they were on, and where they went
+    if (!finished) report?.('intro_skipped', { at: entered ? Object.keys(STATIONS).reverse().find((k) => currentU >= STATIONS[k][0]) : 'gate', to: path });
     screwHeld = false;
     modals.close(true);
     audio.recordStop(reduced ? 0.2 : 0.85);
@@ -341,7 +346,7 @@ export async function mountIntro(host, { onEnter, onNavigate, insert, signal: ou
       soundOn = true;
       audio.play([HERO_TRACK, ...catalogQueue()]);
       autoDropped = true;
-      if (currentU < MOMENTS.needleDrop[1]) goto(3.3);
+      if (currentU < MOMENTS.needleDrop[1]) goto(MOMENTS.needleDrop[1] + 0.2);
     }
     if (k === 'play-catalog') audio.play(catalogQueue());
     if (k === 'play-track') {
@@ -448,6 +453,37 @@ export async function mountIntro(host, { onEnter, onNavigate, insert, signal: ou
     else if (d.href) window.open(d.href, '_blank', 'noopener');
   }, { signal });
 
+  // ── first draws ─────────────────────────────────────────────────────────────
+  // A mesh's first draw uploads its geometry and links its program, which used to land as a stutter
+  // mid-flight. The booth is drawn once now, behind the loader; the universe goes one piece per frame
+  // (see step) while the visitor is still reading the gate.
+  engine.render(booth.scene, 0, false);
+  const cold = universe.scene.children.filter((c) => !c.isLight);
+  const everyPart = [...cold];
+  function warmPart(part) {
+    const was = everyPart.map((p) => p.visible), inner = [];
+    for (const p of everyPart) p.visible = p === part;
+    part.traverse((o) => { if (o !== part) { inner.push([o, o.visible, o.frustumCulled]); o.visible = true; } o.frustumCulled = false; });
+    engine.warm(universe.scene);
+    part.frustumCulled = true;
+    for (const [o, v, f] of inner) { o.visible = v; o.frustumCulled = f; }
+    everyPart.forEach((p, i) => (p.visible = was[i]));
+  }
+  // The same goes for the words: the browser's first paint of a panel (its type, glass and gradients)
+  // stalls it for a tenth of a second. Each one is painted once behind the loader, two frames apiece,
+  // starting with the ones that used to stall the most.
+  const unpainted = ['.screw', '.toast', '.chapters', '[data-station="outro"]', '.station:not(.station--hero, [data-station="outro"])']
+    .flatMap((s) => [...host.querySelectorAll(s)]);
+  let priming = null, primeFor = 0;
+  function primePanel() {
+    if (primeFor-- > 0 && !entered) return;
+    priming?.classList.remove('is-priming');
+    priming = entered ? null : unpainted.shift();
+    if (entered) unpainted.length = 0;
+    priming?.classList.add('is-priming');
+    primeFor = 1;
+  }
+
   // ── sound gate ──────────────────────────────────────────────────────────────
   el('loader-text').textContent = 'Ready';
   el('gate').hidden = false;
@@ -462,6 +498,7 @@ export async function mountIntro(host, { onEnter, onNavigate, insert, signal: ou
   function enter() {
     if (entered) return;
     entered = true;
+    report?.('intro_entered', { sound: soundOn });
     el('loader').classList.add('is-done');
     el('loader').inert = true;
     behind.forEach((n) => (n.inert = false));
@@ -499,7 +536,7 @@ export async function mountIntro(host, { onEnter, onNavigate, insert, signal: ou
       const p = camera.position;
       glEl.setAttribute('data-sc-verify-state', `${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}|${camera.fov.toFixed(1)}|${film.uFlash.value.toFixed(2)}|${screwAmt.toFixed(2)}`);
       // the close is an authored hold: the record is landed and ENTER SITE waits
-      glEl.setAttribute('data-sc-verify-hold', String(currentU > STATIONS.outro[0] + 1.2));
+      glEl.setAttribute('data-sc-verify-hold', String(currentU > STATIONS.outro[0] + 0.8));
     };
     document.documentElement.classList.add('sc-ready');
   }
@@ -514,7 +551,6 @@ export async function mountIntro(host, { onEnter, onNavigate, insert, signal: ou
     sizeTrack();
     booth.buildRail(innerWidth / innerHeight);
     universe.buildRail(innerWidth / innerHeight);
-    measureMerch();
     lenis.resize();
     goto(u, { immediate: true });
   }, { signal });
@@ -525,7 +561,36 @@ export async function mountIntro(host, { onEnter, onNavigate, insert, signal: ou
   const canvas = host.querySelector('#gl');
   const right = new THREE.Vector3(), upv = new THREE.Vector3(), tmp = new THREE.Vector3();
   let lastT = performance.now(), lastFov = 0, crackle = -1, clock = 0, bank = 0, lastU = 0;
-  let sheetK = 0, lift = 0, lastLift = 0;
+  let sheetK = 0, lift = 0, lastLift = 0, opening = false;
+
+  /** Point the camera for one world at scroll position u. */
+  function aim(world, u, time, levels) {
+    const inBooth = world === booth;
+    world.rail.sample(u, sample);
+    let calm = 1;
+    if (inBooth) calm = 1 - range(u, 1.6, 2.4);
+    else for (const w of WORDS) calm = Math.min(calm, clamp(Math.abs(u - w.u[2]) / 0.4));
+    if (reduced) calm = 0;
+    camera.position.copy(sample.p);
+    camera.up.copy(sample.up);
+    camera.lookAt(sample.t);
+    right.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    upv.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    const amp = inBooth ? 0.35 : 0.9;
+    camera.position
+      .addScaledVector(right, (parallax.x * amp + Math.sin(time * 0.31) * 0.08) * calm)
+      .addScaledVector(upv, (parallax.y * amp * 0.6 + Math.cos(time * 0.27) * 0.06) * calm);
+    camera.lookAt(sample.t);
+    // dolly-zoom as we thread each word + a tick on every kick
+    let kick = 0;
+    if (!reduced) {
+      for (const w of WORDS) kick += Math.sin(Math.PI * range(u, w.u[1], w.u[2] + 0.1)) * 10;
+      kick += levels.kick * 0.8;
+    }
+    const fov = sample.fov + kick + (reduced ? 0 : screwAmt * 4);
+    if (Math.abs(fov - lastFov) > 0.01) { camera.fov = lastFov = fov; camera.updateProjectionMatrix(); }
+    return calm;
+  }
 
   function step(now) {
     const realDt = Math.min(0.05, (now - lastT) / 1000);
@@ -554,51 +619,37 @@ export async function mountIntro(host, { onEnter, onNavigate, insert, signal: ou
     // word crossings: a rising whoosh on approach, a sub boom as you punch through
     if (soundOn && entered && !exiting && u > lastU) {
       for (const w of WORDS) {
-        if (lastU < w.u[1] - 0.25 && u >= w.u[1] - 0.25) audio.whoosh(0.8);
+        if (lastU < w.u[1] - 0.16 && u >= w.u[1] - 0.16) audio.whoosh(0.8);
         if (lastU < w.u[2] && u >= w.u[2]) { audio.boom(); navigator.vibrate?.(16); }
       }
+      if (lastU < MOMENTS.portal[0] && u >= MOMENTS.portal[0]) audio.whoosh(0.9); // the groove opens
     }
     lastU = u;
 
     // ── camera
     const inBooth = u < SCENE_SWITCH;
-    const world = inBooth ? booth : universe;
-    world.rail.sample(u, sample);
+    const active = entered && !modals.isOpen;
     parallax.x += (parallax.tx - parallax.x) * 0.04;
     parallax.y += (parallax.ty - parallax.y) * 0.04;
-    let calm = 1;
-    if (inBooth) calm = 1 - range(u, 2.4, 3.6);
-    else for (const w of WORDS) calm = Math.min(calm, clamp(Math.abs(u - w.u[2]) / 0.6));
-    if (reduced) calm = 0;
-    camera.position.copy(sample.p);
-    camera.up.copy(sample.up);
-    camera.lookAt(sample.t);
-    right.set(1, 0, 0).applyQuaternion(camera.quaternion);
-    upv.set(0, 1, 0).applyQuaternion(camera.quaternion);
-    const amp = inBooth ? 0.35 : 0.9;
-    camera.position
-      .addScaledVector(right, (parallax.x * amp + Math.sin(time * 0.31) * 0.08) * calm)
-      .addScaledVector(upv, (parallax.y * amp * 0.6 + Math.cos(time * 0.27) * 0.06) * calm);
-    camera.lookAt(sample.t);
+    // the groove opens: the tunnel is drawn first, from its own camera, and shows through the opening
+    const open = inBooth ? range(u, ...MOMENTS.portal) : 0;
+    if (open > 0 && (active || exiting)) {
+      aim(universe, u, time, levels);
+      universe.update(u, time, dt, levels, camera, still);
+      engine.openPortal(universe.scene, reduced ? smooth(open) : Math.pow(open, 2.2), reduced);
+    } else engine.openPortal(null, 0);
+    const calm = aim(inBooth ? booth : universe, u, time, levels);
     // bank into the turns (universe only)
     if (!inBooth && !reduced) {
       universe.rail.sample(Math.min(u + 0.2, TOTAL), ahead);
       const swing = tmp.copy(ahead.t).sub(sample.t).dot(right);
       let wordNear = 0;
-      for (const w of WORDS) wordNear = Math.max(wordNear, 1 - clamp(Math.abs(u - w.u[1]) / 1.4));
+      for (const w of WORDS) wordNear = Math.max(wordNear, 1 - clamp(Math.abs(u - w.u[1]) / 0.9));
       bank += (clamp(-swing * 0.012, -0.06, 0.06) * calm * (1 - wordNear) - bank) * Math.min(1, realDt * 3);
     } else bank *= 0.9;
     if (Math.abs(bank) > 1e-4) camera.rotateZ(bank);
-    // dolly-zoom as we thread each word + a tick on every kick
-    let kick = 0;
-    if (!reduced) {
-      for (const w of WORDS) kick += Math.sin(Math.PI * range(u, w.u[1], w.u[2] + 0.15)) * 10;
-      kick += levels.kick * 0.8;
-    }
-    const fov = sample.fov + kick + (reduced ? 0 : screwAmt * 4);
-    if (Math.abs(fov - lastFov) > 0.01) { camera.fov = lastFov = fov; camera.updateProjectionMatrix(); }
     // phones: while a card sheet is up, the world rises into the space above it instead of hiding behind it
-    const liftTo = vw < vh * 0.9 ? sheetK * 0.17 : 0;
+    const liftTo = vw < vh * 0.9 ? sheetK * (vh < 650 ? 0.21 : 0.17) : 0;
     lift += (liftTo - lift) * Math.min(1, realDt * 5);
     if (Math.abs(lift - lastLift) > 2e-4) {
       lastLift = lift;
@@ -610,43 +661,48 @@ export async function mountIntro(host, { onEnter, onNavigate, insert, signal: ou
     if (inBooth) booth.update(u, time, dt, levels);
     else ({ frontAlbum, speed } = universe.update(u, time, dt, levels, camera, still));
     const dive = range(u, ...MOMENTS.dive);
-    engine.bloom.strength = inBooth ? 0.5 + dive * 0.2 + levels.bass * 0.25 : 0.8 + levels.bass * 0.35 + levels.kick * 0.25;
+    const inside = inBooth ? open * open : 1; // the light follows the portal, so the switch itself never shows
+    engine.bloom.strength = lerp(0.5 + dive * 0.2 + levels.bass * 0.25, 0.8 + levels.bass * 0.35 + levels.kick * 0.25, inside);
     // photos/covers top out ~0.84 linear → only emissive light (rings, nodes, beams) blooms
-    engine.bloom.threshold = inBooth ? 0.82 : 0.9;
+    engine.bloom.threshold = lerp(0.82, 0.9, inside);
 
     // ── the lens
-    const [fa, fb, fc] = MOMENTS.flash;
-    const fl = u < fa || u > fc ? 0 : u < fb ? smooth(range(u, fa, fb)) : 1 - smooth(range(u, fb, fc));
     if (exiting) exitK = Math.min(1, exitK + realDt / 0.85);
     film.uTime.value = time;
-    film.uFlash.value = Math.max(reduced ? fl * 0.25 : fl, exitK * exitK * 0.9);
-    film.uSpeed.value = reduced ? 0 : inBooth ? range(u, 4.6, 6) * 0.6 : clamp((speed - 0.35) / 0.65);
+    film.uFlash.value = exitK * exitK * 0.9;
+    film.uSpeed.value = reduced ? 0 : inBooth ? range(u, 3.0, SCENE_SWITCH) * 0.6 : clamp((speed - 0.35) / 0.65);
     film.uPunch.value = reduced ? 0 : Math.max(levels.kick, chopK);
     film.uScrew.value = screwAmt;
     film.uWobble.value = reduced ? 0 : 1;
 
-    const active = entered && !modals.isOpen;
     if (active || exiting) engine.render(inBooth ? booth.scene : universe.scene, realDt, active && !still);
 
     // ── overlays
-    // the close stands still: the control steps aside once ENTER SITE has landed
-    const showScrew = entered && !exiting && (levels.playing || u >= SCENE_SWITCH) && u < STATIONS.outro[0] + 0.3;
+    // chop & screw arrives with the needle and is taught during the silent ride down the arm, before any
+    // words need the screen. The close stands still: it steps aside once ENTER SITE has landed.
+    const showScrew = entered && !exiting && u >= MOMENTS.needleDrop[1] - 0.05 && u < STATIONS.outro[0] + 0.3;
+    const quiet = u < STATIONS.stepInside[0];
     if (showScrew !== screwShown) {
       screwShown = showScrew;
       screwEl.classList.toggle('is-on', showScrew);
       screwEl.inert = !showScrew;
       if (!showScrew) holdScrew(false);
       // phones show the disc alone; its label rides out beside it the first time it appears
-      if (showScrew && !screwTipped) {
+      if (showScrew && !screwTipped && quiet) {
         screwTipped = true;
         screwEl.classList.add('is-hint');
-        setTimeout(() => screwEl.classList.remove('is-hint'), 4200);
+        if (canHover) toast('Hold <b>Chop &amp; screw</b> (or the S key) to slow the whole record down.', 5200);
       }
     }
-    if (showScrew && !screwHinted && levels.playing && u >= SCENE_SWITCH) {
+    if (screwTipped && !quiet && !screwHinted) {
       screwHinted = true;
-      toast(canHover ? 'Hold <b>Chop &amp; screw</b> (or the S key) to slow the whole record down.' : 'Hold <b>Chop &amp; screw</b> to slow the whole record down.', 4200);
+      screwEl.classList.remove('is-hint');
+      if (canHover) hideToast();
     }
+    // phones: the opening is the name, the face and two buttons; the player slides in once there is music or a needle down
+    const wantOpening = u < MOMENTS.needleLift[0] && !levels.playing;
+    if (wantOpening !== opening) { opening = wantOpening; host.classList.toggle('is-opening', opening); }
+    if (entered && !finished && u > STATIONS.outro[0] + 0.3) { finished = true; report?.('intro_finished', { sound: soundOn }); }
     if (!inBooth && canHover && (pointerMoved || Math.abs(u - lastPickU) > 0.002)) {
       pointerMoved = false;
       lastPickU = u;
@@ -659,8 +715,10 @@ export async function mountIntro(host, { onEnter, onNavigate, insert, signal: ou
       }
     }
 
-    // upload one waiting texture per frame while we're still in the booth
-    if (inBooth && warm.length) {
+    if (priming || unpainted.length) primePanel();
+    // first draws, then one waiting texture per frame, while we're still in the booth
+    if (cold.length) warmPart(cold.shift());
+    else if (inBooth && warm.length) {
       const i = warm.findIndex((t) => t.image);
       if (i >= 0) renderer.initTexture(warm.splice(i, 1)[0]);
     }
@@ -726,7 +784,7 @@ export async function mountIntro(host, { onEnter, onNavigate, insert, signal: ou
       engine.dispose([booth.scene, universe.scene]);
       texCache.clear();
       host.innerHTML = '';
-      host.classList.remove('cap-intro', 'is-still');
+      host.classList.remove('cap-intro', 'is-still', 'is-opening');
       host.style.cursor = '';
       release();
       if (import.meta.env.DEV) { delete window.__intro; delete window.ScrollCraft; document.documentElement.classList.remove('sc-ready'); }

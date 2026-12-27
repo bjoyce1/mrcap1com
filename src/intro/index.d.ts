@@ -14,6 +14,8 @@ export interface IntroOptions {
   signal?: AbortSignal;
   /** Insert a row via the site's Supabase client; resolve true on success. */
   insert?: (table: string, row: Record<string, unknown>) => Promise<boolean>;
+  /** Report intro_entered, intro_skipped (at which stop, to which page) and intro_finished. */
+  track?: (event: string, params?: Record<string, unknown>) => void;
 }
 
 export function mountIntro(host: HTMLElement, options?: IntroOptions): Promise<IntroHandle>;

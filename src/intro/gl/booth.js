@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { CameraRail } from './path.js';
 import { vinylMaterial, beamMaterial } from './materials.js';
 import { recordLabel, plaque, radial, GOLD, MAGENTA, VIOLET, PLUM } from './textures.js';
-import { range, smooth, easeInOut, lerp, MOMENTS } from '../core/timeline.js';
+import { range, smooth, easeInOut, lerp, MOMENTS, SCENE_SWITCH } from '../core/timeline.js';
 
 // Scene A — "File No. 001": a turntable on a museum pedestal under a gold key light.
 // The scroll lifts the tonearm, drops the needle, then dives the camera into the label.
@@ -235,14 +235,14 @@ export function createBooth({ envMap, assets }) {
         ? { u: 0, p: [1.3, 4.75, 13.5], t: [-0.15, 3.25, 0], fov: 50 } // turntable + portrait sit low, under the headline
         : { u: 0, p: [3.9, 2.6, 9.4], t: [-2.35, 0.05, 0], fov: 40 },
       portraitMode
-        ? { u: 1.3, p: [1.2, 3.8, 7.2], t: [-0.3, 0.1, 0], fov: 50 }
-        : { u: 1.3, p: [2.1, 2.95, 4.9], t: [-0.55, 0.35, 0], fov: 40 },
-      { u: 2.6, p: [0.55, 3.7, 2.4], t: [-0.35, 0.39, 0], fov: portraitMode ? 52 : 42 },
+        ? { u: 1.0, p: [1.2, 3.8, 7.2], t: [-0.3, 0.1, 0], fov: 50 }
+        : { u: 1.0, p: [2.1, 2.95, 4.9], t: [-0.55, 0.35, 0], fov: 40 },
+      { u: 1.75, p: [0.55, 3.7, 2.4], t: [-0.35, 0.39, 0], fov: portraitMode ? 52 : 42 },
       // ── ride the needle: down the arm to the stylus, skim the wax, drop into the groove
-      { u: 3.6, p: TIP.clone().add(new THREE.Vector3(0.4, 0.5, 0.45)).toArray(), t: TIP.toArray(), fov: 40 + wide },
-      { u: 4.5, p: onGroove(0.35, 0.08, 0.05), t: TIP.toArray(), fov: 34 + wide },
-      { u: 5.3, p: onGroove(0.8, 0.03), t: onGroove(-0.3, 0), fov: 50 + wide },
-      { u: 6.0, p: onGroove(0.55, 0.004), t: onGroove(-0.8, -0.004), fov: 62 + wide },
+      { u: 2.45, p: TIP.clone().add(new THREE.Vector3(0.4, 0.5, 0.45)).toArray(), t: TIP.toArray(), fov: 40 + wide },
+      { u: 3.0, p: onGroove(0.35, 0.08, 0.05), t: TIP.toArray(), fov: 34 + wide },
+      { u: 3.45, p: onGroove(0.8, 0.03), t: onGroove(-0.3, 0), fov: 50 + wide },
+      { u: SCENE_SWITCH, p: onGroove(0.55, 0.004), t: onGroove(-0.8, -0.004), fov: 62 + wide },
     ]);
   }
   buildRail(innerWidth / innerHeight);
@@ -283,10 +283,14 @@ export function createBooth({ envMap, assets }) {
       vinyl.uniforms.uNeedle.value = Math.hypot(tip.x - RECORD_CENTER.x, tip.z - RECORD_CENTER.z);
     } else vinyl.uniforms.uNeedle.value = -1;
 
-    portraitMat.uniforms.uOpacity.value = 1 - smooth(range(u, 1.2, 2.8));
+    portraitMat.uniforms.uOpacity.value = 1 - smooth(range(u, 0.95, 1.85));
     portrait.position.y = 0.55 + Math.sin(time * 0.5) * 0.03;
     led.material.color.setRGB(0.55 + audio.bass * 0.4, 0.06, 0.08);
-    key.intensity = 120 + audio.bass * 80;
+    // down at the platter the lamp's reflection would fill the lens: it fades as the grooves take over the light
+    const close = smooth(range(u, 2.0, 2.5));
+    key.intensity = (120 + audio.bass * 80) * (1 - 0.8 * close);
+    brushed.roughness = lerp(0.22, 0.62, close);
+    chrome.roughness = lerp(0.12, 0.34, close);
     beam.material.uniforms.uTime.value = time;
     beam.material.uniforms.uStrength.value = 0.14 + audio.bass * 0.08 + dive * 0.15;
     dustMat.uniforms.uTime.value = time;

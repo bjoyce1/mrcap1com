@@ -1,53 +1,48 @@
 // The whole story is authored in "units": 1 unit = one viewport height of scrolling.
-// Camera paths, 3D events and HTML stations all key off the same numbers.
+// Camera paths, 3D events and HTML stations all read their numbers from this file, so the text and the
+// world can never drift apart: change a window here and everything that belongs to it moves along.
 
-export const TOTAL = 40;
+export const TOTAL = 25;
 
-export const SCENE_SWITCH = 6; // booth (turntable) → universe (inside the record)
+export const SCENE_SWITCH = 3.95; // booth (turntable) → universe (inside the record)
 
 export const MOMENTS = {
-  heroOut: 0.9,
-  needleLift: [2.0, 2.8],
-  needleDrop: [2.8, 3.15],
-  dive: [3.4, 6.0],
-  flash: [5.45, 6.0, 6.55], // in, peak, out
-  stepInside: [6.1, 7.7],
+  needleLift: [1.4, 1.95],
+  needleDrop: [1.95, 2.25],
+  dive: [2.35, 3.95],
+  portal: [3.3, 3.95], // the groove opens around the vanishing point and the tunnel is already behind it
 };
 
 // Chapter words fly-through: [appear, fill-screen, pass-through, done]
 export const WORDS = [
-  { id: 'origin', word: 'ORIGIN', index: '01', tagline: 'Born in South Park. Raised by the block.', through: 'O', u: [8.4, 9.3, 10.0, 10.3], z: -130 },
-  { id: 'sound', word: 'SOUND', index: '02', tagline: 'Stream direct. No middleman.', through: 'O', u: [16.6, 17.5, 18.2, 18.5], z: -320 },
-  { id: 'legacy', word: 'LEGACY', index: '03', tagline: 'Own the work. Outlast the hype.', through: 'split', u: [25.2, 26.0, 26.6, 26.9], z: -510 },
-  { id: 'stage', word: 'STAGE', index: '04', tagline: 'Three decades of shows without missing a beat.', through: 'rise', u: [33.2, 34.1, 34.8, 35.1], z: -700 },
+  { id: 'origin', word: 'ORIGIN', index: '01', tagline: 'Born in South Park. Raised by the block.', through: 'O', u: [5.15, 5.85, 6.3, 6.5], z: -130 },
+  { id: 'sound', word: 'SOUND', index: '02', tagline: 'Stream direct. No middleman.', through: 'O', u: [10.35, 11.05, 11.5, 11.7], z: -320 },
+  { id: 'legacy', word: 'LEGACY', index: '03', tagline: 'Own the work. Outlast the hype.', through: 'split', u: [14.85, 15.55, 16.0, 16.2], z: -480 },
+  { id: 'stage', word: 'STAGE', index: '04', tagline: 'Three decades of shows without missing a beat.', through: 'rise', u: [19.95, 20.65, 21.1, 21.3], z: -640 },
 ];
 
 export const CHAPTERS = [
-  { id: 'origin', label: 'Origin', start: 8.4, end: 16.6 },
-  { id: 'sound', label: 'Sound', start: 16.6, end: 25.0 },
-  { id: 'legacy', label: 'Legacy', start: 25.0, end: 33.2 },
-  { id: 'stage', label: 'Stage', start: 33.2, end: TOTAL },
+  { id: 'origin', label: 'Origin', start: WORDS[0].u[0], end: WORDS[1].u[0] },
+  { id: 'sound', label: 'Sound', start: WORDS[1].u[0], end: WORDS[2].u[0] },
+  { id: 'legacy', label: 'Legacy', start: WORDS[2].u[0], end: WORDS[3].u[0] },
+  { id: 'stage', label: 'Stage', start: WORDS[3].u[0], end: TOTAL },
 ];
 
-// HTML stations: [in, out]. `hold` keeps a station visible to the end.
+// HTML stations: [in, out]. The outro runs past TOTAL, so it holds to the end.
 export const STATIONS = {
-  hero: [0, 0.9],
-  caption: [1.1, 2.35], // then silence: the needle ride carries itself into the drop
-  stepInside: [6.1, 7.7],
-  who: [10.35, 12.05],
-  blueprint: [12.2, 13.65],
-  timeline: [13.8, 16.45],
-  listening: [18.55, 19.95],
-  latest: [20.1, 21.45],
-  charts: [21.6, 22.85],
-  wall: [23.0, 24.85],
-  first: [26.95, 28.4],
-  book: [28.55, 29.95],
-  receipts: [30.1, 31.45],
-  screening: [31.6, 33.05],
-  booking: [35.15, 36.6],
-  merch: [36.75, 38.05],
-  outro: [38.25, TOTAL + 1],
+  hero: [0, 0.8],
+  caption: [0.9, 1.75], // then silence: the needle ride carries itself into the drop
+  stepInside: [4.0, 5.05],
+  who: [6.55, 7.75],
+  timeline: [7.8, 10.3],
+  latest: [11.75, 12.95],
+  wall: [13.0, 14.8],
+  first: [16.25, 17.45],
+  book: [17.5, 18.65],
+  screening: [18.7, 19.9],
+  booking: [21.35, 22.6],
+  merch: [22.65, 23.75],
+  outro: [23.85, TOTAL + 1],
 };
 
 // ── tiny math kit ───────────────────────────────────────────────────────────
@@ -64,3 +59,13 @@ export function envelope(u, a, b, f = 0.38) {
   if (u < a || u > b) return 0;
   return smooth(clamp((u - a) / f)) * smooth(clamp((b - u) / f));
 }
+
+// ── stepped stations: n beats shared out evenly between a station's fades ──────
+const steps = ([a, b], lead, tail) => ({
+  /** Where beat k of n is centred. */
+  at: (k, n) => a + lead + ((k + 0.5) / n) * (b - a - lead - tail),
+  /** Position in beats: 0 is the start of the first, n the end of the last. */
+  pos: (u, n) => range(u, a + lead, b - tail) * n,
+});
+export const YEARS = steps(STATIONS.timeline, 0.2, 0.25);
+export const WALL = steps(STATIONS.wall, 0.1, 0.25);

@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { esc, fmt } from './stations.js';
+import { esc, fmt, small } from './stations.js';
 import { ALBUMS, TRACKS, SINGLES, albumTracks, albumBySlug } from '../data/catalog.js';
 import { BOOKING_TYPES, CONTACT, VIDEOS, SOCIALS } from '../data/content.js';
 import { STREAM } from '../config.js';
@@ -69,7 +69,7 @@ export function createModals(root, { audio, lenis, toast, insert: dbInsert, sign
     return `
       <li class="crow" data-search="${esc((t.title + ' ' + t.artist + ' ' + (t.ft || '')).toLowerCase())}">
         ${play}
-        <span class="crow__n">${i != null ? String(i + 1).padStart(2, '0') : `<img src="${t.cover}" alt="" width="36" height="36" loading="lazy"/>`}</span>
+        <span class="crow__n">${i != null ? String(i + 1).padStart(2, '0') : `<img src="${small(t.cover)}" alt="" width="36" height="36" loading="lazy"/>`}</span>
         <span class="crow__t"><b>${esc(t.title)}${t.e ? ' <abbr class="e" title="Explicit">E</abbr>' : ''}</b><small>${t.ft ? `${esc(t.artist)} ft. ${esc(t.ft)}` : esc(t.artist)}${t.year ? ` · ${t.year}` : ''}</small></span>
         <span class="crow__d">${fmt(t.d)}</span>
         <span class="crow__links">${links}</span>
@@ -80,14 +80,14 @@ export function createModals(root, { audio, lenis, toast, insert: dbInsert, sign
     const tracks = albumTracks(a.slug);
     return `
       <section class="crate__album" id="crate-${a.slug}" data-album-block="${a.slug}">
-        <div class="crate__cover"><img src="${a.cover}" alt="${esc(a.title)} cover" loading="lazy" width="260" height="260"/></div>
+        <div class="crate__cover"><img src="${small(a.cover)}" alt="${esc(a.title)} cover" loading="lazy" width="260" height="260"/></div>
         <div class="crate__info">
           <p class="eyebrow"><span class="eyebrow__line"></span>${a.year} · ${a.count} tracks</p>
           <h3>${esc(a.title)}</h3>
           <p class="byline">${esc(a.artist)}</p>
           <p class="muted">${esc(a.desc)}</p>
           <div class="row">
-            ${tracks.length ? `<button class="btn btn--candy btn--sm" data-crate-album="${a.slug}">${icon('play', 14)} Play album</button>` : ''}
+            ${tracks.length ? `<button class="btn btn--gold btn--sm" data-crate-album="${a.slug}">${icon('play', 14)} Play album</button>` : ''}
             ${a.apple ? `<a class="btn btn--ghost btn--sm" href="${a.apple}" target="_blank" rel="noopener">Apple Music ↗</a>` : ''}
             ${!tracks.length ? `<a class="btn btn--ghost btn--sm" href="${SOCIALS[0].href}" target="_blank" rel="noopener">Stream on Spotify ↗</a>` : ''}
           </div>
@@ -182,7 +182,7 @@ export function createModals(root, { audio, lenis, toast, insert: dbInsert, sign
           <label class="span-2">Details<textarea name="message" rows="4" placeholder="Event, set length, audience, anything we should know"></textarea></label>
         </div>
         <div class="row">
-          <button class="btn btn--candy" type="submit">Submit inquiry <span class="arrow" aria-hidden="true">→</span></button>
+          <button class="btn btn--gold" type="submit">Submit inquiry <span class="arrow" aria-hidden="true">→</span></button>
           <p class="fine" data-status role="status" id="booking-status"></p>
         </div>
         <p class="fine">Performance deposits: CashApp ${CONTACT.cashapp} · Zelle ${CONTACT.zelle}</p>

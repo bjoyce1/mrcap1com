@@ -15,6 +15,7 @@ export function vinylMaterial(label, opts = {}) {
       uGlow: { value: 0 },
       uBass: { value: 0 },
       uNeedle: { value: -1 },
+      uOpacity: { value: 1 },
       uLightAngle: { value: opts.lightAngle ?? 0.6 },
       uTint: { value: new THREE.Color(opts.tint ?? '#d9a441') },
       uTint2: { value: new THREE.Color(opts.tint2 ?? '#d12e7b') },
@@ -25,9 +26,10 @@ export function vinylMaterial(label, opts = {}) {
         vP = position.xy;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
+    transparent: !!opts.fade, // records that come and go; the rest stay solid
     fragmentShader: /* glsl */ `
       uniform sampler2D uLabel;
-      uniform float uHasLabel, uLabelR, uRot, uTime, uGlow, uBass, uNeedle, uLightAngle;
+      uniform float uHasLabel, uLabelR, uRot, uTime, uGlow, uBass, uNeedle, uLightAngle, uOpacity;
       uniform vec3 uTint, uTint2;
       varying vec2 vP;
 
@@ -43,7 +45,7 @@ export function vinylMaterial(label, opts = {}) {
           vec2 uv = vP / uLabelR * 0.5 + 0.5;
           vec3 lab = uHasLabel > 0.5 ? texture2D(uLabel, uv).rgb : vec3(0.06, 0.03, 0.05);
           lab *= 0.84 * (1.0 + uGlow * 0.08); // album art labels stay under the bloom threshold
-          gl_FragColor = vec4(lab, 1.0);
+          gl_FragColor = vec4(lab, uOpacity);
           #include <colorspace_fragment>
           return;
         }
@@ -80,7 +82,7 @@ export function vinylMaterial(label, opts = {}) {
         // needle track: a thin hot ring where the stylus sits
         if (uNeedle > 0.0) col += uTint * smoothstep(0.012, 0.0, abs(r - uNeedle)) * 1.2;
 
-        gl_FragColor = vec4(col, 1.0);
+        gl_FragColor = vec4(col, uOpacity);
         #include <colorspace_fragment>
       }`,
   });
@@ -122,15 +124,15 @@ export function beamMaterial(color, strength = 0.5) {
 // The chapter's light: prints and sleeves pick up the current chapter's key colour (universe.js sets it every frame).
 export const chapterLight = { value: new THREE.Color('#d9a441') };
 
-// ── Photo plane: a matted print, a record sleeve, an NFT hologram or a keyed cut-out ─────────
+// ── Photo plane: a matted print, a record sleeve, an NFT hologram or a cut-out object ─────────
 // `print: { mat, bottom }` (plane units) puts the photo on a paper mat with a deeper bottom margin;
 // `sleeve` gives cover art a printed card's edges and gloss. `size` is the plane's [width, height].
-export function photoMaterial(map, { holo = 0, rim = '#d9a441', key = 0, print = null, sleeve = false, size = [1, 1] } = {}) {
+export function photoMaterial(map, { holo = 0, rim = '#d9a441', cutout = 0, print = null, sleeve = false, size = [1, 1] } = {}) {
   const [w, h] = size;
   return new THREE.ShaderMaterial({
     uniforms: {
       uMap: { value: map }, uOpacity: { value: 1 }, uTime: { value: 0 }, uHolo: { value: holo },
-      uRim: { value: new THREE.Color(rim) }, uHover: { value: 0 }, uKey: { value: key },
+      uRim: { value: new THREE.Color(rim) }, uHover: { value: 0 }, uCut: { value: cutout },
       uMode: { value: print ? 1 : sleeve ? 2 : 0 }, uDevelop: { value: 1 }, uLight: chapterLight,
       // mat widths in uv: sides, top, bottom
       uMat: { value: new THREE.Vector3(print ? print.mat / w : 0, print ? print.mat / h : 0, print ? print.bottom / h : 0) },
@@ -139,7 +141,7 @@ export function photoMaterial(map, { holo = 0, rim = '#d9a441', key = 0, print =
       varying vec2 vUv;
       void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uMap; uniform float uOpacity, uTime, uHolo, uHover, uKey, uMode, uDevelop; uniform vec3 uRim, uLight, uMat; varying vec2 vUv;
+      uniform sampler2D uMap; uniform float uOpacity, uTime, uHolo, uHover, uCut, uMode, uDevelop; uniform vec3 uRim, uLight, uMat; varying vec2 vUv;
       float grain(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
       void main() {
         bool isPrint = uMode > 0.5 && uMode < 1.5, isSleeve = uMode > 1.5;
@@ -149,7 +151,7 @@ export function photoMaterial(map, { holo = 0, rim = '#d9a441', key = 0, print =
         c.rgb *= 0.84; // keep bright photos just under the bloom threshold
         vec2 d = min(vUv, 1.0 - vUv);
         float edge = min(d.x, d.y);
-        float rim = isPrint || isSleeve ? 0.0 : smoothstep(0.012, 0.0, edge) * (1.0 - uKey);
+        float rim = isPrint || isSleeve ? 0.0 : smoothstep(0.012, 0.0, edge) * (1.0 - uCut);
         vec3 col = c.rgb;
         if (isPrint) {
           // cream paper with a little tooth; like instant film, the photo develops out of a dark emulsion as the camera approaches
@@ -179,7 +181,11 @@ export function photoMaterial(map, { holo = 0, rim = '#d9a441', key = 0, print =
         col = mix(col, uRim * 1.4, rim * (0.8 + uHover * 0.6));
         col *= 1.0 + uHover * 0.12;
         float a = c.a;
-        if (uKey > 0.0) { vec3 bg = texture2D(uMap, vec2(0.015, 0.985)).rgb * 0.84; a *= mix(1.0, smoothstep(0.04, 0.14, distance(c.rgb, bg)), uKey); }
+        if (uCut > 0.0) {
+          // a real cut-out: lift the black cloth a little and run stage light along its top edge
+          float up = texture2D(uMap, vUv + vec2(0.0, 0.02)).a, side = min(texture2D(uMap, vUv + vec2(0.014, 0.0)).a, texture2D(uMap, vUv - vec2(0.014, 0.0)).a);
+          col = col * 1.7 + vec3(0.012, 0.009, 0.011) + uRim * ((1.0 - up) * 0.75 + (1.0 - side) * 0.3) * a;
+        }
         gl_FragColor = vec4(col, a * uOpacity);
         #include <colorspace_fragment>
       }`,

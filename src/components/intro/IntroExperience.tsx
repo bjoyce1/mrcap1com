@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { trackEvent } from "@/components/GoogleAnalytics";
 import { supabase } from "@/integrations/supabase/client";
 import { useIntroStore } from "@/stores/introStore";
 import { usePlayerStore } from "@/stores/playerStore";
@@ -42,6 +43,7 @@ const IntroExperience = ({ onFinish }: IntroExperienceProps) => {
           signal: boot.signal,
           onEnter: () => finishRef.current("/"),
           onNavigate: (path) => finishRef.current(path),
+          track: trackEvent,
           insert: async (table, row) => {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const { error } = await supabase.from(table as any).insert(row as any);

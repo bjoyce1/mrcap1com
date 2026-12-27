@@ -10,9 +10,9 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 
 // Quality tiers — start optimistic, step down while the visitor is actually in the heavy scenes.
 const TIERS = [
-  { name: 'high', dpr: 2, bloom: true, bloomScale: 0.5, taps: 8 },
-  { name: 'medium', dpr: 1.5, bloom: true, bloomScale: 0.35, taps: 4 },
-  { name: 'low', dpr: 1, bloom: false, bloomScale: 0, taps: 1 },
+  { name: 'high', dpr: 2, bloom: true, bloomScale: 0.5, taps: 8, msaa: 4 },
+  { name: 'medium', dpr: 1.5, bloom: true, bloomScale: 0.35, taps: 4, msaa: 4 },
+  { name: 'low', dpr: 1, bloom: false, bloomScale: 0, taps: 1, msaa: 0 },
 ];
 
 // ── The lens: grade, radial chromatic aberration, speed streaks, vignette, grain, flash ──
@@ -53,6 +53,31 @@ const FilmShader = {
       col *= 1.0 - smoothstep(0.45, 1.05, r) * (0.55 + 0.25 * uScrew);                                        // vignette
       col = mix(col, vec3(1.0, 0.95, 0.86), uFlash * uFlash);                               // the scene-cut flash
       col += (hash(vUv * 1733.0 + fract(uTime * 7.31) * 91.0) - 0.5) * uGrain * (1.0 - l);  // grain
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+};
+
+// ── The portal: the groove opens around the vanishing point, and the tunnel is already behind it ──
+// Mixed in before bloom, so its gold rim glows like the rest of the light in the scene.
+const PortalShader = {
+  uniforms: { tDiffuse: { value: null }, tInside: { value: null }, uK: { value: 0 }, uAspect: { value: 1 }, uFade: { value: 0 } },
+  vertexShader: FilmShader.vertexShader,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse, tInside; uniform float uK, uAspect, uFade; varying vec2 vUv;
+    void main(){
+      vec3 a = texture2D(tDiffuse, vUv).rgb, b = texture2D(tInside, vUv).rgb;
+      if (uFade > 0.5) { gl_FragColor = vec4(mix(a, b, uK), 1.0); return; }   // reduced motion: a plain dissolve
+      float d = length((vUv - 0.5) * vec2(uAspect, 1.0));
+      float R = uK * (0.5 * length(vec2(uAspect, 1.0)) + 0.16);
+      float px = max(fwidth(d), 0.0008), out1 = max(d - R, 0.0);
+      float inside = smoothstep(R + px, R - px, d);
+      float life = smoothstep(0.0, 0.04, uK);
+      float w = 0.0035 + R * 0.012;
+      float rim = exp(-pow((d - R) / w, 2.0));
+      // record grooves ripple outward from the opening and settle back into the wax
+      float ripple = pow(0.5 + 0.5 * cos(out1 / (0.008 + R * 0.05) * 6.2831), 6.0) * exp(-out1 / (0.02 + R * 0.22)) * (1.0 - inside);
+      vec3 col = mix(a * mix(1.0, 0.45, exp(-out1 / (0.03 + R * 0.3)) * life), b, inside);
+      col += vec3(1.0, 0.66, 0.24) * life * (rim * 1.9 + ripple * 0.42);
       gl_FragColor = vec4(col, 1.0);
     }`,
 };
@@ -98,13 +123,17 @@ export function createEngine(canvas, { signal, onContextLost, onContextRestored 
   }
   buildEnvs();
 
-  // MSAA lives on the composer's target (the default framebuffer's antialias is unused once we post-process).
-  const msaa = Math.min(devicePixelRatio || 1, 2) >= 2 ? 0 : 4;
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: msaa }));
+  // MSAA lives on the composer's target (the default framebuffer's antialias is unused once we post-process);
+  // applyTier() sets how many samples, from the pixel density the canvas really renders at.
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
+  const inside = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   const renderPass = new RenderPass(new THREE.Scene(), camera);
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, 0.78);
   const film = new ShaderPass(FilmShader);
+  const portal = new ShaderPass(PortalShader);
+  portal.enabled = false;
   composer.addPass(renderPass);
+  composer.addPass(portal);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   composer.addPass(film);
@@ -123,6 +152,23 @@ export function createEngine(canvas, { signal, onContextLost, onContextRestored 
       renderPass.scene = scene;
       composer.render(dt);
       watch(dt, active);
+    },
+    /** Draw the world behind the portal and open it by k (0 to 1). k = 0 closes it. */
+    openPortal(scene, k, fade = false) {
+      portal.enabled = k > 0;
+      if (!portal.enabled) return;
+      renderer.setRenderTarget(inside);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      portal.uniforms.tInside.value = inside.texture;
+      portal.uniforms.uK.value = k;
+      portal.uniforms.uFade.value = fade ? 1 : 0;
+    },
+    /** One real draw into the composer's own target, off screen: uploads geometry and links programs. */
+    warm(scene) {
+      renderer.setRenderTarget(inside);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
     },
     // Compile against the composer's target (tone mapping / colour space are part of the program key)
     async compile(scenes) {
@@ -150,6 +196,8 @@ export function createEngine(canvas, { signal, onContextLost, onContextRestored 
       textures.add(envs.brand);
       textures.forEach((t) => t.dispose());
       composer.dispose?.();
+      inside.dispose();
+      portal.dispose?.();
       bloom.dispose?.();
       film.dispose?.();
       renderer.dispose();
@@ -164,6 +212,11 @@ export function createEngine(canvas, { signal, onContextLost, onContextRestored 
     composer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     composer.setSize(w, h);
+    // edges: 4 samples below retina density (every phone at the medium tier), none where the pixels are already that fine
+    const samples = dpr >= 2 ? 0 : tier.msaa;
+    for (const t of [composer.renderTarget1, composer.renderTarget2, inside]) if (t.samples !== samples) { t.samples = samples; t.dispose(); }
+    inside.setSize(Math.round(w * dpr), Math.round(h * dpr));
+    portal.uniforms.uAspect.value = w / h;
     bloom.enabled = tier.bloom;
     // UnrealBloomPass halves whatever it is given — size it from CSS pixels so retina doesn't pay 4×
     if (tier.bloom) bloom.setSize(w * tier.bloomScale * 2, h * tier.bloomScale * 2);

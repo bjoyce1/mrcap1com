@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { esc, fmt } from './stations.js';
+import { esc, fmt, small } from './stations.js';
 import { STREAM } from '../config.js';
 import { HERO_TRACK } from '../data/catalog.js';
 
@@ -7,7 +7,7 @@ export function createPlayer(root, audio, { toast, defaultQueue = () => [HERO_TR
   root.innerHTML = `
     <div class="dock" data-state="idle">
       <button class="dock__art" data-p="toggle-panel" aria-label="Show queue and details" aria-expanded="false" aria-controls="intro-dock-panel">
-        <img data-p="cover" src="${HERO_TRACK.cover}" alt="" width="48" height="48" />
+        <img data-p="cover" src="${small(HERO_TRACK.cover)}" alt="" width="48" height="48" />
         <span class="dock__viz" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       </button>
       <div class="dock__meta">
@@ -29,7 +29,7 @@ export function createPlayer(root, audio, { toast, defaultQueue = () => [HERO_TR
         <div class="dock__vol">${icon('volume', 16)}<input type="range" min="0" max="1" step="0.01" value="${audio.volume}" data-p="volume" aria-label="Volume" /></div>
       </header>
       <p class="dock__time"><span data-p="cur">0:00</span> / <span data-p="dur">0:00</span> <em data-p="preview" hidden>${STREAM.previewSeconds}s preview</em></p>
-      <a class="btn btn--candy btn--sm dock__own" data-p="own" target="_blank" rel="noopener" hidden>Own it · $0.99 <span class="arrow" aria-hidden="true">↗</span></a>
+      <a class="btn btn--gold btn--sm dock__own" data-p="own" target="_blank" rel="noopener" hidden>Own it · $0.99 <span class="arrow" aria-hidden="true">↗</span></a>
       <p class="eyebrow eyebrow--small">Up next</p>
       <ol class="dock__queue" data-p="queue"></ol>
     </div>`;
@@ -73,7 +73,7 @@ export function createPlayer(root, audio, { toast, defaultQueue = () => [HERO_TR
   function renderTrack() {
     const t = audio.state.track;
     if (!t) return;
-    $('cover').src = t.cover;
+    $('cover').src = small(t.cover);
     $('title').textContent = t.title;
     $('artist').textContent = t.ft ? `${t.artist} ft. ${t.ft}` : t.artist;
     $('preview').hidden = !audio.state.preview;
@@ -85,7 +85,7 @@ export function createPlayer(root, audio, { toast, defaultQueue = () => [HERO_TR
     const q = audio.state.queue;
     const start = audio.state.index;
     $('queue').innerHTML = q.slice(start + 1, start + 8).map((x, i) => `
-      <li><button data-q="${start + 1 + i}"><img src="${x.cover}" alt="" width="32" height="32" loading="lazy"/><span><b>${esc(x.title)}</b><small>${esc(x.artist)}</small></span></button></li>`).join('') || '<li class="muted">End of the queue. Open the Crate for more.</li>';
+      <li><button data-q="${start + 1 + i}"><img src="${small(x.cover)}" alt="" width="32" height="32" loading="lazy"/><span><b>${esc(x.title)}</b><small>${esc(x.artist)}</small></span></button></li>`).join('') || '<li class="muted">End of the queue. Open the Crate for more.</li>';
   }
 
   function renderTime() {

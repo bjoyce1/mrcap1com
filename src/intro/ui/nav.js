@@ -1,4 +1,4 @@
-import { CHAPTERS, WORDS, range } from '../core/timeline.js';
+import { CHAPTERS, WORDS, STATIONS, range } from '../core/timeline.js';
 
 export function createNav(root, { goto, fill }) {
   root.innerHTML = CHAPTERS.map((c, i) => `
@@ -18,7 +18,7 @@ export function createNav(root, { goto, fill }) {
   return {
     update(u, total) {
       // out of the way for the tunnel and for the ENTER SITE finale
-      root.classList.toggle('is-visible', u > 7.2 && u < 38.1);
+      root.classList.toggle('is-visible', u > STATIONS.stepInside[1] - 0.1 && u < STATIONS.outro[0]);
       let active = -1;
       CHAPTERS.forEach((c, i) => {
         const p = range(u, c.start, c.end);
