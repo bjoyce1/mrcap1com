@@ -4,6 +4,7 @@ import { Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, X, ChevronUp, Che
 import { reportQualifiedStream } from "@/lib/streamTracking";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
+import { coverThumb } from "@/components/music/catalog";
 import { usePlayerStore } from "@/stores/playerStore";
 import { useAudioAnalyzerStore } from "@/stores/audioAnalyzerStore";
 import { usePurchasesStore } from "@/stores/purchasesStore";
@@ -162,9 +163,9 @@ const StickyPlayer = () => {
         : currentTrack.artist,
       artwork: currentTrack.cover_art_url
         ? [
-            { src: currentTrack.cover_art_url, sizes: '96x96' },
-            { src: currentTrack.cover_art_url, sizes: '256x256' },
-            { src: currentTrack.cover_art_url, sizes: '512x512' },
+            { src: coverThumb(currentTrack.cover_art_url), sizes: '96x96' },
+            { src: coverThumb(currentTrack.cover_art_url), sizes: '256x256' },
+            { src: coverThumb(currentTrack.cover_art_url), sizes: '512x512' },
           ]
         : [],
     });
@@ -344,7 +345,7 @@ const StickyPlayer = () => {
           /* Minimized View */
           <div className="flex items-center h-16 px-4 gap-3">
             <img
-              src={currentTrack.cover_art_url || "/placeholder.svg"}
+              src={coverThumb(currentTrack.cover_art_url)}
               alt={currentTrack.title}
               className="w-10 h-10 rounded object-cover"
             />
@@ -370,7 +371,7 @@ const StickyPlayer = () => {
               {/* Track Info */}
               <div className="flex items-center gap-3 min-w-0 flex-1 md:flex-none md:w-64">
                 <img
-                  src={currentTrack.cover_art_url || "/placeholder.svg"}
+                  src={coverThumb(currentTrack.cover_art_url)}
                   alt={currentTrack.title}
                   className="w-12 h-12 md:w-14 md:h-14 rounded-lg object-cover shadow-lg"
                 />

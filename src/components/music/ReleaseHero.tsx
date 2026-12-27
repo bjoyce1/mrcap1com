@@ -1,5 +1,6 @@
 import { Play, Pause, Calendar, Disc3 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { coverImg } from "./catalog";
 
 interface Props {
   title: string;
@@ -39,7 +40,7 @@ export default function ReleaseHero({
       {/* Cover Art */}
       <div className="relative group w-64 md:w-80 flex-shrink-0">
         <img
-          src={coverArtUrl || "/placeholder.svg"}
+          {...coverImg(coverArtUrl, "(min-width: 768px) 320px, 256px")}
           alt={title}
           className="w-full aspect-square rounded-xl object-cover shadow-2xl border border-border/30"
         />

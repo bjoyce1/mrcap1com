@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useAlbums, useAllTracks } from "@/hooks/useStreamingData";
 import type { Track, Album } from "@/stores/playerStore";
+import { coverThumb } from "./catalog";
 
 interface Props {
   currentTrackId?: string;
@@ -27,14 +28,14 @@ export default function RelatedReleases({ currentTrackId, currentAlbumId, classN
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         {otherAlbums.map((a) => (
           <Link key={a.id} to={`/album/${a.slug}`} className="group">
-            <img src={a.cover_art_url || "/placeholder.svg"} alt={a.title} className="w-full aspect-square rounded-lg object-cover border border-border/20 group-hover:border-primary/40 transition-colors" />
+            <img src={coverThumb(a.cover_art_url)} alt={a.title} className="w-full aspect-square rounded-lg object-cover border border-border/20 group-hover:border-primary/40 transition-colors" />
             <p className="text-sm text-foreground mt-2 truncate">{a.title}</p>
             <p className="text-xs text-muted-foreground font-mono">{a.release_year}</p>
           </Link>
         ))}
         {otherTracks.map((t) => (
           <Link key={t.id} to={`/track/${t.slug}`} className="group">
-            <img src={t.cover_art_url || "/placeholder.svg"} alt={t.title} className="w-full aspect-square rounded-lg object-cover border border-border/20 group-hover:border-primary/40 transition-colors" />
+            <img src={coverThumb(t.cover_art_url)} alt={t.title} className="w-full aspect-square rounded-lg object-cover border border-border/20 group-hover:border-primary/40 transition-colors" />
             <p className="text-sm text-foreground mt-2 truncate">{t.title}</p>
             <p className="text-xs text-muted-foreground font-mono">{t.release_year} · Single</p>
           </Link>

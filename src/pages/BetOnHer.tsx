@@ -6,9 +6,10 @@ import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import { EarlyAccessCard } from "@/components/music/EarlyAccess";
 import ShareButtons from "@/components/music/ShareButtons";
+import { coverImg, coverThumb } from "@/components/music/catalog";
 import { routeSeo } from "@/seo/routes";
 
-const COVER_ART_URL = "https://qisamkiggoibjkkdtkxq.supabase.co/storage/v1/object/public/audio/bet-on-her/Bet%20On%20Her%20(cover%20art).png";
+const COVER_ART_URL = "/images/covers/bet-on-her.jpg";
 const AUDIO_URL = `https://qisamkiggoibjkkdtkxq.supabase.co/storage/v1/object/public/audio/bet-on-her/Bet%20On%20Her%20(Master).wav`;
 const NFT_URL = "https://opensea.io/item/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/111525374491507330879718694062290749651333153209192724132274812144842719625316";
 
@@ -106,16 +107,11 @@ export default function BetOnHer() {
       />
 
       {/* ═══════════════ HERO ═══════════════ */}
-      <section ref={heroRef} className="relative h-screen min-h-[700px] flex items-center justify-center overflow-hidden">
+      <section ref={heroRef} className="relative h-screen min-h-[760px] flex items-center justify-center overflow-hidden">
+        {/* The cover has its own title lettering, so it sits beside the headline and only its colors go behind */}
         <motion.div style={{ y: heroY }} className="absolute inset-0">
-          <img
-            src={COVER_ART_URL}
-            alt="Bet On Her cover art"
-            className="w-full h-full object-cover"
-            loading="eager"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/30" />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/40 via-transparent to-black/40" />
+          <img src={coverThumb(COVER_ART_URL)} alt="" className="w-full h-full object-cover scale-125 blur-3xl" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-black/50" />
         </motion.div>
 
         {/* Animated glow orbs */}
@@ -126,8 +122,19 @@ export default function BetOnHer() {
 
         <motion.div
           style={{ opacity: heroOpacity }}
-          className="relative z-10 text-center px-4 max-w-4xl mx-auto"
+          className="relative z-10 w-full max-w-6xl mx-auto px-5 pt-16 grid items-center gap-7 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-12"
         >
+          <motion.img
+            variants={fadeUp}
+            initial="hidden"
+            animate="visible"
+            {...coverImg(COVER_ART_URL, "(min-width: 768px) 520px, 300px")}
+            alt="Bet On Her cover art"
+            width={960}
+            height={960}
+            className="w-full max-w-[min(74vw,38vh)] md:max-w-[min(520px,66vh)] aspect-square mx-auto md:mr-0 rounded-lg object-cover shadow-2xl shadow-black/60"
+          />
+          <div className="text-center md:text-left">
           <motion.p
             variants={fadeUp}
             initial="hidden"
@@ -143,7 +150,7 @@ export default function BetOnHer() {
             initial="hidden"
             animate="visible"
             custom={1}
-            className="font-[Playfair_Display] text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-bold mb-4 leading-[0.9]"
+            className="font-[Playfair_Display] text-5xl sm:text-6xl lg:text-7xl xl:text-8xl font-bold mb-4 leading-[0.95]"
             style={{
               background: "linear-gradient(135deg, #FFD700, #FFA500, #FFD700)",
               WebkitBackgroundClip: "text",
@@ -159,7 +166,7 @@ export default function BetOnHer() {
             initial="hidden"
             animate="visible"
             custom={2}
-            className="text-lg md:text-xl text-white/70 mb-10 tracking-wide"
+            className="text-lg md:text-xl text-white/70 mb-7 md:mb-10 tracking-wide"
           >
             Mr. CAP ft. Billy Cook
           </motion.p>
@@ -169,7 +176,7 @@ export default function BetOnHer() {
             initial="hidden"
             animate="visible"
             custom={3}
-            className="flex flex-wrap items-center justify-center gap-4"
+            className="flex flex-wrap items-center justify-center md:justify-start gap-3 md:gap-4"
           >
             <button
               onClick={scrollToPlayer}
@@ -192,6 +199,7 @@ export default function BetOnHer() {
               <Mail className="w-4 h-4" /> Join the Legacy
             </button>
           </motion.div>
+          </div>
         </motion.div>
 
         {/* Scroll indicator */}
@@ -218,7 +226,7 @@ export default function BetOnHer() {
           >
             <div className="flex flex-col sm:flex-row items-center gap-6 mb-8">
               <img
-                src={COVER_ART_URL}
+                src={coverThumb(COVER_ART_URL)}
                 alt="Bet On Her"
                 className="w-28 h-28 rounded-xl object-cover shadow-xl shadow-amber-500/10 border border-white/10"
                 loading="lazy"
@@ -375,7 +383,7 @@ export default function BetOnHer() {
             <div className="grid md:grid-cols-2 gap-0">
               <div className="relative aspect-square">
                 <img
-                  src={COVER_ART_URL}
+                  {...coverImg(COVER_ART_URL, "(min-width: 768px) 480px, 100vw")}
                   alt="Bet On Her NFT"
                   className="w-full h-full object-cover"
                   loading="lazy"

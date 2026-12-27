@@ -293,7 +293,7 @@ export async function createUniverse({ envMap, tex, assets, renderer }) {
     singles.add(m);
     return m;
   });
-  const hero = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 6.4), photoMaterial(tex('/intro/img/covers/bet-on-her.webp'), { sleeve: true }));
+  const hero = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 6.4), photoMaterial(tex('/intro/img/covers/bet-on-her-cover.webp'), { sleeve: true }));
   castShadow(hero, 6.4, 6.4);
   // left of the path: the SOUND cards trail on the right
   hero.position.set(-6.2, 0.4, -371);

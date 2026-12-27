@@ -46,7 +46,7 @@ export const TRACKS = [
   T({ id: '667d67e3-d9bd-450e-9662-769fac631ec3', title: 'My World', slug: 'my-world', ft: 'Billy Cook', d: 236, audio: 'my-world/My%20World%20(mastered).wav', cover: '/intro/img/covers/my-world.webp', year: 2026, plays: 2 }),
   T({
     id: 'd80f6fb9-0b4f-4582-b085-b5014e9e44c3', title: 'Bet On Her', slug: 'bet-on-her', ft: 'Billy Cook', d: 259,
-    audio: 'bet-on-her/Bet%20On%20Her%20(Master).wav', cover: '/intro/img/covers/bet-on-her.webp', year: 2026, plays: 6,
+    audio: 'bet-on-her/Bet%20On%20Her%20(Master).wav', cover: '/intro/img/covers/bet-on-her-cover.webp', year: 2026, plays: 6,
     story: 'A high-stakes anthem about recognizing real value in a world full of illusions. Inspired by the energy of Las Vegas, Mr. CAP flips gambling into a metaphor for relationships, loyalty, and choosing right.',
     credits: 'Featuring Billy Cook · Production by C.U.S.H · Ciddy Boi Music',
   }),

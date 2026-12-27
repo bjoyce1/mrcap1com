@@ -3,6 +3,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { Float } from "@react-three/drei";
 import * as THREE from "three";
 import { usePlayerStore } from "@/stores/playerStore";
+import { coverThumb } from "./catalog";
 import defaultLabel from "@/assets/album-ties.webp";
 
 /** Procedural groove texture — concentric rings drawn once on a canvas */
@@ -152,7 +153,7 @@ const Vinyl3D = ({ active = true }: { active?: boolean }) => {
   // the hero passes active=false when it's off screen or motion is switched off: no render loop, no spin
   const reduced = !active;
 
-  const labelUrl = currentTrack?.cover_art_url || defaultLabel;
+  const labelUrl = currentTrack?.cover_art_url ? coverThumb(currentTrack.cover_art_url) : defaultLabel;
 
   return (
     <div className="absolute bottom-0 right-0 top-20 w-1/2 pointer-events-none hidden lg:block" aria-hidden="true">

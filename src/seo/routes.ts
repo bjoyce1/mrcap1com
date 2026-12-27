@@ -486,7 +486,7 @@ export const ROUTES: SeoEntry[] = [
     title: "Bet On Her | Mr. CAP ft. Billy Cook",
     description: "Bet On Her by Mr. CAP featuring Billy Cook: a high-stakes Houston hip-hop anthem with Las Vegas energy, plus an exclusive NFT drop with artist Ali Sabet.",
     h1: "Bet On Her",
-    ogImage: "https://qisamkiggoibjkkdtkxq.supabase.co/storage/v1/object/public/audio/bet-on-her/Bet%20On%20Her%20(cover%20art).png",
+    ogImage: abs("/images/covers/bet-on-her.jpg"),
     summary: [
       "Bet On Her is a high-stakes anthem about recognizing real value in a world full of illusions. Inspired by the energy of Las Vegas, Mr. CAP flips the concept of gambling into a metaphor for relationships, loyalty, and choosing right, with silky vocals from Houston legend Billy Cook.",
       "With polished production by Ciddy Boi Music, the track stands as both a musical statement and a mindset: invest in what truly matters.",
@@ -502,7 +502,7 @@ export const ROUTES: SeoEntry[] = [
         datePublished: "2026-03-17",
         genre: ["Hip-Hop", "Rap"],
         description: "Bet On Her is a high-stakes hip-hop anthem by Mr. CAP featuring Billy Cook, blending luxury Vegas vibes with themes of loyalty and value.",
-        image: "https://qisamkiggoibjkkdtkxq.supabase.co/storage/v1/object/public/audio/bet-on-her/Bet%20On%20Her%20(cover%20art).png",
+        image: abs("/images/covers/bet-on-her.jpg"),
         url: abs("/bet-on-her"),
         publisher: { "@type": "Organization", name: "Ciddy Boi Music" },
         offers: { "@type": "Offer", url: abs("/bet-on-her"), availability: "https://schema.org/InStock" },

@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { trackEvent } from "@/components/GoogleAnalytics";
 import SEO from "@/components/SEO";
+import { coverThumb } from "@/components/music/catalog";
 import { routeSeo } from "@/seo/routes";
 
 interface PurchaseRow {
@@ -191,7 +192,7 @@ const Library = () => {
               >
                 <div className="flex items-center gap-4">
                   <img
-                    src={it.cover_art_url || "/placeholder.svg"}
+                    src={coverThumb(it.cover_art_url)}
                     alt={it.title}
                     className="w-16 h-16 md:w-20 md:h-20 rounded-lg object-cover"
                   />

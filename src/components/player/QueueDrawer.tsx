@@ -1,5 +1,6 @@
 import { Play, Pause, X, ListMusic } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { coverThumb } from "@/components/music/catalog";
 import { usePlayerStore } from "@/stores/playerStore";
 
 function formatDuration(seconds: number): string {
@@ -32,7 +33,7 @@ const QueueDrawer = () => {
         <p className="text-[10px] uppercase tracking-widest text-primary mb-1">Now Playing</p>
         <div className="flex items-center gap-3">
           <img
-            src={currentTrack.cover_art_url || "/placeholder.svg"}
+            src={coverThumb(currentTrack.cover_art_url)}
             alt={currentTrack.title}
             className="w-10 h-10 rounded object-cover"
           />
@@ -74,7 +75,7 @@ const QueueDrawer = () => {
                   )}
                 </span>
                 <img
-                  src={track.cover_art_url || "/placeholder.svg"}
+                  src={coverThumb(track.cover_art_url)}
                   alt={track.title}
                   className="w-8 h-8 rounded object-cover"
                 />

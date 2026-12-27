@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { Play, Pause, Lock, Heart, Share2, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { coverThumb } from "@/components/music/catalog";
 import { usePlayerStore, Track } from "@/stores/playerStore";
 import NFTGate from "./NFTGate";
 import { shareMusic } from "@/lib/shareTrack";
@@ -106,7 +107,7 @@ const TrackRowInner = ({ track, index, queue, showAlbumArt = true, showDuration 
         {/* Album Art */}
         {showAlbumArt && (
           <img
-            src={track.cover_art_url || "/placeholder.svg"}
+            src={coverThumb(track.cover_art_url)}
             alt={track.title}
             className={cn(
               "w-10 h-10 rounded object-cover transition-transform duration-500",

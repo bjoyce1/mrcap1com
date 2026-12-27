@@ -132,8 +132,15 @@ export const COVER_MANIFEST: Record<string, { base: string; widths: number[] }> 
       960
     ]
   },
+  "/images/covers/bet-on-her.jpg": {
+    "base": "/images/covers/opt/bet-on-her",
+    "widths": [
+      480,
+      960
+    ]
+  },
   "https://qisamkiggoibjkkdtkxq.supabase.co/storage/v1/object/public/audio/bet-on-her/Bet%20On%20Her%20(cover%20art).png": {
-    "base": "/images/covers/opt/bet-on-her-cover-art",
+    "base": "/images/covers/opt/bet-on-her",
     "widths": [
       480,
       960
