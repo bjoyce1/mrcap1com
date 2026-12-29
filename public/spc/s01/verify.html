@@ -18,7 +18,14 @@ async function run(){
  const res=await fetch('/spc/s01/'+file,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
  const mime={json:'application/json',webp:'image/webp',html:'text/html'}[file.split('.')[1]];
  if(!res.ok||res.headers.get('content-type')?.split(';')[0]!==mime)throw Error('response');
- const bytes=await res.arrayBuffer();
+ let bytes=await res.arrayBuffer();
+ if(file.endsWith('.html')){
+  // The hosting layer inserts its tracking script and two share-image tags.
+  // Accept that precise sequence only, at the end of the head. The card CSP blocks external scripts.
+  const hosted=/<script defer src="\/__l5e\/events\.[a-f0-9]{8,64}\.js" data-artifact-kind="dwl_content_hash" data-artifact-id="[a-f0-9]{64}" data-commit-sha="[a-f0-9]{40}" data-context-token="v1\.[a-zA-Z0-9_.-]{32,2048}" data-autocapture="1" data-consent="1"><\/script><meta property="og:image" content="(https:\/\/storage\.googleapis\.com\/gpt-engineer-file-uploads\/[a-zA-Z0-9_-]+\/social-images\/[a-zA-Z0-9_.-]+)"><meta name="twitter:image" content="\1">(?=<\/head><body>)/;
+  const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
+  bytes=new TextEncoder().encode(text.replace(hosted,''));
+ }
  const actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
  if(expected!==actual)throw Error('content');
  }catch{fail.push(file)}
