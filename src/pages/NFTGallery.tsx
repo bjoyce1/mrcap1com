@@ -13,6 +13,7 @@ import WalletConnectPanel from "@/components/nft/WalletConnectPanel";
 import UnlockGrid from "@/components/nft/UnlockGridNew";
 import { nftPageData as data } from "@/content/nft";
 import { routeSeo } from "@/seo/routes";
+import SeriesPreviewEntry from "@/features/spc-cards/PreviewEntry";
 import Safe3D from "@/components/Safe3D";
 import nftFallback from "@/assets/nft-limitless.webp";
 
@@ -56,6 +57,8 @@ const NFTGallery = () => {
         </div>
 
         <SectionIntro body={data.intro} />
+
+        <SeriesPreviewEntry />
 
         <VerifiedContractBlock data={data.contract} />
 

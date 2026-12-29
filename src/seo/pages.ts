@@ -89,6 +89,13 @@ export function collectPages(catalog: Catalog = {}): PageSpec[] {
     path, title: "Private review | Mr. CAP", description: "Administrator access is required for this private Mr. CAP review. This restricted page offers no public release, audio, purchases or newsletter registration.",
     h1: "Private review", summary: ["Administrator access required.", "This page is not available for public browsing."], noIndex: true,
   } });
+  // Demo-only card storefront preview: a noindex shell, never a sitemap entry.
+  pages.push({ path: "/nft/spc-legends", entry: {
+    path: "/nft/spc-legends", title: "SPC Legends Series 01 Cards Preview | Mr. CAP",
+    description: "Private preview of the SPC Legends Series 01 digital trading card storefront. Demo data only: no wallet, payment, mint, delivery or real inventory here.",
+    h1: "SPC Legends Series 01 preview", summary: ["This is a demo preview of a trading card storefront.", "Nothing is for sale here and no purchase can be made."],
+    links: [{href: "/nft", label: "NFT Gallery"}], noIndex: true,
+  } });
   for (const [alias, target] of Object.entries(ALIASES)) pages.push({ path: alias, entry: routeSeo(target), extraJsonLd: extraFor(target) });
 
   // the city pages were one template with the name swapped; each old URL now serves the live page

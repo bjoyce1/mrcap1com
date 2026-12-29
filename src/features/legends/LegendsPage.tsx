@@ -251,6 +251,8 @@ const LegendsPage = () => Review && new URLSearchParams(window.location.search).
     <main className="legends-page">
       <LegendsGame />
       <LegendsInformation />
+      {/* outside the game: a quiet pointer to the Series 01 card preview */}
+      <p style={{margin:0,padding:"18px 16px 26px",textAlign:"center",fontSize:12,letterSpacing:".08em"}}><Link to="/nft/spc-legends" style={{color:"#bdb7c6",textDecoration:"underline"}}>Series 01 trading cards · preview demo</Link></p>
     </main>
     <Footer />
   </>
