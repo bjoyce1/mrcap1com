@@ -96,6 +96,13 @@ export function collectPages(catalog: Catalog = {}): PageSpec[] {
     h1: "SPC Legends Series 01 preview", summary: ["This is a demo preview of a trading card storefront.", "Nothing is for sale here and no purchase can be made."],
     links: [{href: "/nft", label: "NFT Gallery"}], noIndex: true,
   } });
+  // Base Sepolia test page: preview and local hosts only. On the live site this is a noindex shell that leads back to the demo.
+  pages.push({ path: "/nft/spc-legends/testnet", entry: {
+    path: "/nft/spc-legends/testnet", title: "SPC Legends Series 01 Test Page | Mr. CAP",
+    description: "Private test page for the SPC Legends Series 01 trading card preview. It is not available on the public site and nothing is for sale or minted here.",
+    h1: "SPC Legends Series 01 test page", summary: ["This private test page is not available on the public site.", "Nothing is for sale here and no purchase can be made."],
+    links: [{href: "/nft/spc-legends", label: "Series 01 preview"}], noIndex: true,
+  } });
   for (const [alias, target] of Object.entries(ALIASES)) pages.push({ path: alias, entry: routeSeo(target), extraJsonLd: extraFor(target) });
 
   // the city pages were one template with the name swapped; each old URL now serves the live page

@@ -23,6 +23,7 @@ import ScrollToTop from "@/components/ScrollToTop";
 import StickyPlayer from "@/components/player/StickyPlayer";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import MotionToggle from "@/components/MotionToggle";
+import { TESTNET_PATH, isTestnetHost } from "@/features/spc-cards-testnet/host";
 import IntroGate from "@/components/intro/IntroGate";
 import { useIntroStore } from "@/stores/introStore";
 import GreatDayAdminGate from "@/features/greatday/AdminGate";
@@ -77,6 +78,8 @@ const ApiDocs = lazy(() => import("./pages/ApiDocs"));
 const GreatDayPreview = lazy(() => import("./features/greatday/GreatDayPreview"));
 const GreatDayStudio = lazy(() => import("./features/greatday/GreatDayStudio"));
 const SpcLegendsCards = lazy(() => import("./pages/SpcLegendsCards"));
+// Wallet code loads only on this route, and the route exists only on preview and local hosts.
+const SpcLegendsTestnet = lazy(() => import("./pages/SpcLegendsTestnet"));
 const LegendsPage = lazy(() => import("./features/legends/LegendsPage"));
 const LegendsRewardsPage = lazy(() => import("./features/legends/LegendsRewardsPage"));
 const LegendsVaultPage = lazy(() => import("./features/legends/LegendsVaultPage"));
@@ -148,6 +151,7 @@ function AppRoutes() {
             <Route path="/city/:citySlug" element={<Navigate to="/live" replace />} />
             <Route path="/nft" element={<PageTransition><NFTGallery /></PageTransition>} />
             <Route path="/nft/spc-legends" element={<PageTransition><SpcLegendsCards /></PageTransition>} />
+            {isTestnetHost(window.location.hostname) && <Route path={TESTNET_PATH} element={<PageTransition><SpcLegendsTestnet /></PageTransition>} />}
             <Route path="/art" element={<Navigate to="/self-love" replace />} />
             <Route path="/south-park-coalition-houston" element={<Navigate to="/south-park-coalition" replace />} />
             <Route path="/south-park-coalition" element={<PageTransition><SouthParkCoalition /></PageTransition>} />
@@ -238,7 +242,7 @@ function AppRoutes() {
         <>
           <MobileBottomNav />
           {/* SPC Legends has its own motion switch; the floating pill would cover its HUD on phones. */}
-          {location.pathname !== "/legends" && location.pathname !== "/music" && location.pathname !== "/nft/spc-legends" && !storeRoute && <MotionToggle />}
+          {location.pathname !== "/legends" && location.pathname !== "/music" && !location.pathname.startsWith("/nft/spc-legends") && !storeRoute && <MotionToggle />}
         </>
       )}
       

@@ -316,3 +316,9 @@
 - [x] Overhead sign arrows clear of text; upper lamps that would cross a sign or bracket are omitted.
 - [x] At 1024px and narrower one compact two-way road with the 610 sign runs at the end of the hero and the covered full road is off; side signs show whole beside the cabinet or not at all. Checked at 393, 834, 1440 and 2097 with no sideways overflow.
 - [x] Regular Legends game carries the promo look in the draft: Houston night sky around a glass cabinet, bevelled deck, promo reel timing with a deck camera, landing weight, and a Preview only Test reels control. Unpublished.
+
+## SPC Legends Series 01 Base Sepolia test mint (draft only)
+
+- [x] Testnet page at /nft/spc-legends/testnet on preview and local hosts only, linked from the offline demo; supplied contract artifact copied unchanged, source saved in contracts/.
+- [x] Wallet connect, network switch, one-time deploy, address reuse with on-chain validation, exact approval, mint, owned cards; 25 mocked tests plus a mocked browser run on desktop and phone.
+- [ ] Owner to run the first real test in a standalone preview tab with their own wallet and test funds; no real wallet or network was used in checks.

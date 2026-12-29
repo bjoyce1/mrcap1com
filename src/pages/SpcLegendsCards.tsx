@@ -13,6 +13,7 @@ import {
   editionLabel, emptyState, frontUrl, parseState, purchase, remaining, soldOut, tokenNumber,
   type Copy, type DemoState,
 } from "@/features/spc-cards/model";
+import TestnetEntry from "@/features/spc-cards-testnet/TestnetEntry";
 import "@/features/spc-cards/spc-cards.css";
 
 type Mode = "browse" | "checkout" | "mine";
@@ -91,6 +92,8 @@ const SpcLegendsCards = () => {
             My collection · {state.items.length}
           </button>
         </div>
+
+        <TestnetEntry />
 
         <div className="s01-hero">
           <section className="s01-display" aria-label="Card preview" ref={display} style={{ scrollMarginTop: 150 }}>
