@@ -1,7 +1,9 @@
 import { FEATURED_SONG } from "@/content/pressKit";
+import handsOnRemixCover from "@/assets/hands-on-remix-cover.jpg.asset.json";
 
 /** Right-sized copies of the covers that only the Discography knows about, same shape as COVER_MANIFEST. */
 export const ARCHIVE_COVERS: Record<string, { base: string; widths: number[] }> = {
+  [handsOnRemixCover.url]: { base: "/images/covers/opt/hands-on-remix", widths: [480, 960] },
   [FEATURED_SONG.cover]: { base: "/images/covers/opt/cap-international", widths: [480, 960] },
   "/images/covers/betn-on-me.webp": { base: "/images/covers/opt/betn-on-me", widths: [480, 960] },
   "/images/covers/where-the-bag-at.webp": { base: "/images/covers/opt/where-the-bag-at", widths: [480, 640] },

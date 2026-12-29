@@ -473,7 +473,8 @@ const Discography = () => {
                               )}
                             </div>
                             <p className="text-sm text-muted-foreground mt-0.5">{track.artist}</p>
-                            <p className="text-xs text-muted-foreground/60 mt-0.5">{track.label}</p>
+                            {track.label && <p className="text-xs text-muted-foreground/60 mt-0.5">{track.label}</p>}
+                            {track.isrc && <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground/60 mt-0.5">ISRC: {track.isrc}</p>}
                           </div>
                         </div>
                       ))}

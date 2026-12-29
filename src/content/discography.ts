@@ -3,12 +3,13 @@ import albumArtOfIsm from "@/assets/album-art-of-ism.webp";
 import albumGrave from "@/assets/album-grave.webp";
 import albumColdAss from "@/assets/album-cold-ass-pimp.webp";
 import albumOneOnOne from "@/assets/album-one-on-one.webp";
+import handsOnRemixCover from "@/assets/hands-on-remix-cover.jpg.asset.json";
 import { FEATURED_SONG } from "./pressKit";
 
 export type ArchiveSingle = {
   title: string;
   artist: string;
-  label: string;
+  label?: string;
   nft?: boolean;
   /** cover art, for the Discography page and the record shop */
   cover?: string;
@@ -16,6 +17,7 @@ export type ArchiveSingle = {
   slug?: string;
   /** the full song, free to play, when it isn't in the streaming catalog */
   audio?: string;
+  isrc?: string;
 };
 
 export type ArchiveAlbum = {
@@ -109,7 +111,19 @@ export const archiveSingles: { year: string; tracks: ArchiveSingle[] }[] = [
     tracks: [{ title: "Limitless", artist: "Mr. CAP feat. K-Rino", label: "Independent", nft: true, cover: "/images/covers/limitless.webp" }],
   },
   { year: "2019", tracks: [{ title: "Limitless", artist: "Mr. CAP", label: "Independent", cover: "/images/covers/limitless.webp" }] },
-  { year: "2018", tracks: [{ title: "Today Was A Great Day", artist: "Mr. CAP", label: "Independent", cover: "/images/today-great-day-cover.png" }] },
+  {
+    year: "2018",
+    tracks: [
+      {
+        title: "Hands On (Remix)",
+        artist: "Touch & Mr. CAP",
+        slug: "hands-on-remix",
+        cover: handsOnRemixCover.url,
+        isrc: "QT6WA1874965",
+      },
+      { title: "Today Was A Great Day", artist: "Mr. CAP", label: "Independent", cover: "/images/today-great-day-cover.png" },
+    ],
+  },
   {
     year: "2016",
     tracks: [

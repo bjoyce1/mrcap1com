@@ -57,7 +57,7 @@ const DISCOGRAPHY_ALBUMS: [string, string][] = [
 ];
 const DISCOGRAPHY_SINGLES = [
   "Social Media is a Ho Stroll", "Bet'n On Me", "Dippin Thru the Metaverse", "Southern Sounds (Ultra ISM)", "H-Town Represent",
-  "Where the Bag At (Extended)", "Limitless", "Today Was A Great Day", "No More Bloodshed", "Capism", "I Ain't F*n With You Devils",
+  "Where the Bag At (Extended)", "Limitless", "Hands On (Remix)", "Today Was A Great Day", "No More Bloodshed", "Capism", "I Ain't F*n With You Devils",
   "Big Navi L.A. Remix", "Unsolved Mysteries, The Single Pt. 1", "I'm Bout To Blow", "2 Minute Flow",
   "Live My Life (We Hustle All Day, We Hustle All Night)", "Cap International", "Pyrex (Egg Beater In Hand)", "Put The Dope Down",
 ];

@@ -45,7 +45,7 @@ describe("singles from the Discography", () => {
   // the way the live catalog names them
   const live = [
     on("Social Media is a Ho Stroll", "social-media-is-a-ho-stroll", null, false), on("Dippin Thru the Metaverse", "dippin-thru-the-metaverse", null), on("Southern Sounds (Ultra ISM)", "southern-sounds-ultra-ism", null, false),
-    on("H-Town Represent", "h-town-represent", null, false), on("Limitless", "limitless", null), on("Today Was a Great Day", "today-was-a-great-day", null), on("Big Navi (L.A. Remix)", "big-navi-la-remix", null),
+    on("H-Town Represent", "h-town-represent", null, false), on("Limitless", "limitless", null), { ...on("Hands On (Remix)", "hands-on-remix", null), release_year: 2018 }, on("Today Was a Great Day", "today-was-a-great-day", null), on("Big Navi (L.A. Remix)", "big-navi-la-remix", null),
     on("Unsolved Mysteries", "unsolved-mysteries", null), on("Bout to Blow", "bout-to-blow", null), on("Put The Dope Down", "put-the-dope-down", null),
     on("Bet On Me", "bet-on-me", "ties"), on("Capism", "capism", "ism"), on("Live My Life", "live-my-life", "ism"),
   ];
@@ -71,6 +71,11 @@ describe("singles from the Discography", () => {
     expect(s.playable[0].audio_url).toMatch(/cap-international\.mp3$/);
     expect(s.priceCents).toBe(0);
   });
+  it("lists Hands On with its supplied credits and artwork", () => {
+    const s = archiveSingles.find((y) => y.year === "2018")!.tracks.find((t) => t.title === "Hands On (Remix)")!;
+    expect(s).toMatchObject({ artist: "Touch & Mr. CAP", slug: "hands-on-remix", isrc: "QT6WA1874965" });
+    for (const u of [coverThumb(s.cover), coverLarge(s.cover)]) expect(fs.existsSync(`public${u}`), u).toBe(true);
+  });
   it("says so when there is nothing to play", () => {
     for (const t of ["Pyrex (Egg Beater In Hand)", "2 Minute Flow", "No More Bloodshed"]) expect(extra.find((s) => s.title === t)!.playable).toEqual([]);
   });
@@ -79,7 +84,7 @@ describe("singles from the Discography", () => {
   });
   it("files the older ones together", () => {
     const last = singleSections(albums, live).slice(-1)[0];
-    expect([last.label, last.name, last.sleeves.length]).toEqual(["2012-16", "Singles, 2012 to 2016", 7]);
+    expect([last.label, last.name, last.sleeves.length]).toEqual(["2012-18", "Singles, 2012 to 2018", 8]);
   });
   it("has the art for every one of them", () => {
     for (const s of extra) for (const u of [coverThumb(s.cover), coverLarge(s.cover)]) expect(fs.existsSync(`public${u}`), u).toBe(true);
