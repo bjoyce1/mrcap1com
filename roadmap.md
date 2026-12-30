@@ -1,7 +1,7 @@
 # Hands On 15-second social promo
 
-- [ ] Render the owner-approved vertical storyboard using the finished cover, supplied character style sheet and Hands On recording. No website changes or publication.
-- [ ] Check the finished MP4 duration, picture and audio, then deliver for owner review.
+- [x] Render the owner-approved vertical storyboard using the finished cover, supplied character style sheet and Hands On recording. No website changes or publication.
+- [x] Check the finished MP4: 1080x1920, 15 seconds, H.264/AAC, full decode and timeline pictures checked. Delivered for owner playback review; explicit lyric near 6 seconds flagged, real-time audio review remains with owner.
 
 # Project monitoring: interrupted win shows
 
