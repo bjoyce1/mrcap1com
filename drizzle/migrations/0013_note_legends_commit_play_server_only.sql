@@ -1,0 +1,1 @@
+COMMENT ON FUNCTION public.legends_commit_play(uuid, text, jsonb, jsonb, text, boolean, int, int) IS 'Server only. Commits one SPC Legends spin with Bonus Play power-ups. Not called while Bonus Play is switched off.';

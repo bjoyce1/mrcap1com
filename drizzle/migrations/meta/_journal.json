@@ -96,8 +96,15 @@
     {
       "idx": 13,
       "version": "7",
-      "when": 1798606627933,
-      "tag": "0013_release_download_signups",
+      "when": 1798662676833,
+      "tag": "0013_note_legends_commit_play_server_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798662676834,
+      "tag": "0014_release_download_signups",
       "breakpoints": true
     }
   ]
