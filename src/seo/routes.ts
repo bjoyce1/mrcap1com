@@ -500,6 +500,7 @@ export const ROUTES: SeoEntry[] = [
         byArtist: { "@type": "MusicGroup", name: "Mr. CAP" },
         featuredArtist: { "@type": "MusicGroup", name: "Billy Cook" },
         datePublished: "2026-03-17",
+        isrcCode: "QT6WA2645453",
         genre: ["Hip-Hop", "Rap"],
         description: "Bet On Her is a high-stakes hip-hop anthem by Mr. CAP featuring Billy Cook, blending luxury Vegas vibes with themes of loyalty and value.",
         image: abs("/images/covers/bet-on-her.jpg"),
