@@ -489,7 +489,7 @@ export const ROUTES: SeoEntry[] = [
     ogImage: abs("/images/covers/bet-on-her.jpg"),
     summary: [
       "Bet On Her is a high-stakes anthem about recognizing real value in a world full of illusions. Inspired by the energy of Las Vegas, Mr. CAP flips the concept of gambling into a metaphor for relationships, loyalty, and choosing right, with silky vocals from Houston legend Billy Cook.",
-      "With polished production by Ciddy Boi Music, the track stands as both a musical statement and a mindset: invest in what truly matters.",
+      "With polished production by Patrick “P-Rod” Rodriguez, the track stands as both a musical statement and a mindset: invest in what truly matters. Label: Power Camp. Production Company: City Boy Records. Distributor: Cap Distribution.",
       "The release comes with an exclusive NFT collaboration with digital artist Ali Sabet, another step in Mr. CAP's work at the intersection of music and blockchain.",
     ],
     links: [L.music, L.nft],
@@ -505,7 +505,8 @@ export const ROUTES: SeoEntry[] = [
         description: "Bet On Her is a high-stakes hip-hop anthem by Mr. CAP featuring Billy Cook, blending luxury Vegas vibes with themes of loyalty and value.",
         image: abs("/images/covers/bet-on-her.jpg"),
         url: abs("/bet-on-her"),
-        publisher: { "@type": "Organization", name: "Ciddy Boi Music" },
+        producer: { "@type": "Person", name: "Patrick “P-Rod” Rodriguez" },
+        creditText: "Label: Power Camp\nProduction Company: City Boy Records\nDistributor: Cap Distribution\nProducer: Patrick “P-Rod” Rodriguez",
         offers: { "@type": "Offer", url: abs("/bet-on-her"), availability: "https://schema.org/InStock" },
       },
     ],

@@ -235,7 +235,7 @@ export default function BetOnHer() {
                 <h2 className="font-[Playfair_Display] text-2xl md:text-3xl text-white font-semibold">Bet On Her</h2>
                 <p className="text-white/50 text-sm mt-1">Mr. CAP ft. Billy Cook</p>
                 <p className="text-amber-500/70 text-xs mt-2 tracking-wide">
-                  Produced by C.U.S.H (Cap's Underground Smash Hits)
+                  Produced by Patrick “P-Rod” Rodriguez
                 </p>
               </div>
             </div>
@@ -302,7 +302,7 @@ export default function BetOnHer() {
               "Bet On Her" is a high-stakes anthem about recognizing real value in a world full of illusions. Inspired by the energy of Las Vegas, Mr. CAP flips the concept of gambling into a metaphor for relationships, loyalty, and choosing right. With silky vocals from Houston legend Billy Cook, the record blends cinematic production with street-level storytelling, a sonic bet that pays out every time.
             </p>
             <p className="text-white/60 text-lg leading-relaxed">
-              "Bet On Her" explores themes of loyalty, discernment, and recognizing real value in a world driven by illusion. With polished production by Ciddy Boi Music, the track stands as both a musical statement and a mindset, encouraging listeners to invest in what truly matters.
+              "Bet On Her" explores themes of loyalty, discernment, and recognizing real value in a world driven by illusion. With polished production by Patrick “P-Rod” Rodriguez, the track stands as both a musical statement and a mindset, encouraging listeners to invest in what truly matters.
             </p>
           </motion.div>
         </div>
@@ -453,12 +453,14 @@ export default function BetOnHer() {
               {[
                 { role: "Artist", name: "Mr. CAP" },
                 { role: "Featuring", name: "Billy Cook" },
-                { role: "Production", name: "C.U.S.H" },
-                { role: "Label", name: "Ciddy Boi Music" },
+                { role: "Producer", name: "Patrick “P-Rod” Rodriguez" },
+                { role: "Label", name: "Power Camp" },
+                { role: "Production Company", name: "City Boy Records" },
+                { role: "Distributor", name: "Cap Distribution" },
               ].map((c) => (
-                <div key={c.role} className="flex items-baseline gap-3">
-                  <span className="text-[11px] text-amber-500/50 uppercase tracking-widest min-w-[90px]">{c.role}</span>
-                  <span className="text-white/80 text-sm">{c.name}</span>
+                <div key={c.role} className="min-w-0 flex flex-col gap-1">
+                  <span className="text-[11px] text-amber-500/50 uppercase tracking-widest">{c.role}</span>
+                  <span className="text-white/80 text-sm whitespace-normal break-words">{c.name}</span>
                 </div>
               ))}
             </div>

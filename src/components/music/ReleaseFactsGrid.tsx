@@ -14,6 +14,7 @@ interface Props {
   featuredArtists?: string | null;
   credits?: string | null;
   isrc?: string | null;
+  wrapValues?: boolean;
   className?: string;
 }
 
@@ -28,6 +29,7 @@ export default function ReleaseFactsGrid({
   featuredArtists,
   credits,
   isrc,
+  wrapValues = false,
   className = "",
 }: Props) {
   const facts: Fact[] = [
@@ -59,9 +61,9 @@ export default function ReleaseFactsGrid({
       <h3 className="text-foreground font-medium text-sm mb-4 uppercase tracking-wider">Release Facts</h3>
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
         {facts.map((f, i) => (
-          <div key={i} className="bg-card/30 border border-border/10 rounded-lg p-3">
+          <div key={i} className={`bg-card/30 border border-border/10 rounded-lg p-3${wrapValues ? " min-w-0" : ""}`}>
             <p className="text-[10px] uppercase tracking-widest text-muted-foreground mb-1">{f.label}</p>
-            <p className="text-sm text-foreground font-medium truncate font-mono">{f.value}</p>
+            <p className={`text-sm text-foreground font-medium font-mono ${wrapValues ? "whitespace-normal break-words" : "truncate"}`}>{f.value}</p>
           </div>
         ))}
       </div>

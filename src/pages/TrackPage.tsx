@@ -163,6 +163,7 @@ const TrackPage = () => {
             featuredArtists={track.featured_artists}
             credits={track.credits}
             isrc={(track as any).isrc}
+            wrapValues={track.slug === "bet-on-her"}
             className="mt-8"
           />
 
