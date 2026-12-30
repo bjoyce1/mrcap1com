@@ -1,3 +1,8 @@
+# Hands On 15-second social promo
+
+- [ ] Render the owner-approved vertical storyboard using the finished cover, supplied character style sheet and Hands On recording. No website changes or publication.
+- [ ] Check the finished MP4 duration, picture and audio, then deliver for owner review.
+
 # Project monitoring: interrupted win shows
 
 - [x] Verify and fix XP settlement when inspecting a line during a win show. Moving guest blessing spin reached 775 XP after line inspection, without another spin.
