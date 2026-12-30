@@ -90,7 +90,7 @@ function build() {
       <p class="fine">${esc(her.credits)}</p>
       <div class="row">
         <button class="btn btn--gold btn--sm" data-action="play-track" data-slug="bet-on-her">${icon('play')} Play</button>
-        <a class="btn btn--ghost btn--sm" href="${STREAM.buyUrl('bet-on-her')}" target="_blank" rel="noopener">Own it · $0.99 <span class="arrow" aria-hidden="true">↗</span></a>
+        <a class="btn btn--ghost btn--sm" href="/bet-on-her#free-download">Free MP3 by email <span class="arrow" aria-hidden="true">↗</span></a>
       </div>
       <ul class="tracks tracks--compact">${LATEST.slice(1).map((t) => trackRow(t)).join('')}</ul>
     </article>`);

@@ -103,6 +103,7 @@ export default function CatalogList({ albums, tracks, top, onShop }: { albums: A
                       </div>
                       <PlayBtn track={s.tracks[0]} queue={queue} />
                       {s.playable.length > 0 && s.priceCents > 0 && <BuyButton itemType="track" itemId={s.id} title={s.title} priceCents={s.priceCents} albumId={s.track?.album_id} className="rl-buy" />}
+                      {s.freeHref && <Link to={s.freeHref} className="rl-buy inline-flex items-center">Free MP3</Link>}
                     </li>
                   ))}
                 </ul>

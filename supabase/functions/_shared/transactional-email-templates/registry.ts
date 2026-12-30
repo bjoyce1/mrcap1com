@@ -3,6 +3,7 @@ import { template as bookingOwnerAlert } from './booking-owner-alert.tsx'
 import { template as bookingAutoReply } from './booking-auto-reply.tsx'
 import { template as signupOwnerAlert } from './signup-owner-alert.tsx'
 import { template as listWelcome } from './list-welcome.tsx'
+import { template as betOnHerDownload } from './bet-on-her-download.tsx'
 
 export interface TemplateEntry {
   component: React.ComponentType<any>
@@ -22,4 +23,5 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'booking-auto-reply': bookingAutoReply,
   'signup-owner-alert': signupOwnerAlert,
   'list-welcome': listWelcome,
+  'bet-on-her-download': betOnHerDownload,
 }

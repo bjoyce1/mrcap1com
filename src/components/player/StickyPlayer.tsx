@@ -14,6 +14,7 @@ import { trackEvent } from "@/components/GoogleAnalytics";
 import QueueDrawer from "./QueueDrawer";
 import { shareMusic } from "@/lib/shareTrack";
 import BuyButton from "@/components/music/BuyButton";
+import { isFreeDownloadSlug } from "@/features/free-download/release";
 import { EarlyAccessNudge, earlyAccessSettled } from "@/components/music/EarlyAccess";
 
 const PREVIEW_SECONDS = 30;
@@ -328,7 +329,9 @@ const StickyPlayer = () => {
           <div className="px-4 md:px-6 py-2 flex flex-wrap items-center justify-between gap-2 bg-cap-gold/10 border-b border-cap-gold/20">
             <p className="text-xs text-foreground">
               <span className="font-semibold text-cap-gold">30-second preview.</span>{" "}
-              {previewBlocked ? "Buy to keep listening." : "Buy to unlock the full track + download."}
+              {isFreeDownloadSlug(currentTrack.slug)
+                ? "Get the full song as a free MP3 by email."
+                : previewBlocked ? "Buy to keep listening." : "Buy to unlock the full track + download."}
             </p>
             <BuyButton
               itemType="track"
@@ -336,6 +339,7 @@ const StickyPlayer = () => {
               title={currentTrack.title}
               priceCents={(currentTrack as any).price_cents ?? 99}
               albumId={currentTrack.album_id}
+              slug={currentTrack.slug}
               size="sm"
             />
           </div>

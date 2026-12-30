@@ -92,6 +92,13 @@
       "when": 1797897600000,
       "tag": "0012_legends_bonus_play",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798606627933,
+      "tag": "0013_release_download_signups",
+      "breakpoints": true
     }
   ]
 }

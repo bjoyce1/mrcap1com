@@ -68,6 +68,7 @@ const Unsubscribe = lazy(() => import("./pages/Unsubscribe"));
 const Videos = lazy(() => import("./pages/Videos"));
 const PressPost = lazy(() => import("./pages/PressPost"));
 const BetOnHer = lazy(() => import("./pages/BetOnHer"));
+const BetOnHerDownload = lazy(() => import("./pages/BetOnHerDownload"));
 const HoustonHipHopHistory = lazy(() => import("./pages/HoustonHipHopHistory"));
 const ArtOfIsm = lazy(() => import("./pages/ArtOfIsm"));
 const Library = lazy(() => import("./pages/Library"));
@@ -178,6 +179,7 @@ function AppRoutes() {
             <Route path="/tour" element={<Navigate to="/live" replace />} />
             <Route path="/panties-on-my-piano" element={<PageTransition><PantiesOnMyPiano /></PageTransition>} />
             <Route path="/bet-on-her" element={<PageTransition><BetOnHer /></PageTransition>} />
+            <Route path="/bet-on-her/download" element={<PageTransition><BetOnHerDownload /></PageTransition>} />
             <Route path="/art-of-ism" element={<PageTransition><ArtOfIsm /></PageTransition>} />
             <Route path="/vinyl" element={<Navigate to="/albums/the-art-of-ism" replace />} />
             <Route path="/art-of-ism-vinyl" element={<Navigate to="/albums/the-art-of-ism" replace />} />

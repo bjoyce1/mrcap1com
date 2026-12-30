@@ -83,6 +83,7 @@ function HeldControls({ held, onTurn, onPutBack, onPlay, onCounter }: HandProps 
         </ol>
       )}
       <p className="rs-links">
+        {s.freeHref && <Link to={s.freeHref}>Free MP3 by email</Link>}
         {s.priceCents > 0 && s.playable.length > 0 && (
           <button type="button" onClick={onCounter}>
             To the counter

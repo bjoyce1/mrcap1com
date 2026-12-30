@@ -89,6 +89,13 @@ export function collectPages(catalog: Catalog = {}): PageSpec[] {
     path, title: "Private review | Mr. CAP", description: "Administrator access is required for this private Mr. CAP review. This restricted page offers no public release, audio, purchases or newsletter registration.",
     h1: "Private review", summary: ["Administrator access required.", "This page is not available for public browsing."], noIndex: true,
   } });
+  // Where an emailed free MP3 link lands: private to the recipient, a noindex shell, never a sitemap entry.
+  pages.push({ path: "/bet-on-her/download", entry: {
+    path: "/bet-on-her/download", title: "Download Bet On Her | Mr. CAP",
+    description: "Private download page for the free MP3 of Bet On Her by Mr. CAP featuring Billy Cook. Open the link from your email, or ask for one on the Bet On Her page.",
+    h1: "Download Bet On Her", summary: ["This page opens from the private link in your email.", "Ask for the free MP3 on the Bet On Her page."],
+    links: [{href: "/bet-on-her", label: "Bet On Her"}], noIndex: true,
+  } });
   // Demo-only card storefront preview: a noindex shell, never a sitemap entry.
   pages.push({ path: "/nft/spc-legends", entry: {
     path: "/nft/spc-legends", title: "SPC Legends Series 01 Cards Preview | Mr. CAP",

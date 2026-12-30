@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
-import { Download, ShoppingCart } from "lucide-react";
+import { Download, Mail, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import SecureCheckoutPanel from "@/components/checkout/SecureCheckoutPanel";
 import { trackEvent } from "@/components/GoogleAnalytics";
+import { FREE_RELEASE, isFreeDownloadSlug } from "@/features/free-download/release";
 
 interface BuyButtonProps {
   itemType: "track" | "album";
@@ -17,6 +18,8 @@ interface BuyButtonProps {
   title: string;
   priceCents: number;
   albumId?: string | null;
+  /** the track's slug: a release given away by email shows that offer instead of a price */
+  slug?: string | null;
   variant?: "default" | "outline" | "secondary" | "ghost";
   size?: "default" | "sm" | "lg";
   className?: string;
@@ -34,6 +37,7 @@ const BuyButton = ({
   title,
   priceCents,
   albumId,
+  slug,
   variant = "default",
   size = "sm",
   className,
@@ -85,6 +89,18 @@ const BuyButton = ({
       >
         <Download className="w-4 h-4 mr-2" />
         Owned: Library
+      </Button>
+    );
+  }
+
+  // Given away by email, not sold. People who already bought it keep the Library button above.
+  if (itemType === "track" && isFreeDownloadSlug(slug)) {
+    return (
+      <Button asChild variant={variant} size={size} className={className} style={fullWidth ? { width: "100%" } : undefined}>
+        <Link to={FREE_RELEASE.href}>
+          <Mail className="w-4 h-4 mr-2" />
+          Free MP3
+        </Link>
       </Button>
     );
   }

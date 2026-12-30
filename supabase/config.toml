@@ -45,3 +45,5 @@ project_id = "qisamkiggoibjkkdtkxq"
     verify_jwt = false
   [functions.notify-new-row]
     verify_jwt = false
+  [functions.release-download]
+    verify_jwt = false

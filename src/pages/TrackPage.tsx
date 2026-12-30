@@ -22,6 +22,10 @@ import { EarlyAccessCard } from "@/components/music/EarlyAccess";
 import BuyButton from "@/components/music/BuyButton";
 import type { Album } from "@/stores/playerStore";
 import { trackSeo } from "@/seo/builders";
+import FreeDownloadCard from "@/features/free-download/FreeDownloadCard";
+import CollectorNote from "@/features/free-download/CollectorNote";
+import { isFreeDownloadSlug } from "@/features/free-download/release";
+import { usePurchasesStore } from "@/stores/purchasesStore";
 
 function formatDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -53,6 +57,9 @@ const TrackPage = () => {
   }, [track]);
 
   const isActive = currentTrack?.id === track?.id;
+  // Given away by email instead of sold; people who bought it before keep their Library button.
+  const freeByEmail = isFreeDownloadSlug(track?.slug);
+  const owned = usePurchasesStore((s) => !!track && (s.ownedTrackIds.has(track.id) || (!!track.album_id && s.ownedAlbumIds.has(track.album_id))));
 
   const handlePlay = () => {
     if (!track) return;
@@ -126,16 +133,21 @@ const TrackPage = () => {
             <p className="text-sm text-muted-foreground italic mb-6">Audio coming soon, this track is being prepared for streaming.</p>
           )}
 
-          <div className="mb-6">
-            <BuyButton
-              itemType="track"
-              itemId={track.id}
-              title={track.title}
-              priceCents={(track as any).price_cents ?? 99}
-              albumId={track.album_id}
-              size="lg"
-            />
-          </div>
+          {(!freeByEmail || owned) && (
+            <div className="mb-6">
+              <BuyButton
+                itemType="track"
+                itemId={track.id}
+                title={track.title}
+                priceCents={(track as any).price_cents ?? 99}
+                albumId={track.album_id}
+                slug={track.slug}
+                size="lg"
+              />
+            </div>
+          )}
+
+          {freeByEmail && <FreeDownloadCard className="mb-8" />}
 
           {/* 2. Listen Section — DSP + Spotify Embed */}
           <DSPLinks spotifyUrl={track.spotify_url} appleMusicUrl={(track as any).apple_music_url} />
@@ -166,6 +178,8 @@ const TrackPage = () => {
             wrapValues={track.slug === "bet-on-her"}
             className="mt-8"
           />
+
+          {freeByEmail && <CollectorNote className="mt-6" />}
 
           {/* 4. Lyrics Accordion */}
           <LyricsAccordion lyrics={(track as any).lyrics} className="mt-6" />

@@ -1,6 +1,7 @@
 import type { Album, Track } from "@/stores/playerStore";
 import { credit } from "@/components/music/catalog";
 import { archiveSingles, type ArchiveSingle } from "@/content/discography";
+import { FREE_RELEASE, isFreeDownloadSlug } from "@/features/free-download/release";
 
 /** One record in the shop: an album LP or a single, with everything its sleeve needs to say. */
 export interface Sleeve {
@@ -13,6 +14,8 @@ export interface Sleeve {
   cover: string | null;
   href: string;
   priceCents: number;
+  /** set when the record is given away as an MP3 by email instead of sold: where to sign up */
+  freeHref?: string;
   /** album tracks in order; for a single, just itself */
   tracks: Track[];
   /** what the turntable can play */
@@ -55,7 +58,8 @@ export const singleSleeve = (track: Track): Sleeve => ({
   credit: credit(track),
   cover: track.cover_art_url,
   href: `/track/${track.slug}`,
-  priceCents: track.price_cents ?? 0,
+  priceCents: isFreeDownloadSlug(track.slug) ? 0 : track.price_cents ?? 0,
+  ...(isFreeDownloadSlug(track.slug) ? { freeHref: FREE_RELEASE.href } : {}),
   tracks: [track],
   playable: track.audio_url ? [track] : [],
   track,

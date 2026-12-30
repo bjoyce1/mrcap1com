@@ -8,10 +8,13 @@ import { EarlyAccessCard } from "@/components/music/EarlyAccess";
 import ShareButtons from "@/components/music/ShareButtons";
 import { coverImg, coverThumb } from "@/components/music/catalog";
 import { routeSeo } from "@/seo/routes";
+import FreeDownloadCard from "@/features/free-download/FreeDownloadCard";
+import CollectorNote from "@/features/free-download/CollectorNote";
+import { FREE_RELEASE } from "@/features/free-download/release";
 
 const COVER_ART_URL = "/images/covers/bet-on-her.jpg";
 const AUDIO_URL = `https://qisamkiggoibjkkdtkxq.supabase.co/storage/v1/object/public/audio/bet-on-her/Bet%20On%20Her%20(Master).wav`;
-const NFT_URL = "https://opensea.io/item/ethereum/0x495f947276749ce646f68ac8c248420045cb7b5e/111525374491507330879718694062290749651333153209192724132274812144842719625316";
+const NFT_URL = FREE_RELEASE.nftUrl;
 
 const fadeUp = {
   hidden: { opacity: 0, y: 40 },
@@ -80,6 +83,10 @@ export default function BetOnHer() {
 
   const scrollToPlayer = () => {
     playerRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  const scrollToFreeDownload = () => {
+    document.getElementById("free-download")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const handleShare = () => {
@@ -184,6 +191,12 @@ export default function BetOnHer() {
             >
               <Play className="w-4 h-4" /> Play Now
             </button>
+            <button
+              onClick={scrollToFreeDownload}
+              className="flex items-center gap-2.5 bg-white text-black px-8 py-3.5 rounded-full font-semibold text-sm hover:bg-white/90 transition-all shadow-lg shadow-black/30"
+            >
+              <Download className="w-4 h-4" /> Free MP3
+            </button>
             <a
               href={NFT_URL}
               target="_blank"
@@ -267,13 +280,13 @@ export default function BetOnHer() {
               >
                 {isPlaying ? <Pause className="w-6 h-6" /> : <Play className="w-6 h-6 ml-0.5" />}
               </button>
-              <a
-                href={AUDIO_URL}
-                download="Bet-On-Her-MrCAP.wav"
-                className="w-10 h-10 rounded-full border border-white/15 flex items-center justify-center text-white/50 hover:text-amber-400 hover:border-amber-400/40 transition-colors"
+              <button
+                onClick={scrollToFreeDownload}
+                aria-label="Get the free MP3 by email"
+                className="w-11 h-11 rounded-full border border-white/15 flex items-center justify-center text-white/70 hover:text-amber-400 hover:border-amber-400/40 transition-colors"
               >
                 <Download className="w-4 h-4" />
-              </a>
+              </button>
               <button
                 onClick={handleShare}
                 className="w-10 h-10 rounded-full border border-white/15 flex items-center justify-center text-white/50 hover:text-amber-400 hover:border-amber-400/40 transition-colors"
@@ -282,6 +295,13 @@ export default function BetOnHer() {
               </button>
             </div>
           </motion.div>
+        </div>
+      </section>
+
+      {/* ═══════════════ FREE MP3 ═══════════════ */}
+      <section className="relative pb-24 bg-black">
+        <div className="container mx-auto px-4 max-w-3xl relative z-10">
+          <FreeDownloadCard />
         </div>
       </section>
 
@@ -410,6 +430,8 @@ export default function BetOnHer() {
               </div>
             </div>
           </motion.div>
+
+          <CollectorNote className="mt-8" />
         </div>
       </section>
 
@@ -457,6 +479,7 @@ export default function BetOnHer() {
                 { role: "Label", name: "Power Camp" },
                 { role: "Production Company", name: "City Boy Records" },
                 { role: "Distributor", name: "Cap Distribution" },
+                { role: "ISRC", name: FREE_RELEASE.isrc },
               ].map((c) => (
                 <div key={c.role} className="min-w-0 flex flex-col gap-1">
                   <span className="text-[11px] text-amber-500/50 uppercase tracking-widest">{c.role}</span>
