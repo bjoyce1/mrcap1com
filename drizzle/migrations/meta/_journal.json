@@ -92,6 +92,13 @@
       "when": 1797897600000,
       "tag": "0012_legends_bonus_play",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798662676833,
+      "tag": "0013_note_legends_commit_play_server_only",
+      "breakpoints": true
     }
   ]
 }
