@@ -477,7 +477,7 @@ export default function BetOnHer() {
                 { role: "Featuring", name: "Billy Cook" },
                 { role: "Producer", name: "Patrick “P-Rod” Rodriguez" },
                 { role: "Label", name: "Power Camp" },
-                { role: "Production Company", name: "City Boy Records" },
+                { role: "Production Company", name: "Ciddy Boi Music" },
                 { role: "Distributor", name: "Cap Distribution" },
                 { role: "ISRC", name: FREE_RELEASE.isrc },
               ].map((c) => (

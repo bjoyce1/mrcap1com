@@ -14,7 +14,7 @@ export const FREE_RELEASE = {
   credits: [
     { role: "Producer", name: "Patrick “P-Rod” Rodriguez" },
     { role: "Label", name: "Power Camp" },
-    { role: "Production Company", name: "City Boy Records" },
+    { role: "Production Company", name: "Ciddy Boi Music" },
     { role: "Distributor", name: "Cap Distribution" },
   ],
   /** The original Sunshade + Bet On Her collectible on OpenSea. A plain link: no wallet is needed to look. */
