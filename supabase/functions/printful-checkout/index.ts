@@ -261,6 +261,10 @@ serve(async (req) => {
     const baseRow: Record<string, unknown> = {
       paypal_order_id: paypalOrderId,
       paypal_capture_id: payment.captureId,
+      // The quote is not available yet. These placeholders keep the paid order
+      // insert valid and are replaced with authoritative amounts below.
+      subtotal_cents: 0,
+      shipping_cents: 0,
       total_cents: payment.paidCents,
       currency: payment.currency,
       items: rawItems ?? [],
