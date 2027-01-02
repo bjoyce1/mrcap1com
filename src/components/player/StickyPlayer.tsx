@@ -14,7 +14,7 @@ import { trackEvent } from "@/components/GoogleAnalytics";
 import QueueDrawer from "./QueueDrawer";
 import { shareMusic } from "@/lib/shareTrack";
 import BuyButton from "@/components/music/BuyButton";
-import { isFreeDownloadSlug } from "@/features/free-download/release";
+import { catalogOffer, isFreeDownloadSlug } from "@/features/free-download/release";
 import { EarlyAccessNudge, earlyAccessSettled } from "@/components/music/EarlyAccess";
 
 const PREVIEW_SECONDS = 30;
@@ -63,7 +63,8 @@ const StickyPlayer = () => {
   // Ownership check + preview gating
   const ownsTrack = usePurchasesStore((s) => s.ownsTrack);
   const isOwned = currentTrack ? ownsTrack(currentTrack.id, currentTrack.album_id) : false;
-  const isPreview = !!currentTrack && !isOwned && !currentTrack.free;
+  // A single given away by email plays in full for everyone, straight from its own audio.
+  const isPreview = !!currentTrack && !isOwned && !currentTrack.free && !catalogOffer(currentTrack);
   const [previewBlocked, setPreviewBlocked] = useState(false);
   // early access prompt: once per visit, after a song or a preview plays through
   const [nudge, setNudge] = useState(false);

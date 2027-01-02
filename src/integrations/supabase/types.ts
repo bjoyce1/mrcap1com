@@ -1065,6 +1065,8 @@ export type Database = {
           duration: number
           explicit: boolean
           featured_artists: string | null
+          free_mp3_bytes: number | null
+          free_mp3_sha256: string | null
           id: string
           is_public: boolean
           isrc: string | null
@@ -1094,6 +1096,8 @@ export type Database = {
           duration?: number
           explicit?: boolean
           featured_artists?: string | null
+          free_mp3_bytes?: number | null
+          free_mp3_sha256?: string | null
           id?: string
           is_public?: boolean
           isrc?: string | null
@@ -1122,6 +1126,8 @@ export type Database = {
           duration?: number
           explicit?: boolean
           featured_artists?: string | null
+          free_mp3_bytes?: number | null
+          free_mp3_sha256?: string | null
           id?: string
           is_public?: boolean
           isrc?: string | null

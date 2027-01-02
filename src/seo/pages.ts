@@ -8,6 +8,8 @@ import { allCities } from "../data/cities";
 import { selfLove2024 } from "../data/selfLove2024";
 import { pressPageData } from "../content/press";
 import { ALIASES, ROUTES, routeSeo } from "./routes";
+import { catalogOffer, type FreeMp3Fields } from "../features/free-download/release";
+import { fitTitle, noDashes } from "./text";
 import {
   type AlbumLike,
   type BlogPostLike,
@@ -133,6 +135,14 @@ export function collectPages(catalog: Catalog = {}): PageSpec[] {
     const entry = trackSeo(track, track.album_id ? albumById.get(track.album_id) : null);
     pages.push({ path: trackPath(track.slug), entry });
     pages.push({ path: `/track/${track.slug}`, entry }); // alias, same canonical
+    // Where an emailed free MP3 link lands for a catalog single: a noindex shell, never a sitemap entry.
+    const offer = catalogOffer(track as FreeMp3Fields);
+    if (offer) pages.push({ path: offer.downloadPage, entry: {
+      path: offer.downloadPage, title: fitTitle(`Download ${offer.title}`, "Mr. CAP"),
+      description: "Private download page for a free MP3 from Mr. CAP. Open the link from your email, or ask for one on the song's page.",
+      h1: noDashes(`Download ${offer.title}`), summary: ["This page opens from the private link in your email.", "Ask for the free MP3 on the song's page."],
+      links: [{ href: trackPath(track.slug), label: noDashes(offer.title) }], noIndex: true,
+    } });
   }
 
   // Unapproved editorial URLs serve only generic noindex shells, never draft text.

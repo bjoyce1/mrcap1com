@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const TRACK_FIELDS = "id,slug,title,artist,featured_artists,album_id,track_number,release_year,duration,cover_art_url,explicit,isrc,spotify_url,apple_music_url,credits,producers,writers,created_at";
+const TRACK_FIELDS = "id,slug,title,artist,featured_artists,album_id,track_number,release_year,duration,cover_art_url,explicit,isrc,spotify_url,apple_music_url,credits,producers,writers,created_at,price_cents,requires_nft,free_mp3_sha256,free_mp3_bytes";
 const ALBUM_FIELDS = "id,slug,title,artist,release_year,cover_art_url,description,track_count,created_at";
 
 async function getJson(url, init, ms = 8000) {

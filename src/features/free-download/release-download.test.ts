@@ -1,12 +1,12 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_ORIGIN, LINK_TTL_MS, MAX_DOWNLOADS_PER_LINK, MAX_EMAILS_PER_DAY, RELEASES, RESEND_COOLDOWN_MS, SIGNED_URL_SECONDS,
-  normalizeEmail, readiness, redeem, requestLink, sha256Hex, siteOrigin,
-  type Deps, type MailResult,
+  catalogRelease, findRelease, normalizeEmail, readiness, redeem, requestLink, sha256Hex, siteOrigin,
+  type Deps, type MailResult, type Release, type TrackRow,
 } from "../../../supabase/functions/_shared/release-download/core";
 import { singleSleeve } from "@/features/recordstore/stock";
-import { FREE_RELEASE, isFreeDownloadSlug } from "./release";
+import { FREE_RELEASE, catalogOffer, freeOffer, isFreeDownloadSlug } from "./release";
 import type { Track } from "@/stores/playerStore";
 
 const release = RELEASES["bet-on-her"];
@@ -16,7 +16,11 @@ function world() {
   const requests: { id: string; slug: string; email: string; marketing_consent: boolean; consent_at: Date | null }[] = [];
   const links: { id: string; request_id: string; token_hash: string; expires_at: Date; download_count: number; created_at: Date }[] = [];
   const outbox: { template: string; to: string; idempotencyKey: string; data: Record<string, any> }[] = [];
-  const state = { now: new Date("2026-12-30T12:00:00Z"), fileBytes: release.bytes as number | null, mailConfigured: true, mailResult: "queued" as MailResult, mailThrows: false, signed: 0 };
+  const state = {
+    now: new Date("2026-12-30T12:00:00Z"), fileBytes: release.bytes as number | null, mailConfigured: true, mailResult: "queued" as MailResult, mailThrows: false, signed: 0,
+    /** catalog rows by slug, and what sits in private storage by object path */
+    tracks: {} as Record<string, TrackRow>, stored: {} as Record<string, { bytes: number; sha256: string }>, hashed: 0,
+  };
   let n = 0;
   const deps: Deps = {
     now: () => state.now,
@@ -60,9 +64,11 @@ function world() {
       },
     },
     files: {
-      size: async () => state.fileBytes,
-      sign: async () => `/storage/v1/object/sign/${release.bucket}/${release.objectPath}?token=signed-${++state.signed}`,
+      size: async (r: Release) => (r.catalog ? state.stored[r.objectPath]?.bytes ?? null : state.fileBytes),
+      sha256: async (r: Release) => (state.hashed++, r.catalog ? state.stored[r.objectPath]?.sha256 ?? null : release.sha256),
+      sign: async (r: Release) => `/storage/v1/object/sign/${r.bucket}/${r.objectPath}?token=signed-${++state.signed}`,
     },
+    tracks: { bySlug: async (slug) => state.tracks[slug] ?? null },
   };
   const ask = (email: unknown, extra: Record<string, unknown> = {}) => requestLink({ slug: "bet-on-her", email, ...extra }, deps);
   const tokenOf = (i: number) => String(outbox[i].data.downloadUrl).split("#t=")[1];
@@ -273,7 +279,8 @@ describe("what is wired where", () => {
     expect(read("supabase/functions/_shared/release-download/core.ts")).not.toMatch(/console\./);
   });
   it("keeps both tables closed to the public and to signed-in visitors", () => {
-    const sql = read("drizzle/migrations/0013_release_download_signups.sql");
+    const name = readdirSync("drizzle/migrations").find((f) => f.endsWith("_release_download_signups.sql"))!;
+    const sql = read(`drizzle/migrations/${name}`);
     expect(sql.match(/ENABLE ROW LEVEL SECURITY/g)).toHaveLength(2);
     expect(sql).not.toMatch(/CREATE POLICY/i);
     expect(sql).not.toMatch(/TO (anon|authenticated|public)/i);
@@ -293,5 +300,186 @@ describe("what is wired where", () => {
     expect(singleSleeve(t("my-world")).freeHref).toBeUndefined();
     expect(isFreeDownloadSlug("bet-on-her")).toBe(true);
     expect(isFreeDownloadSlug("hands-on-remix")).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Catalog singles: the same flow, with every detail read from the song's own catalog row.
+// ---------------------------------------------------------------------------------------------
+
+const SHA = "a".repeat(64);
+const single = (over: Partial<TrackRow> = {}): TrackRow => ({
+  slug: "example-single", title: "Example Single", artist: "Mr. CAP", featured_artists: "Guest One X Guest Two", isrc: "QT6WA2700001",
+  album_id: null, is_public: true, requires_nft: false, price_cents: 0, free_mp3_sha256: SHA, free_mp3_bytes: 7000000, ...over,
+});
+const PATH = "example-single/QT6WA2700001.mp3";
+
+describe("which catalog songs are given away", () => {
+  it("builds the release from the row: private path from slug and ISRC, its own size, fingerprint, name and page", () => {
+    expect(catalogRelease(single())).toEqual({
+      slug: "example-single", title: "Example Single", artist: "Mr. CAP ft. Guest One X Guest Two",
+      bucket: "release-downloads", objectPath: PATH, bytes: 7000000, sha256: SHA,
+      filename: "Mr. CAP ft. Guest One X Guest Two - Example Single.mp3",
+      template: "free-mp3-download", pagePath: "/track/example-single/download", catalog: true,
+    });
+  });
+  it.each<[string, Partial<TrackRow>]>([
+    ["not opted in", { free_mp3_sha256: null, free_mp3_bytes: null }],
+    ["a fingerprint without a size", { free_mp3_bytes: null }],
+    ["a size of zero", { free_mp3_bytes: 0 }],
+    ["a fingerprint that is not 64 lowercase hex", { free_mp3_sha256: "A".repeat(64) }],
+    ["a short fingerprint", { free_mp3_sha256: "abc" }],
+    ["a song with a price", { price_cents: 99 }],
+    ["an album track", { album_id: "11111111-1111-1111-1111-111111111111" }],
+    ["an NFT gated song", { requires_nft: true }],
+    ["a private song", { is_public: false }],
+    ["no ISRC", { isrc: null }],
+    ["an ISRC with a path in it", { isrc: "../QT6WA27000" }],
+    ["a lowercase ISRC", { isrc: "qt6wa2700001" }],
+    ["a slug with a path in it", { slug: "../bet-on-her" }],
+    ["Bet On Her's own slug, which keeps its fixed entry", { slug: "bet-on-her" }],
+    ["no title", { title: "  " }],
+  ])("refuses %s", (_why, over) => {
+    expect(catalogRelease(single(over))).toBeNull();
+  });
+  it("lets only the owner's check see a single before it is public", () => {
+    expect(catalogRelease(single({ is_public: false }), { staged: true })?.slug).toBe("example-single");
+    expect(catalogRelease(single({ is_public: false, price_cents: 99 }), { staged: true })).toBeNull();
+  });
+  it("keeps the saved file name free of path and control characters", () => {
+    const r = catalogRelease(single({ title: 'A/B\\C: "D"\n<E>', artist: "Mr. CAP", featured_artists: null }))!;
+    expect(r.filename).toBe("Mr. CAP - A B C D E.mp3");
+  });
+  it("never treats an object property name as a release", async () => {
+    for (const slug of ["constructor", "__proto__", "toString", "", 7, null]) expect(await findRelease(slug, w.deps)).toBeNull();
+    expect((await findRelease("bet-on-her", w.deps))?.template).toBe("bet-on-her-download");
+  });
+  it("the page shows the offer for the same songs the server accepts", () => {
+    const row = single();
+    expect(catalogOffer({ ...row, cover_art_url: "/c.webp" })).toMatchObject({ slug: "example-single", href: "/track/example-single#free-download", downloadPage: "/track/example-single/download", artist: "Mr. CAP ft. Guest One X Guest Two", cover: "/c.webp", bytes: 7000000 });
+    for (const over of [{ price_cents: 99 }, { album_id: "x" }, { requires_nft: true }, { free_mp3_sha256: null }, { isrc: null }, { is_public: false }, { slug: "bet-on-her" }] as Partial<TrackRow>[]) {
+      expect(catalogOffer(single(over))).toBeNull();
+      expect(catalogRelease(single(over))).toBeNull();
+    }
+    expect(freeOffer(single({ slug: "bet-on-her", price_cents: 99 }))?.href).toBe("/bet-on-her#free-download");
+  });
+});
+
+describe("a catalog single by email", () => {
+  const ask = (email: unknown, extra: Record<string, unknown> = {}) => requestLink({ slug: "example-single", email, ...extra }, w.deps);
+  beforeEach(() => {
+    w.state.tracks["example-single"] = single();
+    w.state.stored[PATH] = { bytes: 7000000, sha256: SHA };
+  });
+
+  it("emails a link to that song's own page, named from the catalog, with the shared template", async () => {
+    // title and artist in the request are ignored: only the catalog row names the song
+    const r = await ask("Fan@Example.com", { origin: "https://mrcap1.com", title: "Hacked", artist: "Someone Else", template: "bet-on-her-download" });
+    expect(r).toEqual({ status: 200, body: { ok: true } });
+    expect(w.outbox).toHaveLength(1);
+    const mail = w.outbox[0];
+    expect(mail.to).toBe("fan@example.com");
+    expect(mail.template).toBe("free-mp3-download");
+    expect(mail.data).toEqual({
+      downloadUrl: expect.stringMatching(/^https:\/\/mrcap1\.com\/track\/example-single\/download#t=[A-Za-z0-9_-]{43}$/),
+      hoursValid: 24, title: "Example Single", artist: "Mr. CAP ft. Guest One X Guest Two",
+    });
+  });
+  it("redeems to the private <slug>/<ISRC>.mp3 object with the song's own file name", async () => {
+    await ask("fan@example.com");
+    const r = await redeem({ token: w.tokenOf(0) }, w.deps);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ slug: "example-single", filename: "Mr. CAP ft. Guest One X Guest Two - Example Single.mp3", expiresIn: 120 });
+    expect(String(r.body.path)).toContain(`/storage/v1/object/sign/release-downloads/${PATH}?token=`);
+  });
+  it("keeps each song's signups, links and Bet On Her apart", async () => {
+    await ask("fan@example.com", { marketingConsent: true });
+    await w.ask("fan@example.com");
+    expect(w.requests.map((r) => [r.slug, r.marketing_consent])).toEqual([["example-single", true], ["bet-on-her", false]]);
+    expect(w.outbox.map((m) => m.template)).toEqual(["free-mp3-download", "bet-on-her-download"]);
+    expect(Object.keys(w.outbox[1].data).sort()).toEqual(["downloadUrl", "hoursValid"]);
+    expect(String((await redeem({ token: w.tokenOf(0) }, w.deps)).body.path)).toContain(PATH);
+    expect(String((await redeem({ token: w.tokenOf(1) }, w.deps)).body.path)).toContain("bet-on-her/Bet-On-Her.mp3");
+  });
+  it("marketing consent is off unless ticked, and rate limits still apply", async () => {
+    await ask("fan@example.com");
+    expect(w.requests[0].marketing_consent).toBe(false);
+    await ask("fan@example.com");
+    expect(w.outbox).toHaveLength(1);
+    await ask("fan@example.com", { website: "http://spam.example" });
+    expect(w.outbox).toHaveLength(1);
+  });
+  it.each<[string, () => void]>([
+    ["the file is missing", () => delete w.state.stored[PATH]],
+    ["the file is the wrong size", () => (w.state.stored[PATH].bytes = 6999999)],
+    ["the file is the right size but not the approved copy", () => (w.state.stored[PATH].sha256 = "b".repeat(64))],
+  ])("stays closed and sends nothing when %s", async (_why, breakIt) => {
+    breakIt();
+    expect((await readiness(catalogRelease(single())!, w.deps)).ready).toBe(false);
+    expect(await ask("fan@example.com")).toEqual({ status: 503, body: { error: "not_ready" } });
+    expect(w.outbox).toHaveLength(0);
+    expect(w.requests).toHaveLength(0);
+  });
+  it("refuses a song that is not opted in, is unknown, or is private, with the same answer", async () => {
+    w.state.tracks["my-world"] = single({ slug: "my-world", price_cents: 99, free_mp3_sha256: null, free_mp3_bytes: null });
+    w.state.tracks["staged"] = single({ slug: "staged", is_public: false });
+    for (const slug of ["my-world", "staged", "nope"]) {
+      expect(await requestLink({ slug, email: "fan@example.com" }, w.deps)).toEqual({ status: 404, body: { error: "unknown_release" } });
+    }
+    expect(w.outbox).toHaveLength(0);
+  });
+  it("an emailed link stops working the moment the song stops being eligible or its file changes", async () => {
+    await ask("fan@example.com");
+    const token = w.tokenOf(0);
+    w.state.tracks["example-single"] = single({ price_cents: 99 });
+    expect(await redeem({ token }, w.deps)).toEqual({ status: 404, body: { error: "invalid_link" } });
+    w.state.tracks["example-single"] = single({ is_public: false });
+    expect((await redeem({ token }, w.deps)).status).toBe(404);
+    w.state.tracks["example-single"] = single();
+    w.state.stored[PATH].sha256 = "c".repeat(64);
+    expect((await redeem({ token }, w.deps)).status).toBe(503);
+    expect(w.links[0].download_count).toBe(0);
+    expect(w.state.signed).toBe(0);
+    w.state.stored[PATH].sha256 = SHA;
+    expect((await redeem({ token }, w.deps)).status).toBe(200);
+  });
+  it("expiry and the download limit apply to catalog links too", async () => {
+    await ask("fan@example.com");
+    for (let i = 0; i < MAX_DOWNLOADS_PER_LINK; i++) expect((await redeem({ token: w.tokenOf(0) }, w.deps)).status).toBe(200);
+    expect((await redeem({ token: w.tokenOf(0) }, w.deps)).status).toBe(429);
+    w.later(LINK_TTL_MS);
+    expect((await redeem({ token: w.tokenOf(0) }, w.deps)).status).toBe(410);
+  });
+  it("Bet On Her is still checked by size alone, as before", async () => {
+    await w.ask("fan@example.com");
+    await redeem({ token: w.tokenOf(0) }, w.deps);
+    expect(w.state.hashed).toBe(0);
+  });
+});
+
+describe("catalog singles on the site", () => {
+  const read = (p: string) => readFileSync(p, "utf8");
+  const t = (over: Record<string, unknown>) => ({ id: "t", title: "Example Single", slug: "example-single", artist: "Mr. CAP", release_year: 2027, album_id: null, audio_url: "x.mp3", price_cents: 0, featured_artists: null, isrc: "QT6WA2700001", is_public: true, requires_nft: false, free_mp3_sha256: SHA, free_mp3_bytes: 7000000, ...over }) as unknown as Track;
+
+  it("the store shows no price and a free MP3 link for an opted-in single only", () => {
+    expect(singleSleeve(t({}))).toMatchObject({ priceCents: 0, freeHref: "/track/example-single#free-download", href: "/track/example-single" });
+    expect(singleSleeve(t({ free_mp3_sha256: null, free_mp3_bytes: null, price_cents: 99 }))).toMatchObject({ priceCents: 99 });
+    expect(singleSleeve(t({ free_mp3_sha256: null, free_mp3_bytes: null, price_cents: 99 })).freeHref).toBeUndefined();
+  });
+  it("the database only accepts the opt-in on a zero-priced standalone single with an ISRC", () => {
+    const name = readdirSync("drizzle/migrations").find((f) => f.endsWith("_tracks_free_mp3_opt_in.sql"))!;
+    const sql = read(`drizzle/migrations/${name}`);
+    expect(sql).toMatch(/price_cents = 0\s+AND album_id IS NULL\s+AND requires_nft = false/);
+    expect(sql).toContain("free_mp3_sha256 ~ '^[0-9a-f]{64}$'");
+    expect(sql).not.toMatch(/\b(UPDATE|DELETE|DROP|INSERT)\b/);
+  });
+  it("registers the shared email and the download page, and leaves Bet On Her's in place", () => {
+    const registry = read("supabase/functions/_shared/transactional-email-templates/registry.ts");
+    expect(registry).toContain("'free-mp3-download': freeMp3Download");
+    expect(registry).toContain("'bet-on-her-download': betOnHerDownload");
+    const app = read("src/App.tsx");
+    expect(app).toContain('path="/track/:trackSlug/download"');
+    expect(app).toContain('path="/bet-on-her/download"');
+    expect(read("src/pages/TrackDownload.tsx")).toMatch(/noIndex/);
   });
 });

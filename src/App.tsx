@@ -69,6 +69,7 @@ const Videos = lazy(() => import("./pages/Videos"));
 const PressPost = lazy(() => import("./pages/PressPost"));
 const BetOnHer = lazy(() => import("./pages/BetOnHer"));
 const BetOnHerDownload = lazy(() => import("./pages/BetOnHerDownload"));
+const TrackDownload = lazy(() => import("./pages/TrackDownload"));
 const HoustonHipHopHistory = lazy(() => import("./pages/HoustonHipHopHistory"));
 const ArtOfIsm = lazy(() => import("./pages/ArtOfIsm"));
 const Library = lazy(() => import("./pages/Library"));
@@ -218,6 +219,7 @@ function AppRoutes() {
             <Route path="/albums/:albumSlug" element={<PageTransition><AlbumPage /></PageTransition>} />
             <Route path="/album/:albumSlug" element={<PageTransition><AlbumPage /></PageTransition>} />
             <Route path="/track/:trackSlug" element={<PageTransition><TrackPage /></PageTransition>} />
+            <Route path="/track/:trackSlug/download" element={<PageTransition><TrackDownload /></PageTransition>} />
             <Route path="/library" element={<PageTransition><Library /></PageTransition>} />
             <Route path="/tiktok" element={<Navigate to="/videos" replace />} />
             <Route path="/admin/api" element={<PageTransition><AdminApi /></PageTransition>} />

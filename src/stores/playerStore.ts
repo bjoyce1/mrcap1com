@@ -21,6 +21,9 @@ export interface Track {
   apple_music_url?: string | null;
   isrc?: string | null;
   price_cents?: number;
+  /** set together on a single given away as an MP3 by email: the approved file's fingerprint and size */
+  free_mp3_sha256?: string | null;
+  free_mp3_bytes?: number | null;
   /** not in the streaming catalog or for sale: `audio_url` is the full song and anyone can play it */
   free?: boolean;
 }

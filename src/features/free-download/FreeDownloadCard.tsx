@@ -4,7 +4,7 @@ import { coverImg } from "@/components/music/catalog";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 import { EMAIL, call } from "./api";
-import { FREE_RELEASE } from "./release";
+import { BET_ON_HER_OFFER, type FreeOffer } from "./release";
 
 type Offer = "checking" | "open" | "closed";
 type Status = "idle" | "sending" | "sent" | "error";
@@ -26,7 +26,7 @@ const CHECKS: [string, string][] = [
 ];
 
 /** Admins only: what still has to be in place before fans can use the offer. */
-function OwnerCheck() {
+function OwnerCheck({ slug }: { slug: string }) {
   const { isAdmin, session } = useAuth();
   const [checks, setChecks] = useState<Record<string, boolean> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,7 +36,7 @@ function OwnerCheck() {
   const run = async () => {
     setBusy(true);
     setFailed(false);
-    const r = await call({ action: "readiness", slug: FREE_RELEASE.slug }, session.access_token);
+    const r = await call({ action: "readiness", slug }, session.access_token);
     setBusy(false);
     if (r.status === 200 && r.body.checks) setChecks(r.body.checks);
     else setFailed(true);
@@ -77,7 +77,7 @@ function OwnerCheck() {
  * The free MP3 offer: an email in, a private download link out. The form only shows once the server
  * says the approved file and email sending are both in place, so nobody signs up for nothing.
  */
-export default function FreeDownloadCard({ id = "free-download", className, heading = "Get the MP3 free" }: { id?: string; className?: string; heading?: string }) {
+export default function FreeDownloadCard({ id = "free-download", className, heading = "Get the MP3 free", release = BET_ON_HER_OFFER }: { id?: string; className?: string; heading?: string; release?: FreeOffer }) {
   const [offer, setOffer] = useState<Offer>("checking");
   const [email, setEmail] = useState("");
   const [consent, setConsent] = useState(false);
@@ -91,13 +91,15 @@ export default function FreeDownloadCard({ id = "free-download", className, head
 
   useEffect(() => {
     let live = true;
-    call({ action: "status", slug: FREE_RELEASE.slug }).then((r) => {
+    setOffer("checking");
+    setStatus("idle");
+    call({ action: "status", slug: release.slug }).then((r) => {
       if (live) setOffer(r.status === 200 && r.body.ready === true ? "open" : "closed");
     });
     return () => {
       live = false;
     };
-  }, []);
+  }, [release.slug]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -108,7 +110,7 @@ export default function FreeDownloadCard({ id = "free-download", className, head
       return;
     }
     setStatus("sending");
-    const r = await call({ action: "request", slug: FREE_RELEASE.slug, email: address, marketingConsent: consent, website });
+    const r = await call({ action: "request", slug: release.slug, email: address, marketingConsent: consent, website });
     if (r.status === 200 && r.body.ok === true) {
       setStatus("sent");
       return;
@@ -122,8 +124,8 @@ export default function FreeDownloadCard({ id = "free-download", className, head
     <aside id={id} aria-labelledby={titleId} className={cn("scroll-mt-28 rounded-2xl bg-card/70 p-5 shadow-[0_4px_24px_hsl(0_0%_0%/0.3)] sm:p-7 md:p-8", className)}>
       <div className="flex flex-col gap-5 sm:flex-row sm:gap-7">
         <img
-          {...coverImg(FREE_RELEASE.cover, "(min-width: 640px) 176px, 112px")}
-          alt="Bet On Her cover art"
+          {...coverImg(release.cover, "(min-width: 640px) 176px, 112px")}
+          alt={`${release.title} cover art`}
           width={480}
           height={480}
           loading="lazy"
@@ -133,7 +135,7 @@ export default function FreeDownloadCard({ id = "free-download", className, head
           <p className="text-xs font-medium uppercase tracking-[0.3em] text-[hsl(var(--accent-gold))]">Free download</p>
           <h2 id={titleId} className="mt-2 font-display text-3xl leading-tight text-foreground md:text-4xl">{heading}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {FREE_RELEASE.title} · {FREE_RELEASE.artist}
+            {release.title} · {release.artist}
           </p>
 
           {offer === "checking" && (
@@ -222,7 +224,7 @@ export default function FreeDownloadCard({ id = "free-download", className, head
             </form>
           )}
 
-          <OwnerCheck />
+          <OwnerCheck slug={release.slug} />
         </div>
       </div>
     </aside>

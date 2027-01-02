@@ -1,4 +1,4 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useLocation } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { useState, useEffect } from "react";
 import Navigation from "@/components/Navigation";
@@ -24,7 +24,7 @@ import type { Album } from "@/stores/playerStore";
 import { trackSeo } from "@/seo/builders";
 import FreeDownloadCard from "@/features/free-download/FreeDownloadCard";
 import CollectorNote from "@/features/free-download/CollectorNote";
-import { isFreeDownloadSlug } from "@/features/free-download/release";
+import { freeOffer, isFreeDownloadSlug } from "@/features/free-download/release";
 import { usePurchasesStore } from "@/stores/purchasesStore";
 
 function formatDuration(seconds: number): string {
@@ -58,7 +58,14 @@ const TrackPage = () => {
 
   const isActive = currentTrack?.id === track?.id;
   // Given away by email instead of sold; people who bought it before keep their Library button.
-  const freeByEmail = isFreeDownloadSlug(track?.slug);
+  const offer = freeOffer(track);
+  const freeByEmail = !!offer;
+  const { hash } = useLocation();
+  // A link to the signup card lands on it once the song has loaded and the card exists.
+  useEffect(() => {
+    if (!offer || hash !== "#free-download") return;
+    requestAnimationFrame(() => document.getElementById("free-download")?.scrollIntoView({ behavior: "instant" as ScrollBehavior }));
+  }, [offer?.slug, hash]);
   const owned = usePurchasesStore((s) => !!track && (s.ownedTrackIds.has(track.id) || (!!track.album_id && s.ownedAlbumIds.has(track.album_id))));
 
   const handlePlay = () => {
@@ -147,7 +154,7 @@ const TrackPage = () => {
             </div>
           )}
 
-          {freeByEmail && <FreeDownloadCard className="mb-8" />}
+          {offer && <FreeDownloadCard className="mb-8" release={offer} />}
 
           {/* 2. Listen Section — DSP + Spotify Embed */}
           <DSPLinks spotifyUrl={track.spotify_url} appleMusicUrl={(track as any).apple_music_url} />
@@ -175,11 +182,11 @@ const TrackPage = () => {
             featuredArtists={track.featured_artists}
             credits={track.credits}
             isrc={(track as any).isrc}
-            wrapValues={track.slug === "bet-on-her"}
+            wrapValues={freeByEmail}
             className="mt-8"
           />
 
-          {freeByEmail && <CollectorNote className="mt-6" />}
+          {isFreeDownloadSlug(track.slug) && <CollectorNote className="mt-6" />}
 
           {/* 4. Lyrics Accordion */}
           <LyricsAccordion lyrics={(track as any).lyrics} className="mt-6" />

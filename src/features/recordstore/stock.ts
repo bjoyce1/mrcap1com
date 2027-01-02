@@ -1,7 +1,7 @@
 import type { Album, Track } from "@/stores/playerStore";
 import { credit } from "@/components/music/catalog";
 import { archiveSingles, type ArchiveSingle } from "@/content/discography";
-import { FREE_RELEASE, isFreeDownloadSlug } from "@/features/free-download/release";
+import { freeOffer } from "@/features/free-download/release";
 
 /** One record in the shop: an album LP or a single, with everything its sleeve needs to say. */
 export interface Sleeve {
@@ -49,7 +49,9 @@ export const albumSleeve = (album: Album, all: Track[]): Sleeve => {
   };
 };
 
-export const singleSleeve = (track: Track): Sleeve => ({
+export const singleSleeve = (track: Track): Sleeve => {
+  const offer = freeOffer(track);
+  return {
   id: track.id,
   kind: "single",
   title: track.title,
@@ -58,12 +60,13 @@ export const singleSleeve = (track: Track): Sleeve => ({
   credit: credit(track),
   cover: track.cover_art_url,
   href: `/track/${track.slug}`,
-  priceCents: isFreeDownloadSlug(track.slug) ? 0 : track.price_cents ?? 0,
-  ...(isFreeDownloadSlug(track.slug) ? { freeHref: FREE_RELEASE.href } : {}),
+  priceCents: offer ? 0 : track.price_cents ?? 0,
+  ...(offer ? { freeHref: offer.href } : {}),
   tracks: [track],
   playable: track.audio_url ? [track] : [],
   track,
-});
+  };
+};
 
 const plain = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
 const house = (a: string) => a.replace(/\bMr\.? Cap\b/gi, "Mr. CAP").replace(" feat. ", " ft. ").replace(/ \/ /g, ", ");

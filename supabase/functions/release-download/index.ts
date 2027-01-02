@@ -1,4 +1,4 @@
-// Free release download by email (Bet On Her). Public, no sign-in:
+// Free release download by email (Bet On Her, and catalog singles the owner opted in). Public, no sign-in:
 //   status   : is the offer open (approved file stored, email sending set up)
 //   request  : sign up with an email, get a private link by email
 //   redeem   : turn an emailed link into a two-minute signed download of the private MP3
@@ -8,8 +8,8 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { z } from 'npm:zod@3'
 import {
-  RELEASES, readiness, redeem, requestLink, sha256Hex,
-  type Deps, type Files, type LinkRow, type Mailer, type MailResult, type Release, type RequestRow, type Store,
+  findRelease, readiness, redeem, requestLink, sha256Hex,
+  type Deps, type Files, type LinkRow, type Mailer, type MailResult, type Release, type RequestRow, type Store, type TrackRow, type Tracks,
 } from '../_shared/release-download/core.ts'
 
 const Body = z.discriminatedUnion('action', [
@@ -91,18 +91,49 @@ function mailer(url: string, key: string): Mailer {
   }
 }
 
+/** The catalog row for a slug, read with the server's own access so private songs stay invisible to callers. */
+function tracks(db: SupabaseClient): Tracks {
+  return {
+    async bySlug(slug: string) {
+      const { data, error } = await db.from('tracks')
+        .select('slug, title, artist, featured_artists, isrc, album_id, is_public, requires_nft, price_cents, free_mp3_sha256, free_mp3_bytes')
+        .eq('slug', slug).maybeSingle()
+      if (error) throw new Error(`db ${error.code ?? 'error'}`)
+      return (data as TrackRow | null) ?? null
+    },
+  }
+}
+
+// Fingerprints already computed by this worker, keyed by the stored object's own version,
+// so a replaced file is hashed again and an unchanged one is not downloaded twice.
+const fingerprints = new Map<string, string>()
+
 function files(db: SupabaseClient): Files {
-  const split = (release: Release) => {
+  type Stored = { name: string; updated_at?: string; metadata?: { size?: number; eTag?: string; lastModified?: string } }
+  const stored = async (release: Release): Promise<Stored | null> => {
     const at = release.objectPath.lastIndexOf('/')
-    return { folder: release.objectPath.slice(0, at), name: release.objectPath.slice(at + 1) }
+    const folder = release.objectPath.slice(0, at), name = release.objectPath.slice(at + 1)
+    const { data, error } = await db.storage.from(release.bucket).list(folder, { search: name, limit: 10 })
+    if (error || !data) return null
+    return ((data as Stored[]).find((o: Stored) => o.name === name)) ?? null
   }
   return {
     async size(release: Release) {
-      const { folder, name } = split(release)
-      const { data, error } = await db.storage.from(release.bucket).list(folder, { search: name, limit: 10 })
-      if (error || !data) return null
-      const hit = data.find((o: { name: string }) => o.name === name) as { metadata?: { size?: number } } | undefined
+      const hit = await stored(release)
       return typeof hit?.metadata?.size === 'number' ? hit.metadata.size : null
+    },
+    async sha256(release: Release) {
+      const hit = await stored(release)
+      if (!hit?.metadata?.eTag) return null
+      const version = [release.bucket, release.objectPath, hit.metadata.eTag, hit.metadata.lastModified ?? hit.updated_at ?? '', hit.metadata.size ?? ''].join('|')
+      const known = fingerprints.get(version)
+      if (known) return known
+      const { data: blob, error } = await db.storage.from(release.bucket).download(release.objectPath)
+      if (error || !blob) return null
+      const hash = await sha256Hex(new Uint8Array(await blob.arrayBuffer()))
+      if (fingerprints.size > 50) fingerprints.clear()
+      fingerprints.set(version, hash)
+      return hash
     },
     async sign(release: Release, seconds: number) {
       const { data, error } = await db.storage.from(release.bucket).createSignedUrl(release.objectPath, seconds, { download: release.filename })
@@ -127,11 +158,11 @@ Deno.serve(async (req: Request) => {
   const body = parsed.data
 
   const db = createClient(url, key, { auth: { persistSession: false } })
-  const deps: Deps = { store: store(db), mailer: mailer(url, key), files: files(db), now: () => new Date() }
+  const deps: Deps = { store: store(db), mailer: mailer(url, key), files: files(db), now: () => new Date(), tracks: tracks(db) }
 
   try {
     if (body.action === 'status') {
-      const release = RELEASES[body.slug]
+      const release = await findRelease(body.slug, deps)
       if (!release) return json({ error: 'unknown_release' }, 404)
       return json({ ready: (await readiness(release, deps)).ready })
     }
@@ -145,18 +176,19 @@ Deno.serve(async (req: Request) => {
     }
 
     // readiness: the owner's check. Needs a signed-in admin, verified on the server.
-    const release = RELEASES[body.slug]
-    if (!release) return json({ error: 'unknown_release' }, 404)
     const auth = req.headers.get('Authorization') ?? ''
     const asUser = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? key, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } })
     const { data: who } = await asUser.auth.getUser()
     if (!who?.user) return json({ error: 'sign_in_required' }, 401)
     const { data: isAdmin } = await db.rpc('has_role', { _user_id: who.user.id, _role: 'admin' })
     if (isAdmin !== true) return json({ error: 'forbidden' }, 403)
+    // The owner may check a single before it is made public; fans never can.
+    const release = await findRelease(body.slug, deps, { staged: true })
+    if (!release) return json({ error: 'unknown_release' }, 404)
 
     const state = await readiness(release, deps)
     let fingerprint = false
-    if (state.file) {
+    if ((await deps.files.size(release)) === release.bytes) {
       const { data: blob } = await db.storage.from(release.bucket).download(release.objectPath)
       if (blob) fingerprint = (await sha256Hex(new Uint8Array(await blob.arrayBuffer()))) === release.sha256
     }
@@ -164,7 +196,7 @@ Deno.serve(async (req: Request) => {
     return json({
       ready: state.ready && fingerprint && !tableError,
       checks: {
-        file_stored: state.file,
+        file_stored: state.file || fingerprint,
         file_matches_approved_copy: fingerprint,
         signup_records: !tableError,
         email_sending: state.email,
