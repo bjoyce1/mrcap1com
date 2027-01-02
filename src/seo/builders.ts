@@ -6,6 +6,7 @@
 import { DEFAULT_OG_IMAGE, PROFESSIONAL_URL, SAME_AS, SITE_URL, SPC_ROLE, abs } from "./site";
 import { cleanJson, fitDescription, fitTitle, noDashes, paragraphs, plainText } from "./text";
 import type { JsonLdNode, SeoEntry } from "./types";
+import { catalogOffer, type FreeMp3Fields } from "../features/free-download/release";
 
 /* ------------------------------------------------------------------ shared nodes */
 
@@ -49,7 +50,7 @@ const credit = (t: { artist: string; featured_artists?: string | null }) =>
 
 /* ------------------------------------------------------------------ tracks & albums */
 
-export interface TrackLike {
+export interface TrackLike extends FreeMp3Fields {
   slug: string;
   title: string;
   artist: string;
@@ -81,6 +82,7 @@ export function trackSeo(track: TrackLike, album?: AlbumLike | null): SeoEntry {
   const by = credit(track);
   const year = track.release_year ? ` (${track.release_year})` : "";
   const path = trackPath(track.slug);
+  const freeMp3 = catalogOffer(track);
   const summary = [
     noDashes(`"${track.title}"${year} is ${album ? `a track from ${album.title}` : "a single"} by ${by}, streaming free on mrcap1.com straight from the artist.`),
     ...(track.story_behind ? paragraphs(track.story_behind, 2) : []),
@@ -94,7 +96,7 @@ export function trackSeo(track: TrackLike, album?: AlbumLike | null): SeoEntry {
     description: fitDescription(
       [
         `Listen to "${track.title}" by ${by}${track.release_year ? `, released ${track.release_year}` : ""}.`,
-        STREAM_LINES,
+        freeMp3 ? ["Full playback and a free MP3 by email on mrcap1.com."] : STREAM_LINES,
       ],
       CLOSERS,
     ),

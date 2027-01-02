@@ -139,7 +139,7 @@ export function collectPages(catalog: Catalog = {}): PageSpec[] {
     const offer = catalogOffer(track as FreeMp3Fields);
     if (offer) pages.push({ path: offer.downloadPage, entry: {
       path: offer.downloadPage, title: fitTitle(`Download ${offer.title}`, "Mr. CAP"),
-      description: "Private download page for a free MP3 from Mr. CAP. Open the link from your email, or ask for one on the song's page.",
+      description: "Private download page for a free MP3 from Mr. CAP. Open the link from your email, or ask for one on the song's page. Links expire for your protection.",
       h1: noDashes(`Download ${offer.title}`), summary: ["This page opens from the private link in your email.", "Ask for the free MP3 on the song's page."],
       links: [{ href: trackPath(track.slug), label: noDashes(offer.title) }], noIndex: true,
     } });
